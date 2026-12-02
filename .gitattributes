@@ -1,0 +1,11 @@
+# Text files are stored with LF and checked out with the platform's line endings.
+* text=auto
+*.sln text eol=crlf
+
+# Binary files: never touched.
+*.xlsx binary
+*.xlsm binary
+*.pdf binary
+*.gz binary
+*.png binary
+*.ico binary

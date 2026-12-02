@@ -1,0 +1,82 @@
+﻿<Application
+    x:Class="SaftTransform.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="clr-namespace:SaftTransform.App.Infrastructure"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Light" />
+                <ui:ControlsDictionary />
+            </ResourceDictionary.MergedDictionaries>
+
+            <l:BoolToVisibility x:Key="BoolToVisibility" />
+            <l:BoolToVisibility x:Key="BoolToCollapsed" Invert="True" />
+            <l:HasValueToVisibility x:Key="HasValue" />
+            <l:HasValueToVisibility x:Key="NoValue" Invert="True" />
+            <l:EnumToBool x:Key="EnumToBool" />
+            <l:Not x:Key="Not" />
+            <l:SeverityToSymbol x:Key="SeverityToSymbol" />
+            <l:SeverityToBrush x:Key="SeverityToBrush" />
+            <l:SeverityToText x:Key="SeverityToText" />
+            <l:BoolToStatusBrush x:Key="BoolToStatusBrush" />
+            <l:HexToBrush x:Key="HexToBrush" />
+
+            <!--  Text keeps its colour in step with the theme: every text style below builds on BaseText,
+                  and a ui:TextBlock without a style gets it implicitly (WPF-UI 4 has no keyed ui:TextBlock style to build on)  -->
+            <Style x:Key="BaseText" TargetType="ui:TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock" />
+
+            <!--  Page layout  -->
+            <Thickness x:Key="PagePadding">36,20,36,28</Thickness>
+            <Style x:Key="PageTitle" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
+                <Setter Property="FontTypography" Value="Title" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+            </Style>
+            <Style x:Key="PageSubtitle" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
+                <Setter Property="FontTypography" Value="Body" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="MaxWidth" Value="980" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="Margin" Value="0,0,0,20" />
+            </Style>
+            <Style x:Key="SectionTitle" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
+                <Setter Property="FontTypography" Value="Subtitle" />
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="Margin" Value="0,18,0,10" />
+            </Style>
+            <Style x:Key="CardTitle" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
+                <Setter Property="FontTypography" Value="BodyStrong" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="Muted" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
+                <Setter Property="FontTypography" Value="Body" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="Caption" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
+                <Setter Property="FontTypography" Value="Caption" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="FieldLabel" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
+                <Setter Property="FontTypography" Value="Body" />
+                <Setter Property="Margin" Value="0,0,0,6" />
+            </Style>
+            <Style x:Key="Badge" TargetType="Border">
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="6,1" />
+                <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

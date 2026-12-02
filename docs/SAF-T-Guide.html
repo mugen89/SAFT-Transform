@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="bg" data-default-lang="bg" data-lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAF-T ръководство</title>
+<style>
+/* VOICE work: a reference guide the accountants keep open while they prepare the NRA files
+   IDEA the file map an accountant pins beside the screen: the three files, their sections and the keys that tie them
+   PICTURE the three files drawn as file cards with their sections, then the link diagram of the chosen file
+   COLOUR the app's Fluent look: white ground, near-black ink, Windows accent blue leading; blue tint for master data, sand for documents
+   TYPE Segoe UI Variable Display + Segoe UI Variable Text (the app's own faces), Cascadia Mono for codes and keys
+   LAYOUT laptop: title and edition box across the top, the three file cards full width beneath; phone: title, cards stacked, nav scrolls sideways */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1c1c1c);--ink:light-dark(#1b1b1b,#f1f1f1);--muted:light-dark(#5d5d5d,#b3b3b3);
+--rule:light-dark(#e2e2e2,#363636);--card:light-dark(#f7f7f8,#242426);
+--accent:light-dark(#005fb8,#60cdff);--on-accent:light-dark(#ffffff,#00243d);
+--m-fill:light-dark(#eaf2fb,#15283a);--m-line:light-dark(#9fc1e5,#3d6a92);
+--g-fill:light-dark(#d5e6f8,#0f3353);
+--s-fill:light-dark(#fbf1e2,#33291a);--s-line:light-dark(#dfbd8c,#7d6033);
+--h-fill:light-dark(#f1f1f1,#2b2b2b);--h-line:light-dark(#c8c8c8,#4b4b4b);
+--err:light-dark(#c42b1c,#ff99a4);--warn:light-dark(#8a5300,#fce100);--info:light-dark(#005fb8,#60cdff);
+--sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+--disp:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+--mono:"Cascadia Mono","Cascadia Code",Consolas,"SFMono-Regular",Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+html[data-lang=bg] [lang=en],html[data-lang=en] [lang=bg],[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(34px,4.6vw,48px);line-height:1.05;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,2.7vw,31px);line-height:1.15;font-weight:650;margin-bottom:14px;max-width:34ch;text-wrap:balance}
+h3{font-size:18px;line-height:1.3;font-weight:650;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:1.3em;max-width:78ch}
+li{margin:0 0 6px}
+a{color:var(--accent);text-underline-offset:2px}
+code,.mono{font-family:var(--mono);font-size:.9em}
+code{overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,52px) max(4vw,16px)}
+.sec{border-top:1px solid var(--rule)}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.scroll{overflow-x:auto}
+/* header */
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 48px;align-items:start}
+.lead{font-size:18px;line-height:1.5;margin-top:16px;max-width:66ch}
+.note{font-size:14px;color:var(--muted);margin:0}
+.edition{display:grid;gap:14px;justify-items:end}
+.langs{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.langs button{font:600 14px var(--sans);min-height:40px;padding:0 16px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.langs button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.langs button:focus-visible,.tabs button:focus-visible,.toc a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.edition dl{display:grid;grid-template-columns:auto auto;gap:4px 14px;margin:0;font-size:14px}
+.edition dt{color:var(--muted);text-align:right}
+.edition dd{margin:0;font-weight:600}
+/* the three files */
+.files{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:40px}
+.file{position:relative;background:var(--card);border:1px solid var(--rule);border-radius:6px 0 10px 10px;padding:26px 20px 18px}
+.file::after{content:"";position:absolute;top:-1px;right:-1px;width:24px;height:24px;background:linear-gradient(225deg,var(--bg) 50%,var(--rule) 50%,var(--rule) 54%,var(--card) 54%)}
+.fn{position:absolute;top:-14px;left:16px;font:12.5px/1 var(--mono);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 9px;white-space:nowrap;max-width:calc(100% - 48px);overflow:hidden;text-overflow:ellipsis}
+.fhead{display:flex;gap:14px;align-items:baseline}
+.letter{font:700 40px/1 var(--disp);color:var(--accent)}
+.fhead h3{margin:0;font-size:21px}
+.fhead p{margin:2px 0 0;font-size:14.5px;color:var(--muted)}
+.due{margin:14px 0 4px;font-size:15px}
+.due b{font-weight:650}
+.gl{font-size:13px;color:var(--muted);margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13.5px;line-height:1.3;padding:4px 9px;border-radius:6px;border:1px solid var(--m-line);background:var(--m-fill)}
+.chip.g{background:var(--g-fill);border-color:var(--accent)}
+.chip.s{background:var(--s-fill);border-color:var(--s-line)}
+.chip.h{background:var(--h-fill);border-color:var(--h-line)}
+.chip.o{border-style:dashed}
+.ties{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 28px;margin-top:30px;padding-top:22px;border-top:1px solid var(--rule)}
+.ties h3{font-size:16px;margin:0 0 4px}
+.ties p{font-size:14.5px;margin:0;color:var(--muted)}
+/* navigation */
+.toc{background:var(--bg);border-top:1px solid var(--rule);z-index:5}
+.toc .wrap{display:flex;gap:2px;overflow-x:auto;padding:0 max(4vw,16px);scrollbar-width:thin}
+.toc a{flex:none;padding:13px 10px;color:var(--ink);text-decoration:none;font-size:14.5px;white-space:nowrap;border-bottom:2px solid transparent}
+.toc a:hover{border-bottom-color:var(--accent)}
+@media(min-width:900px){.toc{position:sticky;top:0;box-shadow:0 1px 0 var(--rule)}}
+/* diagram */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 14px}
+.tabs button{font:600 15px var(--sans);min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button b{font-family:var(--mono);font-weight:600;color:var(--accent);margin-left:4px}
+.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tabs button[aria-selected=true] b{color:var(--on-accent)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;padding:0;margin:0 0 14px;font-size:13.5px;color:var(--muted);max-width:none}
+.legend li{display:flex;align-items:center;gap:7px;margin:0}
+.sw{width:22px;height:14px;border-radius:3px;border:1px solid var(--m-line);background:var(--m-fill);flex:none}
+.sw.g{background:var(--g-fill);border-color:var(--accent)}
+.sw.s{background:var(--s-fill);border-color:var(--s-line)}
+.sw.h{background:var(--h-fill);border-color:var(--h-line)}
+.sw.o{background:transparent;border:1.5px dashed var(--muted)}
+.ln{width:26px;height:0;border-top:2px solid var(--muted);flex:none}
+.ln.tx{border-top-color:var(--accent)}
+.ln.rec{border-top:2px dashed var(--accent)}
+.ln.cross{border-top:2px dashed var(--muted)}
+.dg{margin:0;background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:16px}
+.dg svg{display:block;height:auto}
+.dg .e{fill:none;stroke-width:1.5px}
+.dg .e-tx{stroke:var(--accent);stroke-width:2px}
+.dg .e-key{stroke:var(--muted)}
+.dg .e-rec{stroke:var(--accent);stroke-dasharray:6 5}
+.dg .e-cross{stroke:var(--muted);stroke-dasharray:6 5}
+.dg .ah-a{fill:var(--accent)}
+.dg .ah-m{fill:var(--muted)}
+.dg .bx rect{stroke-width:1.2px}
+.dg .bx-m rect{fill:var(--m-fill);stroke:var(--m-line)}
+.dg .bx-g rect{fill:var(--g-fill);stroke:var(--accent)}
+.dg .bx-s rect{fill:var(--s-fill);stroke:var(--s-line)}
+.dg .bx-h rect{fill:var(--h-fill);stroke:var(--h-line)}
+.dg .bx-x rect{fill:var(--bg);stroke:var(--muted);stroke-dasharray:5 4}
+.dg .opt rect{stroke-dasharray:5 4}
+.dg .t{font:600 14.5px var(--disp);fill:var(--ink)}
+.dg .x{font:11.5px var(--mono);fill:var(--muted)}
+.dg .n{font:12.5px var(--sans);fill:var(--ink)}
+.dg .k{font:12px var(--mono);fill:var(--ink)}
+.dg .r{font:13px var(--sans);fill:var(--ink)}
+.dg .rk{font:11.5px var(--mono);fill:var(--muted)}
+.dg .lb{font:500 12.5px var(--sans);fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.dg .lb.mono{font:500 12px var(--mono)}
+.cap{font-size:14.5px;color:var(--muted);margin:10px 0 0;max-width:none}
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--rule)}
+thead th{font-size:13.5px;font-weight:600;color:var(--muted);border-bottom:1.5px solid var(--ink);white-space:nowrap}
+td code{white-space:nowrap}
+.tbl{margin-top:22px}
+tr.grp th{font:650 15px var(--disp);color:var(--ink);padding-top:20px;border-bottom:1.5px solid var(--rule)}
+.sev{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.sev.e{color:var(--err);background:color-mix(in srgb,var(--err) 13%,transparent)}
+.sev.w{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.sev.i{color:var(--info);background:color-mix(in srgb,var(--info) 13%,transparent)}
+.more{color:var(--muted);font-size:13px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 48px}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 8px}
+.level{border:1px solid var(--rule);border-radius:10px;padding:14px 16px;background:var(--card)}
+.level p{margin:8px 0 0;font-size:14.5px}
+.callout{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--bg));border-radius:10px;padding:14px 16px;margin:18px 0;max-width:78ch}
+.callout p{margin:0}
+/* excel mock */
+.xl{margin:16px 0 6px;border:1px solid var(--rule);border-radius:8px}
+.xl table{font:13px/1.35 var(--sans);width:auto;min-width:100%}
+.xl th,.xl td{border:1px solid light-dark(#d4d4d4,#3c3c3c);padding:5px 9px;white-space:nowrap}
+.xl th{background:light-dark(#efefef,#2d2d2d);color:var(--muted);font-weight:500;text-align:center;width:34px}
+.xl .req{background:#f8cbad;color:#1b1b1b;font-weight:600}
+.xl .cond{background:#ffe699;color:#1b1b1b;font-weight:600}
+.xl .auto{background:#c6e0b4;color:#1b1b1b;font-weight:600}
+.xl .en{background:light-dark(#f2f2f2,#2a2a2a);color:var(--muted);font-style:italic}
+.xl .key{background:light-dark(#f2f2f2,#2a2a2a);color:var(--muted);font:10.5px var(--mono)}
+.xl .num{text-align:right;font-variant-numeric:tabular-nums}
+.keys{display:flex;flex-wrap:wrap;gap:10px 22px;list-style:none;padding:0;margin:14px 0;max-width:none}
+.keys li{display:flex;gap:8px;align-items:center;margin:0;font-size:14.5px}
+.keys .sw{width:26px;height:16px;border-color:#9a9a9a}
+.check-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}
+.check-tools input{font:16px var(--sans);min-height:44px;width:min(100%,360px);padding:0 12px;border:1px solid var(--muted);border-radius:8px;background:var(--bg);color:var(--ink)}
+details{margin-top:20px;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:650 18px var(--disp);padding:16px 0}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--muted)}
+/* Cascadia Mono swaps in Bulgarian letterforms (д as g, т as m) under lang=bg; keep the standard forms the rest of the page uses */
+code,.mono,.fn,.xl .key,.dg .x,.dg .k,.dg .rk,.dg .lb.mono{font-feature-settings:"locl" 0}
+@media(max-width:980px){.ties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.files,.cols,.levels{grid-template-columns:minmax(0,1fr)}.files{gap:30px}}
+@media(max-width:700px){.head{grid-template-columns:minmax(0,1fr)}.edition{justify-items:start}.edition dt{text-align:left}}
+@media(max-width:600px){table{font-size:13.5px}.ties{grid-template-columns:minmax(0,1fr)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-size:13px}.stack td:empty{display:none}.stack tr.grp{display:table-row}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media print{.toc,.langs,.tabs,.check-tools{display:none}details>*{display:block}.dg{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap head">
+    <div>
+      <h1><span lang="bg">Ръководство за SAF-T</span><span lang="en">SAF-T guide</span></h1>
+      <p class="lead" lang="bg">НАП приема стандартния одитен файл за данъчни цели (SAF-T) като три отделни XML файла по една и съща схема: месечен със счетоводните данни, файл при поискване за материалните запаси и годишен за дълготрайните активи. Секциите във всеки файл се свързват чрез четири ключа: сметка, статия, контрагент и продукт. Ръководството показва какво се попълва, как се свързва и как се проверява.</p>
+      <p class="lead" lang="en">The NRA receives the Standard Audit File for Tax (SAF-T) as three separate XML files built on one schema: a monthly file with the accounting data, an on-demand file for inventory and an annual file for fixed assets. Inside each file the sections are tied together by four keys: account, entry, party and product. This guide shows what is filled in, how it links and how it is checked.</p>
+      <p class="note" lang="bg">Независимо ръководство към приложението SAF-T Transform, а не документ на НАП. Сверявайте с актуалните публикации на НАП.</p>
+      <p class="note" lang="en">An independent guide to the SAF-T Transform application, not an NRA document. Check it against the NRA's current publications.</p>
+    </div>
+    <aside class="edition">
+      <div class="langs" role="group" aria-label="Език / Language">
+        <button type="button" id="lang-bg" data-set-lang="bg" aria-pressed="true">Български</button>
+        <button type="button" id="lang-en" data-set-lang="en" aria-pressed="false">English</button>
+      </div>
+      <dl>
+        <dt><span lang="bg">Схема</span><span lang="en">Schema</span></dt><dd>XSD 1.0.3</dd>
+        <dt><span lang="bg">Структура</span><span lang="en">Structure</span></dt><dd><span lang="bg">Приложение № 2</span><span lang="en">Appendix 2</span></dd>
+        <dt><span lang="bg">Въпроси и отговори</span><span lang="en">NRA FAQ</span></dt><dd><span lang="bg">версия 2, март 2026</span><span lang="en">version 2, March 2026</span></dd>
+        <dt><span lang="bg">Редакция</span><span lang="en">Revised</span></dt><dd>02.12.2026</dd>
+      </dl>
+    </aside>
+  </div>
+
+  <div class="wrap files">
+    <article class="file">
+      <div class="fn"><span lang="bg">ЕИК_ММ_ГГГГ.xml</span><span lang="en">EIK_MM_YYYY.xml</span></div>
+      <div class="fhead"><span class="letter">M</span><div><h3><span lang="bg">Месечен</span><span lang="en">Monthly</span></h3><p lang="bg">Счетоводни данни за един календарен месец</p><p lang="en">Accounting data for one calendar month</p></div></div>
+      <p class="due" lang="bg"><b>Срок:</b> до края на следващия месец</p>
+      <p class="due" lang="en"><b>Due:</b> by the end of the following month</p>
+      <p class="gl"><span lang="bg">Заглавна част</span><span lang="en">Header</span></p>
+      <div class="chips"><span class="chip h"><span lang="bg">Фирма, банкови сметки, собственици</span><span lang="en">Company, bank accounts, owners</span></span></div>
+      <p class="gl"><span lang="bg">Основни данни</span><span lang="en">Master data</span> <code>MasterFiles</code></p>
+      <div class="chips">
+        <span class="chip"><span lang="bg">Сметкоплан</span><span lang="en">Chart of accounts</span></span>
+        <span class="chip"><span lang="bg">Клиенти</span><span lang="en">Customers</span></span>
+        <span class="chip"><span lang="bg">Доставчици</span><span lang="en">Suppliers</span></span>
+        <span class="chip"><span lang="bg">Продукти</span><span lang="en">Products</span></span>
+        <span class="chip"><span lang="bg">Данъчна таблица</span><span lang="en">Tax table</span></span>
+        <span class="chip"><span lang="bg">Мерни единици</span><span lang="en">Units</span></span>
+        <span class="chip o"><span lang="bg">Аналитични признаци</span><span lang="en">Analysis types</span></span>
+        <span class="chip o"><span lang="bg">Собственици на запаси</span><span lang="en">Owners</span></span>
+      </div>
+      <p class="gl"><span lang="bg">Главна книга</span><span lang="en">General ledger</span> <code>GeneralLedgerEntries</code></p>
+      <div class="chips">
+        <span class="chip g"><span lang="bg">Главна книга</span><span lang="en">General ledger</span></span>
+        <span class="chip g o"><span lang="bg">Кореспонденции</span><span lang="en">Corresponding accounts</span></span>
+      </div>
+      <p class="gl"><span lang="bg">Документи</span><span lang="en">Source documents</span> <code>SourceDocuments</code></p>
+      <div class="chips">
+        <span class="chip s"><span lang="bg">Фактури продажби</span><span lang="en">Sales invoices</span></span>
+        <span class="chip s"><span lang="bg">Фактури покупки</span><span lang="en">Purchase invoices</span></span>
+        <span class="chip s"><span lang="bg">Плащания</span><span lang="en">Payments</span></span>
+      </div>
+    </article>
+
+    <article class="file">
+      <div class="fn"><span lang="bg">ЕИК_ДД_ММ_ГГГГ_ДД_ММ_ГГГГ.xml</span><span lang="en">EIK_DD_MM_YYYY_DD_MM_YYYY.xml</span></div>
+      <div class="fhead"><span class="letter">D</span><div><h3><span lang="bg">При поискване</span><span lang="en">On demand</span></h3><p lang="bg">Материални запаси за период, посочен от НАП</p><p lang="en">Inventory for a period named by the NRA</p></div></div>
+      <p class="due" lang="bg"><b>Срок:</b> посоченият в искането, от 01.07.2026</p>
+      <p class="due" lang="en"><b>Due:</b> the date in the request, from 1 July 2026</p>
+      <p class="gl"><span lang="bg">Заглавна част</span><span lang="en">Header</span></p>
+      <div class="chips"><span class="chip h"><span lang="bg">Фирма, банкови сметки, собственици</span><span lang="en">Company, bank accounts, owners</span></span></div>
+      <p class="gl"><span lang="bg">Основни данни</span><span lang="en">Master data</span> <code>MasterFiles</code></p>
+      <div class="chips">
+        <span class="chip"><span lang="bg">Продукти</span><span lang="en">Products</span></span>
+        <span class="chip"><span lang="bg">Наличности</span><span lang="en">Physical stock</span></span>
+        <span class="chip"><span lang="bg">Мерни единици</span><span lang="en">Units</span></span>
+        <span class="chip"><span lang="bg">Видове движения</span><span lang="en">Movement types</span></span>
+        <span class="chip o"><span lang="bg">Данъчна таблица</span><span lang="en">Tax table</span></span>
+        <span class="chip o"><span lang="bg">Собственици на запаси</span><span lang="en">Owners</span></span>
+      </div>
+      <p class="gl"><span lang="bg">Документи</span><span lang="en">Source documents</span> <code>SourceDocuments</code></p>
+      <div class="chips"><span class="chip s"><span lang="bg">Складови движения</span><span lang="en">Stock movements</span></span></div>
+      <p class="gl small"><span lang="bg">Може да се подаде на части по подпериоди, напр. при смяна на ERP системата.</span><span lang="en">May be filed in parts by sub-period, e.g. after an ERP change.</span></p>
+    </article>
+
+    <article class="file">
+      <div class="fn"><span lang="bg">ЕИК_ГГГГ.xml</span><span lang="en">EIK_YYYY.xml</span></div>
+      <div class="fhead"><span class="letter">A</span><div><h3><span lang="bg">Годишен</span><span lang="en">Annual</span></h3><p lang="bg">Дълготрайни активи за цялата година</p><p lang="en">Fixed assets for the whole year</p></div></div>
+      <p class="due" lang="bg"><b>Срок:</b> до 30 юни на следващата година</p>
+      <p class="due" lang="en"><b>Due:</b> by 30 June of the following year</p>
+      <p class="gl"><span lang="bg">Заглавна част</span><span lang="en">Header</span></p>
+      <div class="chips"><span class="chip h"><span lang="bg">Фирма, банкови сметки, собственици</span><span lang="en">Company, bank accounts, owners</span></span></div>
+      <p class="gl"><span lang="bg">Основни данни</span><span lang="en">Master data</span> <code>MasterFiles</code></p>
+      <div class="chips">
+        <span class="chip"><span lang="bg">Дълготрайни активи</span><span lang="en">Fixed assets</span></span>
+        <span class="chip o"><span lang="bg">Собственици на запаси</span><span lang="en">Owners</span></span>
+      </div>
+      <p class="gl"><span lang="bg">Документи</span><span lang="en">Source documents</span> <code>SourceDocuments</code></p>
+      <div class="chips"><span class="chip s"><span lang="bg">Транзакции с активи</span><span lang="en">Asset transactions</span></span></div>
+      <p class="gl small"><span lang="bg">Подава се цял, не на части. Срокът съвпада с годишната декларация по ЗКПО.</span><span lang="en">Filed whole, never in parts. The deadline is that of the annual corporate tax return.</span></p>
+    </article>
+  </div>
+
+  <div class="wrap ties">
+    <div><h3><span lang="bg">Един ЕИК във всеки файл</span><span lang="en">One EIK in every file</span></h3>
+      <p lang="bg">Заглавната част е еднаква. Собственият идентификатор на фирмата в полетата за контрагент е „10“ + ЕИК.</p>
+      <p lang="en">The header is the same. Your company's own ID in party fields is "10" + EIK.</p></div>
+    <div><h3><span lang="bg">Едни и същи продуктови кодове</span><span lang="en">The same product codes</span></h3>
+      <p lang="bg">Продуктите и мерните единици във файла при поискване са със същите кодове като в месечния файл.</p>
+      <p lang="en">Products and units in the on-demand file carry the same codes as in the monthly file.</p></div>
+    <div><h3><span lang="bg">Активите сочат месечните статии</span><span lang="en">Assets point to monthly entries</span></h3>
+      <p lang="bg">Транзакцията с актив сочи статия от месечната главна книга (TransactionID), а активът — сметка от групи 20 или 21.</p>
+      <p lang="en">An asset transaction points to an entry in a monthly general ledger (TransactionID), and the asset to a group 20 or 21 account.</p></div>
+    <div><h3><span lang="bg">Всеки файл се подава отделно</span><span lang="en">Each file is filed on its own</span></h3>
+      <p lang="bg">Със свое име, в свой срок и в е-услугата, където се избира видът му. Пунктирните секции по-горе са по избор.</p>
+      <p lang="en">With its own name, by its own deadline, in the e-service where its type is chosen. Dashed sections above are optional.</p></div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Съдържание / Contents">
+  <div class="wrap">
+    <a href="#who"><span lang="bg">Кой и кога</span><span lang="en">Who and when</span></a>
+    <a href="#links"><span lang="bg">Връзки</span><span lang="en">Links</span></a>
+    <a href="#ids"><span lang="bg">Контрагенти</span><span lang="en">Party IDs</span></a>
+    <a href="#excel"><span lang="bg">Excel шаблон</span><span lang="en">Excel template</span></a>
+    <a href="#checks"><span lang="bg">Проверки</span><span lang="en">Checks</span></a>
+    <a href="#submit"><span lang="bg">Подпис и подаване</span><span lang="en">Signing and filing</span></a>
+    <a href="#fix"><span lang="bg">Корекции</span><span lang="en">Corrections</span></a>
+    <a href="#faq"><span lang="bg">Въпроси и отговори</span><span lang="en">FAQ</span></a>
+    <a href="#terms"><span lang="bg">Речник</span><span lang="en">Glossary</span></a>
+    <a href="#sources"><span lang="bg">Източници</span><span lang="en">Sources</span></a>
+  </div>
+</nav>
+
+<main>
+<section id="who" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Задължението влиза на етапи от 2026 г.; от 2030 г. подават всички регистрирани по ЗДДС</span><span lang="en">The obligation starts in stages from 2026; from 2030 every VAT-registered enterprise files</span></h2>
+  <div class="cols">
+    <div>
+      <p lang="bg">Основанието е глава осма „б“ от ДОПК (чл. 71з–71к) и § 17 от ПЗР на Закона за държавния бюджет за 2025 г. Задължени са предприятията по чл. 2 от Закона за счетоводството.</p>
+      <p lang="en">The legal basis is Chapter 8b of the Tax and Social Insurance Procedure Code (arts. 71z–71k) and § 17 of the transitional provisions of the 2025 State Budget Act. The obligation applies to enterprises under art. 2 of the Accountancy Act.</p>
+      <ul lang="bg">
+        <li><b>От 01.01.2026:</b> първият етап — големи предприятия по чл. 19, ал. 1 ЗСч (по показатели към 31.12.2023), които отговарят и на условие по § 17, ал. 1, т. 1 (нетни приходи от продажби или постъпления по сметки на НАП за данъци и осигуровки за 2023 г.).</li>
+        <li><b>До 01.01.2030:</b> следващите категории влизат на етапи; от тази дата подават всички регистрирани по ЗДДС. Проверете етапа на всеки клиент на страницата на НАП.</li>
+        <li><b>Не подават:</b> чуждестранни лица, регистрирани само по ЗДДС, без място на стопанска дейност в страната — те не са предприятия по чл. 2 ЗСч (ЧЗВ II.1.5).</li>
+      </ul>
+      <ul lang="en">
+        <li><b>From 1 Jan 2026:</b> the first stage — large enterprises under art. 19(1) of the Accountancy Act (by their figures at 31 Dec 2023) that also meet a condition of § 17(1)(1) (net sales revenue, or payments to NRA accounts for taxes and social security, for 2023).</li>
+        <li><b>By 1 Jan 2030:</b> further categories join in stages; from that date every VAT-registered enterprise files. Check each client's stage on the NRA page.</li>
+        <li><b>Exempt:</b> foreign persons registered only for VAT, with no place of business in Bulgaria — they are not enterprises under art. 2 of the Accountancy Act (FAQ II.1.5).</li>
+      </ul>
+    </div>
+    <div>
+      <ul lang="bg">
+        <li><b>Първият файл:</b> при задължение от 01.01.2026 първият месечен файл е за януари 2026 и се подава до края на февруари 2026 (ЧЗВ II.2.2).</li>
+        <li><b>Клонове:</b> един файл за предприятието с данните на всичките му клонове (ЧЗВ II.1.10).</li>
+        <li><b>Няма гратисен период:</b> шестте месеца по чл. 71к, ал. 5 ДОПК не важат за задължените през 2026–2030; вместо това имат 12 месеца за корекции (вж. <a href="#fix">Корекции</a>).</li>
+        <li><b>Файлът при поискване</b> се изисква от 01.07.2026, в срок, определен от органа по приходите (чл. 71к, ал. 3 ДОПК).</li>
+        <li><b>Годишният файл</b> се подава в срока на годишната декларация по чл. 92 ЗКПО — до 30.06 на следващата година (чл. 71к, ал. 2 ДОПК).</li>
+      </ul>
+      <ul lang="en">
+        <li><b>First file:</b> with an obligation from 1 Jan 2026, the first monthly file is for January 2026 and is due by the end of February 2026 (FAQ II.2.2).</li>
+        <li><b>Branches:</b> one file for the enterprise, with the data of all its branches (FAQ II.1.10).</li>
+        <li><b>No grace period:</b> the six months of art. 71k(5) do not apply to those obliged in 2026–2030; instead they get 12 months for corrections (see <a href="#fix">Corrections</a>).</li>
+        <li><b>The on-demand file</b> can be requested from 1 July 2026, by a deadline the revenue authority sets (art. 71k(3)).</li>
+        <li><b>The annual file</b> is due with the annual corporate tax return under art. 92 of the Corporate Income Tax Act — by 30 June of the following year (art. 71k(2)).</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="links" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Секциите се свързват с ключове: сметка, статия, контрагент, продукт</span><span lang="en">Sections link through keys: account, entry, party, product</span></h2>
+  <p lang="bg">Всяка стопанска операция минава през няколко секции. Документът (фактура или плащане) сочи своята статия в главната книга по номер (<code>TransactionID</code>). Редовете на статията сочат сметки от сметкоплана и контрагенти. Редовете на фактурата сочат продукт, данъчен код и мерна единица. Приложението проверява всяка от тези връзки.</p>
+  <p lang="en">Every business event runs through several sections. The document (an invoice or a payment) points to its entry in the general ledger by number (<code>TransactionID</code>). The entry's lines point to accounts in the chart and to parties. The invoice lines point to a product, a tax code and a unit. The application checks each of these links.</p>
+
+  <div class="tabs" role="tablist" aria-label="Вид файл / File type">
+    <button type="button" role="tab" id="tab-M" data-type="M" aria-selected="true"><span lang="bg">Месечен</span><span lang="en">Monthly</span><b>M</b></button>
+    <button type="button" role="tab" id="tab-D" data-type="D" aria-selected="false" tabindex="-1"><span lang="bg">При поискване</span><span lang="en">On demand</span><b>D</b></button>
+    <button type="button" role="tab" id="tab-A" data-type="A" aria-selected="false" tabindex="-1"><span lang="bg">Годишен</span><span lang="en">Annual</span><b>A</b></button>
+  </div>
+  <ul class="legend">
+    <li><span class="sw"></span><span lang="bg">Основни данни</span><span lang="en">Master data</span></li>
+    <li><span class="sw g"></span><span lang="bg">Главна книга</span><span lang="en">General ledger</span></li>
+    <li><span class="sw s"></span><span lang="bg">Документи</span><span lang="en">Source documents</span></li>
+    <li><span class="sw h"></span><span lang="bg">Заглавна част</span><span lang="en">Header</span></li>
+    <li><span class="sw o"></span><span lang="bg">По избор или от друг файл</span><span lang="en">Optional, or in another file</span></li>
+    <li><span class="ln tx"></span><span lang="bg">номер на статията</span><span lang="en">entry number</span></li>
+    <li><span class="ln"></span><span lang="bg">друг ключ</span><span lang="en">other key</span></li>
+    <li><span class="ln rec"></span><span lang="bg">сверка</span><span lang="en">reconciliation</span></li>
+    <li><span class="ln cross"></span><span lang="bg">към месечния файл</span><span lang="en">to the monthly file</span></li>
+  </ul>
+  <figure class="dg">
+    <div class="scroll" id="diagram"></div>
+    <figcaption>
+      <p class="cap" data-for="M"><span lang="bg">Месечен файл: плащанията и фактурите сочат статията си в главната книга; статиите сочат сметки и контрагенти; редовете на фактурите сочат продукт, данъчен код и мерна единица. Примерната статия е продажба за 1 000 € плюс 20 % ДДС.</span><span lang="en">Monthly file: payments and invoices point to their entry in the general ledger; entries point to accounts and parties; invoice lines point to a product, a tax code and a unit. The sample entry is a sale of €1,000 plus 20% VAT.</span></p>
+      <p class="cap" data-for="D" hidden><span lang="bg">Файл при поискване: наличностите и движенията сочат продукти и мерни единици; количеството в началото плюс движенията трябва да дава количеството в края.</span><span lang="en">On-demand file: stock positions and movements point to products and units; the opening quantity plus the movements must give the closing quantity.</span></p>
+      <p class="cap" data-for="A" hidden><span lang="bg">Годишен файл: транзакциите сочат активи; активите сочат сметки от групи 20 и 21, а транзакциите — статии от месечните файлове. Пунктирните кутии са в месечния файл.</span><span lang="en">Annual file: transactions point to assets; assets point to group 20 and 21 accounts and transactions to entries in the monthly files. The dashed boxes are in the monthly file.</span></p>
+    </figcaption>
+  </figure>
+
+  <div class="tbl scroll" data-for="M">
+    <table class="stack">
+      <thead><tr>
+        <th><span lang="bg">Откъде</span><span lang="en">From</span></th>
+        <th><span lang="bg">Към</span><span lang="en">To</span></th>
+        <th><span lang="bg">Какво се проверява</span><span lang="en">What is checked</span></th>
+        <th><span lang="bg">Код</span><span lang="en">Code</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><td><span lang="bg">Главна книга → „Сметка (Ваша)“</span><span lang="en">General ledger → "Your account"</span></td><td><span lang="bg">Сметкоплан</span><span lang="en">Chart of accounts</span></td><td><span lang="bg">Сметката е в сметкоплана и е свързана със същата сметка на НАП.</span><span lang="en">The account is in the chart and maps to the same NRA account.</span></td><td><code>GL-ACC-CHART</code> <code>GL-ACC-MAP</code></td></tr>
+        <tr><td><span lang="bg">Сметкоплан → салда</span><span lang="en">Chart of accounts → balances</span></td><td><span lang="bg">Главна книга → обороти</span><span lang="en">General ledger → turnover</span></td><td><span lang="bg">Начално салдо + дебитни − кредитни обороти = крайно салдо, за всяка сметка.</span><span lang="en">Opening balance + debit − credit turnover = closing balance, for every account.</span></td><td><code>GLA-RECON</code></td></tr>
+        <tr><td><span lang="bg">Главна книга → клиент / доставчик на реда</span><span lang="en">General ledger → line customer / supplier</span></td><td><span lang="bg">Клиенти / Доставчици</span><span lang="en">Customers / Suppliers</span></td><td><span lang="bg">Всеки идентификатор (освен собствения и „0“) е в основните данни.</span><span lang="en">Every ID (except your own and "0") is in the master data.</span></td><td><code>PARTY-MF</code></td></tr>
+        <tr><td><span lang="bg">Фактури → „Номер на статията в ГК“</span><span lang="en">Invoices → "GL transaction ID"</span></td><td><span lang="bg">Главна книга</span><span lang="en">General ledger</span></td><td><span lang="bg">Статията съществува в главната книга.</span><span lang="en">The entry exists in the general ledger.</span></td><td><code>INV-GL</code></td></tr>
+        <tr><td><span lang="bg">Фактури → клиент / доставчик</span><span lang="en">Invoices → customer / supplier</span></td><td><span lang="bg">Клиенти / Доставчици</span><span lang="en">Customers / Suppliers</span></td><td><span lang="bg">Контрагентът е в основните данни.</span><span lang="en">The party is in the master data.</span></td><td><code>PARTY-MF</code></td></tr>
+        <tr><td><span lang="bg">Редове на фактурите → „Номер на документа“</span><span lang="en">Invoice lines → "Document number"</span></td><td><span lang="bg">Фактури (заглавна част)</span><span lang="en">Invoices (header)</span></td><td><span lang="bg">Всеки ред има заглавна част и всеки документ има редове.</span><span lang="en">Every line has a header and every document has lines.</span></td><td><code>IMP-INVL-ORPH</code> <code>IMP-INV-NOLINES</code></td></tr>
+        <tr><td><span lang="bg">Редове на фактурите → „Код на продукта“</span><span lang="en">Invoice lines → "Product code"</span></td><td><span lang="bg">Продукти</span><span lang="en">Products</span></td><td><span lang="bg">Продуктът е в лист „Продукти“; „0“ за пряко отчетени разходи и дълготрайни активи.</span><span lang="en">The product is on the "Продукти" sheet; "0" for directly expensed items and fixed assets.</span></td><td><code>INVL-PRD</code></td></tr>
+        <tr><td><span lang="bg">Редове на фактури, статии и плащания → вид и код на данъка</span><span lang="en">Invoice, entry and payment lines → tax type and code</span></td><td><span lang="bg">Данъчна таблица (номенклатура TAX-IMP)</span><span lang="en">Tax table (TAX-IMP nomenclature)</span></td><td><span lang="bg">Кодът е от TAX-IMP; използваните кодове се добавят в таблицата автоматично.</span><span lang="en">The code is from TAX-IMP; codes in use are added to the table automatically.</span></td><td><code>TAX-CODE</code> <code>TT-MISSING</code> <code>PRE-TT</code></td></tr>
+        <tr><td><span lang="bg">Редове на фактурите → „Мерна единица“</span><span lang="en">Invoice lines → "Unit of measure"</span></td><td><span lang="bg">Мерни единици</span><span lang="en">Units of measure</span></td><td><span lang="bg">Използваните единици се добавят в таблицата автоматично.</span><span lang="en">Units in use are added to the table automatically.</span></td><td><code>UOM-MISSING</code> <code>PRE-UOM</code></td></tr>
+        <tr><td><span lang="bg">Плащания → „Номер на статията в ГК“</span><span lang="en">Payments → "GL transaction ID"</span></td><td><span lang="bg">Главна книга</span><span lang="en">General ledger</span></td><td><span lang="bg">Статията съществува в главната книга.</span><span lang="en">The entry exists in the general ledger.</span></td><td><code>PAY-GL</code></td></tr>
+        <tr><td><span lang="bg">Редове плащания → „Номер на плащането“ и контрагент</span><span lang="en">Payment lines → "Payment reference" and party</span></td><td><span lang="bg">Плащания; Клиенти / Доставчици</span><span lang="en">Payments; Customers / Suppliers</span></td><td><span lang="bg">Редът има плащане, а контрагентът е в основните данни.</span><span lang="en">The line has a payment, and the party is in the master data.</span></td><td><code>IMP-PAYL-ORPH</code> <code>PARTY-MF</code></td></tr>
+        <tr><td><span lang="bg">Клиенти / Доставчици → салдо по сметка</span><span lang="en">Customers / Suppliers → balance per account</span></td><td><span lang="bg">Главна книга → обороти с контрагента</span><span lang="en">General ledger → turnover with the party</span></td><td><span lang="bg">Начално салдо + обороти = крайно салдо (предупреждение).</span><span lang="en">Opening balance + turnover = closing balance (warning).</span></td><td><code>PARTY-RECON</code></td></tr>
+        <tr><td><span lang="bg">Продукти → „Код по КН“</span><span lang="en">Products → "CN code"</span></td><td><span lang="bg">Номенклатура КН8 (NC8_TARIC)</span><span lang="en">CN8 nomenclature (NC8_TARIC)</span></td><td><span lang="bg">8 цифри; „00000000“ за услуги; „0“ за стоки извън КН.</span><span lang="en">8 digits; "00000000" for services; "0" for goods outside the CN.</span></td><td><code>CN-FORMAT</code> <code>CN-NOM</code></td></tr>
+        <tr><td><span lang="bg">Всички секции → броеве и суми</span><span lang="en">All sections → counts and totals</span></td><td>—</td><td><span lang="bg">Броят на записите и сумите по дебит и кредит се изчисляват автоматично.</span><span lang="en">The number of entries and the debit and credit totals are calculated automatically.</span></td><td><code>TOT-*</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tbl scroll" data-for="D" hidden>
+    <table class="stack">
+      <thead><tr>
+        <th><span lang="bg">Откъде</span><span lang="en">From</span></th>
+        <th><span lang="bg">Към</span><span lang="en">To</span></th>
+        <th><span lang="bg">Какво се проверява</span><span lang="en">What is checked</span></th>
+        <th><span lang="bg">Код</span><span lang="en">Code</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><td><span lang="bg">Наличности → „Код на продукта“</span><span lang="en">Physical stock → "Product code"</span></td><td><span lang="bg">Продукти</span><span lang="en">Products</span></td><td><span lang="bg">Продуктът е в лист „Продукти“.</span><span lang="en">The product is on the "Продукти" sheet.</span></td><td><code>PS-PRD</code></td></tr>
+        <tr><td><span lang="bg">Наличности и редове движения → мерна единица</span><span lang="en">Physical stock and movement lines → unit</span></td><td><span lang="bg">Мерни единици</span><span lang="en">Units of measure</span></td><td><span lang="bg">Използваните единици се добавят автоматично.</span><span lang="en">Units in use are added automatically.</span></td><td><code>UOM-MISSING</code> <code>PRE-UOM</code></td></tr>
+        <tr><td><span lang="bg">Наличности → „Собственик“</span><span lang="en">Physical stock → "Owner"</span></td><td><span lang="bg">Собственици на запаси</span><span lang="en">Owners</span></td><td><span lang="bg">Собственикът на чуждите запаси е в листа (предупреждение).</span><span lang="en">The owner of third-party stock is on the sheet (warning).</span></td><td><code>PS-OWNER</code></td></tr>
+        <tr><td><span lang="bg">Складови движения → „Вид движение“</span><span lang="en">Stock movements → "Movement type"</span></td><td><span lang="bg">Видове движения</span><span lang="en">Movement types</span></td><td><span lang="bg">Използваните видове се добавят автоматично.</span><span lang="en">Types in use are added automatically.</span></td><td><code>MT-MISSING</code> <code>PRE-MT</code></td></tr>
+        <tr><td><span lang="bg">Редове движения → „Номер на движението“</span><span lang="en">Movement lines → "Movement reference"</span></td><td><span lang="bg">Складови движения</span><span lang="en">Stock movements</span></td><td><span lang="bg">Всеки ред има движение и всяко движение има редове.</span><span lang="en">Every line has a movement and every movement has lines.</span></td><td><code>IMP-MGL-ORPH</code> <code>IMP-MG-NOLINES</code></td></tr>
+        <tr><td><span lang="bg">Редове движения → „Код на продукта“</span><span lang="en">Movement lines → "Product code"</span></td><td><span lang="bg">Продукти</span><span lang="en">Products</span></td><td><span lang="bg">Продуктът е в лист „Продукти“.</span><span lang="en">The product is on the "Продукти" sheet.</span></td><td><code>MGL-PRD</code></td></tr>
+        <tr><td><span lang="bg">Наличности ↔ движения</span><span lang="en">Physical stock ↔ movements</span></td><td>—</td><td><span lang="bg">Количество в началото + движения = количество в края, по продукт (предупреждение).</span><span lang="en">Opening quantity + movements = closing quantity, per product (warning).</span></td><td><code>PS-QTY</code></td></tr>
+        <tr><td><span lang="bg">Продукти → „Код по КН“</span><span lang="en">Products → "CN code"</span></td><td><span lang="bg">Номенклатура КН8</span><span lang="en">CN8 nomenclature</span></td><td><span lang="bg">Задължителен в продуктите и наличностите; „0“ за стоки извън КН.</span><span lang="en">Mandatory for products and stock; "0" for goods outside the CN.</span></td><td><code>CN-FORMAT</code></td></tr>
+        <tr><td><span lang="bg">Продукти и документи</span><span lang="en">Products and documents</span></td><td><span lang="bg">Месечният файл</span><span lang="en">The monthly file</span></td><td><span lang="bg">Същите кодове на продукти и мерни единици; документите в движенията (напр. фактури) са тези от месечния файл. Не се проверява автоматично — това е друг файл.</span><span lang="en">The same product and unit codes; documents in the movements (e.g. invoices) are those of the monthly file. Not checked automatically — it is another file.</span></td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tbl scroll" data-for="A" hidden>
+    <table class="stack">
+      <thead><tr>
+        <th><span lang="bg">Откъде</span><span lang="en">From</span></th>
+        <th><span lang="bg">Към</span><span lang="en">To</span></th>
+        <th><span lang="bg">Какво се проверява</span><span lang="en">What is checked</span></th>
+        <th><span lang="bg">Код</span><span lang="en">Code</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><td><span lang="bg">Транзакции с активи → „Код на актива“</span><span lang="en">Asset transactions → "Asset ID"</span></td><td><span lang="bg">Дълготрайни активи</span><span lang="en">Fixed assets</span></td><td><span lang="bg">Активът е в лист „Активи“.</span><span lang="en">The asset is on the "Активи" sheet.</span></td><td><code>AT-ASSET</code></td></tr>
+        <tr><td><span lang="bg">Транзакции с активи → „Номер на статията в ГК“</span><span lang="en">Asset transactions → "GL transaction ID"</span></td><td><span lang="bg">Главната книга на месечния файл</span><span lang="en">The general ledger of the monthly file</span></td><td><span lang="bg">Не се проверява тук — статията е в месечния файл. Използвайте същия номер.</span><span lang="en">Not checked here — the entry is in the monthly file. Use the same number.</span></td><td>—</td></tr>
+        <tr><td><span lang="bg">Активи → „Сметка (НАП)“</span><span lang="en">Assets → "NRA account"</span></td><td><span lang="bg">Сметки от групи 20 и 21</span><span lang="en">Group 20 and 21 accounts</span></td><td><span lang="bg">Сметката е за дълготрайни активи (предупреждение).</span><span lang="en">The account is a fixed-asset account (warning).</span></td><td><code>AS-ACC</code></td></tr>
+        <tr><td><span lang="bg">Активи → стойности</span><span lang="en">Assets → values</span></td><td>—</td><td><span lang="bg">Цена на придобиване в края = в началото + увеличения − намаления (предупреждение).</span><span lang="en">Acquisition cost at the end = at the start + additions − disposals (warning).</span></td><td><code>AS-COST</code></td></tr>
+        <tr><td><span lang="bg">Активи → доставчик и оценки</span><span lang="en">Assets → supplier and valuations</span></td><td><span lang="bg">В самия актив</span><span lang="en">Within the asset</span></td><td><span lang="bg">Доставчик (при собствено производство — фирмата), счетоводна (САП) и данъчна (ДАП) оценка.</span><span lang="en">The supplier (your company for own production), accounting (SAP) and tax (DAP) valuations.</span></td><td><code>AS-SUPP</code> <code>AS-SAP</code> <code>AS-DAP</code></td></tr>
+        <tr><td><span lang="bg">Транзакции с активи → дата</span><span lang="en">Asset transactions → date</span></td><td><span lang="bg">Отчетната година</span><span lang="en">The reporting year</span></td><td><span lang="bg">Датата е в годината на файла (предупреждение).</span><span lang="en">The date is within the file's year (warning).</span></td><td><code>AT-DATE</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<section id="ids" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Контрагентът се посочва с префикс: 10 за български ЕИК, 11 за ДДС номер от ЕС</span><span lang="en">A party is identified with a prefix: 10 for a Bulgarian EIK, 11 for an EU VAT number</span></h2>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr>
+        <th><span lang="bg">Префикс</span><span lang="en">Prefix</span></th>
+        <th><span lang="bg">Кога</span><span lang="en">When</span></th>
+        <th><span lang="bg">Формат</span><span lang="en">Format</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><td><code>10</code></td><td><span lang="bg">Българско лице с ЕИК, включително собствената фирма</span><span lang="en">A Bulgarian party with an EIK, including your own company</span></td><td><span lang="bg"><code>10</code> + ЕИК (9 или 13 цифри), без „BG“</span><span lang="en"><code>10</code> + EIK (9 or 13 digits), without "BG"</span></td></tr>
+        <tr><td><code>11</code></td><td><span lang="bg">Лице от ЕС с ДДС регистрация</span><span lang="en">An EU party registered for VAT</span></td><td><span lang="bg"><code>11</code> + ДДС номер с кода на държавата, напр. <code>11DE123456789</code></span><span lang="en"><code>11</code> + VAT number with its country code, e.g. <code>11DE123456789</code></span></td></tr>
+        <tr><td><code>12</code></td><td><span lang="bg">Лице извън ЕС</span><span lang="en">A party outside the EU</span></td><td><span lang="bg"><code>12</code> + код на държавата + ДДС или друг регистрационен номер</span><span lang="en"><code>12</code> + country code + VAT or other registration number</span></td></tr>
+        <tr><td><code>13</code></td><td><span lang="bg">Българско физическо лице</span><span lang="en">A Bulgarian individual</span></td><td><span lang="bg"><code>13</code> + ЕГН или ЛНЧ (10 цифри)</span><span lang="en"><code>13</code> + EGN or LNC (10 digits)</span></td></tr>
+        <tr><td><code>14</code></td><td><span lang="bg">Лице от ЕС без активен ДДС номер; чуждестранно лице без данни за регистрационен номер</span><span lang="en">An EU party without an active VAT number; a foreign party with no known registration number</span></td><td><span lang="bg"><code>14</code> + код на държавата + данъчен, регистрационен или системен номер</span><span lang="en"><code>14</code> + country code + tax, register or system number</span></td></tr>
+        <tr><td><code>15</code></td><td><span lang="bg">Местно физическо лице, което отказва да даде данни; етажна собственост без ЕИК</span><span lang="en">A local individual who declines to give details; a condominium without an EIK</span></td><td><span lang="bg"><code>15</code> + уникален системен код</span><span lang="en"><code>15</code> + a unique system code</span></td></tr>
+        <tr><td><code>16</code></td><td><span lang="bg">Лице със служебен номер от НАП</span><span lang="en">A party with an NRA official number</span></td><td><span lang="bg"><code>16</code> + номер, започващ с 307</span><span lang="en"><code>16</code> + a number starting with 307</span></td></tr>
+        <tr><td><code>0</code></td><td><span lang="bg">Неприложимата страна: клиентът на ред с доставчик и обратно</span><span lang="en">The side that does not apply: the customer on a supplier line and vice versa</span></td><td><code>0</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul lang="bg" style="margin-top:18px">
+    <li>Собствената фирма („10“ + ЕИК) се посочва при обобщени данни, при статия с няколко контрагента, при плащания на данъци и осигуровки и при плащания чрез подотчетни лица.</li>
+    <li>Всеки идентификатор от главната книга и документите (без собствения и „0“) трябва да е в „Клиенти“ или „Доставчици“ — иначе НАП връща грешка IV.2.4.</li>
+    <li>Клиент с две разчетни сметки (напр. 411 и 412) се посочва два пъти, с един и същ идентификатор и отделни салда. Вземания и задължения не се компенсират; лице, което е и клиент, и доставчик, е и в двата листа.</li>
+    <li>Чуждестранен доставчик от ЕС, който има и служебен номер 307…, се посочва с ДДС номера си (<code>11</code>), не с <code>16</code>.</li>
+  </ul>
+  <ul lang="en" style="margin-top:18px">
+    <li>Your own company ("10" + EIK) is used for aggregated data, for an entry with several parties, for tax and social-security payments and for payments through accountable persons.</li>
+    <li>Every ID in the general ledger and the documents (other than your own and "0") must be on "Клиенти" (Customers) or "Доставчици" (Suppliers) — otherwise the NRA returns error IV.2.4.</li>
+    <li>A customer with two settlement accounts (e.g. 411 and 412) is listed twice, with the same ID and separate balances. Receivables and payables are not netted; a party that is both customer and supplier appears on both sheets.</li>
+    <li>An EU supplier that also has an NRA number 307… is identified by its VAT number (<code>11</code>), not by <code>16</code>.</li>
+  </ul>
+</div></section>
+
+<section id="excel" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Excel шаблонът: един ред е един запис, а цветът показва кое е задължително</span><span lang="en">The Excel template: one row is one record, and colour shows what is required</span></h2>
+  <div class="cols">
+    <div>
+      <ol lang="bg">
+        <li>„Excel шаблони“ → изберете вида на файла (M, D или A) → <b>Създай шаблон</b>. За образец изберете <b>Създай пример</b>: попълнен файл за измислената фирма „Демо Търговия ЕООД“, който минава всички проверки.</li>
+        <li>Попълнете лист „Фирма“ (колона „Стойност“) и листовете с данни — по един ред на запис. Данните може да копирате от счетоводния софтуер.</li>
+        <li>„Импорт и проверка“ → заредете файла. Колоната „Място“ показва листа и клетката на всяка грешка. Поправете и проверете отново.</li>
+        <li>„XML и подпис“ → <b>Провери и създай XML</b> → подпишете → подайте в портала на НАП.</li>
+      </ol>
+      <ol lang="en">
+        <li>"Excel templates" → choose the file type (M, D or A) → <b>Create template</b>. For a model, choose <b>Create example</b>: a filled file for the fictional company "Демо Търговия ЕООД" that passes every check.</li>
+        <li>Fill in the "Фирма" sheet (the "Value" column) and the data sheets, one row per record. You can copy the data from your accounting software.</li>
+        <li>"Import &amp; validate" → load the file. The "Location" column shows the sheet and cell of each error. Fix them and check again.</li>
+        <li>"XML &amp; signature" → <b>Check and create XML</b> → sign → file it in the NRA portal.</li>
+      </ol>
+    </div>
+    <div>
+      <ul lang="bg">
+        <li><b>Редове 1–6 не се изтриват.</b> Ред 4 е името на български (с „*“ за задължителните), ред 5 — на английски, ред 6 — техническият ключ, по който програмата разпознава колоната. Данните започват от ред 7.</li>
+        <li><b>Коментарът</b> на всяко заглавие описва полето: правило, формат, описание от Приложение № 2, документация от XSD и идентификатор (напр. MF.GLA.4).</li>
+        <li><b>Падащите менюта</b> показват „код — наименование“; програмата използва само кода. Може да въведете и само кода.</li>
+        <li><b>Дати</b> като дд.мм.гггг; <b>суми</b> в евро, до 2 знака; сторно с отрицателна сума.</li>
+        <li><b>Празен лист</b> е допустим: за секция без данни се подава нулевата структура по образеца на НАП (ЧЗВ IV.2.6).</li>
+        <li><b>Помощни листове:</b> „Инструкции“, „Полета“ (всички полета с идентификатор, тип и XSD път) и „Списъци“ (номенклатурите за падащите менюта).</li>
+      </ul>
+      <ul lang="en">
+        <li><b>Do not delete rows 1–6.</b> Row 4 holds the Bulgarian name (with "*" for required fields), row 5 the English name, row 6 the technical key by which the application recognises the column. Data starts at row 7.</li>
+        <li><b>The comment</b> on each header describes the field: rule, format, the Appendix 2 description, the XSD documentation and the field ID (e.g. MF.GLA.4).</li>
+        <li><b>Dropdowns</b> show "code — name"; only the code is used. You can also type just the code.</li>
+        <li><b>Dates</b> as dd.mm.yyyy; <b>amounts</b> in euro, up to 2 decimals; a reversal is a negative amount.</li>
+        <li><b>An empty sheet</b> is allowed: a section without data gets the NRA zero structure (FAQ IV.2.6).</li>
+        <li><b>Helper sheets:</b> "Инструкции" (instructions), "Полета" (every field with its ID, type and XSD path) and "Списъци" (the nomenclatures behind the dropdowns).</li>
+      </ul>
+    </div>
+  </div>
+
+  <ul class="keys">
+    <li><span class="sw" style="background:#f8cbad"></span><span lang="bg">Задължително</span><span lang="en">Required</span></li>
+    <li><span class="sw" style="background:#ffe699"></span><span lang="bg">Задължително при условие (вижте коментара)</span><span lang="en">Required under a condition (see the comment)</span></li>
+    <li><span class="sw" style="background:#c6e0b4"></span><span lang="bg">Попълва се автоматично, ако е празно</span><span lang="en">Filled in automatically if empty</span></li>
+    <li><span class="sw" style="background:#ddebf7"></span><span lang="bg">По избор</span><span lang="en">Optional</span></li>
+  </ul>
+  <div class="xl scroll">
+    <table>
+      <tr><th>4</th><td class="req">Номер на статията *</td><td class="req">Дата на документа *</td><td class="req">Сметка (Ваша) *</td><td class="auto">Сметка (НАП)</td><td class="cond">Дебит (EUR)</td><td class="cond">Кредит (EUR)</td></tr>
+      <tr><th>5</th><td class="en">Transaction ID</td><td class="en">Document date</td><td class="en">Your account</td><td class="en">NRA account</td><td class="en">Debit (EUR)</td><td class="en">Credit (EUR)</td></tr>
+      <tr><th>6</th><td class="key">TransactionID</td><td class="key">TransactionDate</td><td class="key">TaxpayerAccountID</td><td class="key">AccountID</td><td class="key">DebitAmount</td><td class="key">CreditAmount</td></tr>
+      <tr><th>7</th><td>000101</td><td>03.11.2026</td><td>411001</td><td></td><td class="num">1 200,00</td><td></td></tr>
+      <tr><th>8</th><td>000101</td><td>03.11.2026</td><td>702001</td><td></td><td></td><td class="num">1 000,00</td></tr>
+      <tr><th>9</th><td>000101</td><td>03.11.2026</td><td>453201</td><td></td><td></td><td class="num">200,00</td></tr>
+    </table>
+  </div>
+  <p class="cap" lang="bg">Откъс от лист „Главна книга“: всеки ред е ред от статия, а редовете с еднакъв номер образуват статията. „Сметка (НАП)“ може да остане празна — взема се от сметкоплана.</p>
+  <p class="cap" lang="en">Excerpt from the "Главна книга" (general ledger) sheet: each row is an entry line, and rows with the same number form the entry. "NRA account" may stay empty — it is taken from the chart of accounts.</p>
+
+  <h3><span lang="bg">Листове и секции</span><span lang="en">Sheets and sections</span></h3>
+  <p lang="bg">Заглавната част и редовете са в отделни листове, свързани с номер: „Номер на документа“ за фактурите, „Номер на плащането“ за плащанията и „Номер на движението“ за складовите движения.</p>
+  <p lang="en">Headers and lines sit on separate sheets, linked by a number: "Document number" for invoices, "Payment reference" for payments and "Movement reference" for stock movements.</p>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr>
+        <th><span lang="bg">Лист</span><span lang="en">Sheet</span></th>
+        <th><span lang="bg">Секция в XML</span><span lang="en">XML section</span></th>
+        <th><span lang="bg">Файлове</span><span lang="en">Files</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><td>Фирма; Банкови сметки</td><td><code>Header</code></td><td>M D A</td></tr>
+        <tr><td>Действителни собственици; Крайни предприятия майки</td><td><code>Header/Ownership</code></td><td>M D A</td></tr>
+        <tr><td>Сметкоплан</td><td><code>MasterFiles/GeneralLedgerAccounts</code></td><td>M</td></tr>
+        <tr><td>Клиенти; Доставчици</td><td><code>MasterFiles/Customers</code>, <code>Suppliers</code></td><td>M</td></tr>
+        <tr><td>Данъчна таблица; Мерни единици</td><td><code>MasterFiles/TaxTable</code>, <code>UOMTable</code></td><td>M D</td></tr>
+        <tr><td>Аналитични признаци</td><td><code>MasterFiles/AnalysisTypeTable</code></td><td>M</td></tr>
+        <tr><td>Видове движения</td><td><code>MasterFiles/MovementTypeTable</code></td><td>D</td></tr>
+        <tr><td>Продукти</td><td><code>MasterFiles/Products</code></td><td>M D</td></tr>
+        <tr><td>Наличности</td><td><code>MasterFiles/PhysicalStock</code></td><td>D</td></tr>
+        <tr><td>Собственици на запаси</td><td><code>MasterFiles/Owners</code></td><td>M D A</td></tr>
+        <tr><td>Активи</td><td><code>MasterFiles/Assets</code></td><td>A</td></tr>
+        <tr><td>Главна книга</td><td><code>GeneralLedgerEntries</code></td><td>M</td></tr>
+        <tr><td>Кореспонденции</td><td><code>CorrespondingAccountsReport</code></td><td>M</td></tr>
+        <tr><td>Фактури продажби + Редове продажби</td><td><code>SourceDocuments/SalesInvoices</code></td><td>M</td></tr>
+        <tr><td>Фактури покупки + Редове покупки</td><td><code>SourceDocuments/PurchaseInvoices</code></td><td>M</td></tr>
+        <tr><td>Плащания + Редове плащания</td><td><code>SourceDocuments/Payments</code></td><td>M</td></tr>
+        <tr><td>Складови движения + Редове движения</td><td><code>SourceDocuments/MovementOfGoods</code></td><td>D</td></tr>
+        <tr><td>Транзакции с активи</td><td><code>SourceDocuments/AssetTransactions</code></td><td>A</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted" style="margin-top:12px" lang="bg">XML → Excel: съществуващ XML файл (напр. от счетоводния софтуер) се отваря като работна книга за преглед и корекция. Когато контрагент има няколко адреса, контакта или банкови сметки, в Excel се пренася само първият (<code>EXP-LOSSY</code>).</p>
+  <p class="small muted" style="margin-top:12px" lang="en">XML → Excel: an existing XML file (e.g. from your accounting software) opens as a workbook to review and correct. When a party has several addresses, contacts or bank accounts, only the first is carried to Excel (<code>EXP-LOSSY</code>).</p>
+</div></section>
+
+<section id="checks" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Проверката: грешките спират XML файла, предупрежденията искат преглед</span><span lang="en">Checks: errors stop the XML, warnings ask for a review</span></h2>
+  <div class="levels">
+    <div class="level"><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span><p lang="bg">НАП би отхвърлила файла или данните са явно грешни. XML не се създава, освен с отметката „само за тест“.</p><p lang="en">The NRA would reject the file, or the data is clearly wrong. No XML is created unless you tick "testing only".</p></div>
+    <div class="level"><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span><p lang="bg">Вероятно грешно или против указанията на НАП. Прегледайте, преди да подадете.</p><p lang="en">Probably wrong or against NRA guidance. Review it before you file.</p></div>
+    <div class="level"><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span><p lang="bg">Какво е попълнено автоматично, напр. добавени данъчни кодове или нулева структура за празна секция.</p><p lang="en">What was filled in automatically, e.g. added tax codes or a zero structure for an empty section.</p></div>
+  </div>
+  <div class="cols">
+    <div>
+      <h3><span lang="bg">Какво се проверява</span><span lang="en">What is checked</span></h3>
+      <ul lang="bg">
+        <li>задължителните полета и форматите (дати, суми, дължини);</li>
+        <li>кодовете спрямо номенклатурите на НАП: сметки, данъци, КН8, мерни единици, държави, валути;</li>
+        <li>контролните цифри на ЕИК, ЕГН, ДДС номера и IBAN;</li>
+        <li>равенството дебит = кредит във всяка статия и сверката на салдата;</li>
+        <li>връзките между секциите (таблиците по-горе);</li>
+        <li>броевете и сумите, които НАП сравнява;</li>
+        <li>създаденият XML спрямо XSD схемата 1.0.3, включително празни задължителни елементи.</li>
+      </ul>
+      <ul lang="en">
+        <li>required fields and formats (dates, amounts, lengths);</li>
+        <li>codes against the NRA nomenclatures: accounts, taxes, CN8, units, countries, currencies;</li>
+        <li>the check digits of EIK, EGN, VAT numbers and IBAN;</li>
+        <li>debit = credit in every entry, and balance reconciliation;</li>
+        <li>the links between sections (the tables above);</li>
+        <li>the counts and totals the NRA compares;</li>
+        <li>the generated XML against XSD 1.0.3, including empty mandatory elements.</li>
+      </ul>
+      <p lang="bg">Колоната „Място“ показва листа и клетката (напр. <code>Главна книга!D7</code>), а „Стойност“ — проблемната стойност. Списъкът се филтрира и се изнася в Excel.</p>
+      <p lang="en">The "Location" column shows the sheet and cell (e.g. <code>Главна книга!D7</code>) and "Value" the value at fault. The list can be filtered and exported to Excel.</p>
+    </div>
+    <div>
+      <h3><span lang="bg">Най-честите грешки</span><span lang="en">The most common errors</span></h3>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th><span lang="bg">Код</span><span lang="en">Code</span></th><th><span lang="bg">Какво да направите</span><span lang="en">What to do</span></th></tr></thead>
+          <tbody>
+            <tr><td><code>REQ</code></td><td><span lang="bg">Попълнете клетката от „Място“.</span><span lang="en">Fill in the cell shown under "Location".</span></td></tr>
+            <tr><td><code>GL-BALANCE</code></td><td><span lang="bg">Редовете с този номер на статия не се равняват: сумата по дебит трябва да е равна на сумата по кредит.</span><span lang="en">The rows with this entry number do not balance: total debit must equal total credit.</span></td></tr>
+            <tr><td><code>GLA-RECON</code></td><td><span lang="bg">Салдата в „Сметкоплан“ не отговарят на оборотите в „Главна книга“. Проверете началното и крайното салдо и дали всички статии за периода са включени.</span><span lang="en">The balances on "Сметкоплан" do not match the turnover on "Главна книга". Check the opening and closing balances and that every entry for the period is included.</span></td></tr>
+            <tr><td><code>GL-ACC-CHART</code></td><td><span lang="bg">Добавете аналитичната сметка в „Сметкоплан“.</span><span lang="en">Add the analytic account to "Сметкоплан".</span></td></tr>
+            <tr><td><code>PARTY-ID</code></td><td><span lang="bg">Използвайте префикс от таблицата за контрагенти, напр. <code>10</code> + ЕИК.</span><span lang="en">Use a prefix from the party ID table, e.g. <code>10</code> + EIK.</span></td></tr>
+            <tr><td><code>PARTY-MF</code></td><td><span lang="bg">Добавете контрагента в „Клиенти“ или „Доставчици“ със същия идентификатор.</span><span lang="en">Add the party to "Клиенти" or "Доставчици" with the same ID.</span></td></tr>
+            <tr><td><code>INV-GL</code> <code>PAY-GL</code></td><td><span lang="bg">Номерът на статията трябва да съвпада с номер от „Главна книга“.</span><span lang="en">The entry number must match a number on "Главна книга".</span></td></tr>
+            <tr><td><code>INVL-PRD</code></td><td><span lang="bg">Добавете продукта в „Продукти“ или използвайте „0“ за разходи и дълготрайни активи.</span><span lang="en">Add the product to "Продукти", or use "0" for expenses and fixed assets.</span></td></tr>
+            <tr><td><code>TAX-CODE</code> <code>TAX-EMPTY</code></td><td><span lang="bg">Изберете код от падащото меню; когато не е приложимо — 000 / 000000.</span><span lang="en">Pick a code from the dropdown; when not applicable, 000 / 000000.</span></td></tr>
+            <tr><td><code>HDR-EIK</code> <code>BANK-IBAN</code></td><td><span lang="bg">Контролната цифра не съвпада — проверете номера.</span><span lang="en">The check digit does not match — check the number.</span></td></tr>
+            <tr><td><code>XSD</code></td><td><span lang="bg">Обикновено твърде дълъг текст или невалиден код; съобщението посочва елемента.</span><span lang="en">Usually a text that is too long or an invalid code; the message names the element.</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <details>
+    <summary><span lang="bg">Всички проверки на приложението</span><span lang="en">Every check in the application</span> (<span id="check-count">0</span>)</summary>
+    <div class="check-tools">
+      <label for="check-filter" class="small muted"><span lang="bg">Търсене</span><span lang="en">Search</span></label>
+      <input id="check-filter" type="search" autocomplete="off" placeholder="Търсене по код или текст">
+    </div>
+    <div class="scroll">
+      <table class="stack" id="checks-all" data-checks-count="179">
+        <thead><tr><th><span lang="bg">Код</span><span lang="en">Code</span></th><th><span lang="bg">Ниво</span><span lang="en">Level</span></th><th><span lang="bg">Описание</span><span lang="en">Description</span></th></tr></thead>
+        <tbody>
+<!-- CHECKS:BEGIN -->
+<tr class="grp"><th colspan="3"><span lang="bg">Четене на файла</span><span lang="en">Reading the file</span></th></tr>
+<tr><td><code>IMP-COL</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Лист „…“: липсва колона „…“ (…).</span><span lang="en">Sheet &#x27;…&#x27;: column &#x27;…&#x27; (…) is missing.</span></td></tr>
+<tr><td><code>IMP-FMT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Стойност, която не може да се прочете: дата, число или код в неочакван вид.</span><span lang="en">A value that cannot be read: a date, number or code in an unexpected form.</span></td></tr>
+<tr><td><code>IMP-GL-AMT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Редът няма сума (Дебит или Кредит).</span><span lang="en">The line has no amount (Debit or Credit).</span></td></tr>
+<tr><td><code>IMP-GL-DC</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Попълнени са и Дебит, и Кредит. Всеки ред съдържа само една от двете суми.</span><span lang="en">Both Debit and Credit are filled. Each line holds only one of the two amounts.</span></td></tr>
+<tr><td><code>IMP-GL-DT</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Статия …: различна дата на документа на редовете (… / …). Проверете дали номерът на статията е уникален.</span><span lang="en">Transaction …: rows have different document dates. Check that the transaction ID is unique.</span></td></tr>
+<tr><td><code>IMP-GL-JR</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Статия … е в различни дневници (… / …) — използва се първият.</span><span lang="en">Transaction … appears in different journals (… / …) — the first is used.</span></td></tr>
+<tr><td><code>IMP-GL-REC</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Статия …: дублиран номер на ред ….</span><span lang="en">Transaction …: duplicate line number (RecordID) ….</span></td></tr>
+<tr><td><code>IMP-GL-TX</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Редът няма номер на статията (TransactionID).</span><span lang="en">The row has no transaction ID.</span></td></tr>
+<tr><td><code>IMP-INV-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Документ … на … е въведен повече от веднъж.</span><span lang="en">Document … of … is entered more than once.</span></td></tr>
+<tr><td><code>IMP-INV-NOLINES</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Документ … няма редове в лист „…“.</span><span lang="en">Document … has no lines on the … lines sheet.</span></td></tr>
+<tr><td><code>IMP-INVL-AMB</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Документ … съществува при няколко контрагента — попълнете идентификатора на контрагента в реда.</span><span lang="en">Document … exists for several parties — fill in the party ID on the line.</span></td></tr>
+<tr><td><code>IMP-INVL-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Документ …: дублиран номер на ред ….</span><span lang="en">Document …: duplicate line number ….</span></td></tr>
+<tr><td><code>IMP-INVL-NO</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Редът няма номер на документа.</span><span lang="en">The line has no document number.</span></td></tr>
+<tr><td><code>IMP-INVL-ORPH</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Няма заглавна част за документ …….</span><span lang="en">No document header found for …….</span></td></tr>
+<tr><td><code>IMP-KEYS</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Лист „…“: не е намерен редът с техническите ключове (ред …). Използвайте шаблона без да изтривате заглавните редове.</span><span lang="en">Sheet &#x27;…&#x27;: the technical key row (row …) was not found. Use the template without deleting its header rows.</span></td></tr>
+<tr><td><code>IMP-MG-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на движението … се повтаря.</span><span lang="en">Movement reference … is repeated.</span></td></tr>
+<tr><td><code>IMP-MG-NOLINES</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Движение … няма редове.</span><span lang="en">Movement … has no lines.</span></td></tr>
+<tr><td><code>IMP-MGL-ORPH</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Няма движение с номер … в лист „Складови движения“.</span><span lang="en">No movement … on the stock movements sheet.</span></td></tr>
+<tr><td><code>IMP-PAY-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на плащане … се повтаря. Редовете се свързват по този номер — направете го уникален (напр. с наставка).</span><span lang="en">Payment reference … is repeated. Lines are linked by it — make it unique (e.g. add a suffix).</span></td></tr>
+<tr><td><code>IMP-PAY-NOLINES</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Плащане … няма редове в лист „Редове плащания“.</span><span lang="en">Payment … has no lines on the payment lines sheet.</span></td></tr>
+<tr><td><code>IMP-PAYL-ORPH</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Няма плащане с номер … в лист „Плащания“.</span><span lang="en">No payment with reference … on the Payments sheet.</span></td></tr>
+<tr><td><code>IMP-SHEET</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Липсва лист „…“.<br>Липсва лист „…“ с данните за фирмата.</span><span lang="en">Sheet &#x27;…&#x27; (…) is missing.<br>Sheet &#x27;…&#x27; with the company details is missing.</span></td></tr>
+<tr><td><code>IMP-TYPE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Файлът е … отчет, а е избран …. Използва се типът от файла.<br>Файлът е шаблон за … отчет, а е избран …. Използва се типът от файла.</span><span lang="en">The file is a … report but … was selected. The file type is used.<br>The workbook is a … template but … was selected. The workbook type is used.</span></td></tr>
+<tr><td><code>IMP-TYPE0</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Типът на отчета не е посочен във файла — приема се ….</span><span lang="en">The workbook does not state the report type — … is assumed.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Задължителни полета</span><span lang="en">Required fields</span></th></tr>
+<tr><td><code>REQ</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Попълнете „…“.<br>Попълнете наименование (на кирилица или на латиница). <span class="more">(+1)</span></span><span lang="en">Fill in &#x27;…&#x27;.<br>Fill in the name (Cyrillic or Latin). <span class="more">(+1)</span></span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Заглавна част</span><span lang="en">Header</span></th></tr>
+<tr><td><code>HDR-ADDR</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Липсва адрес на фирмата — населено място и държава са задължителни.</span><span lang="en">The company address is missing — city and country are mandatory.</span></td></tr>
+<tr><td><code>HDR-BANK</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Посочете поне една банкова или платежна сметка на фирмата (лист „Банкови сметки“).</span><span lang="en">Give at least one bank or payment account of the company (sheet &#x27;Банкови сметки&#x27;).</span></td></tr>
+<tr><td><code>HDR-BASIS</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Вид счетоводна база: A, P, BANK или INSURANCE.</span><span lang="en">Tax accounting basis: A, P, BANK or INSURANCE.</span></td></tr>
+<tr><td><code>HDR-BO-EGN</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">ЕГН/ЛНЧ „…“ е невалиден (контролна цифра).</span><span lang="en">EGN/LNC &#x27;…&#x27; is invalid (check digit).</span></td></tr>
+<tr><td><code>HDR-BO-NONE</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Не са посочени действителни собственици (лист „Действителни собственици“) — попълнете ги, ако фирмата има такива по ЗМИП.</span><span lang="en">No beneficial owners are given (sheet &#x27;Действителни собственици&#x27;) — fill them in if the company has any under the AML Act.</span></td></tr>
+<tr><td><code>HDR-CONTACT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Лице за контакт: попълнете и име, и фамилия (или оставете и двете празни).</span><span lang="en">Contact person: fill in both first and last name (or leave both empty).</span></td></tr>
+<tr><td><code>HDR-CREATED</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Датата на създаване на файла (…) е преди края на отчетния период (…).<br>Датата на създаване на файла е в бъдещето.</span><span lang="en">The file creation date (…) is before the end of the reporting period (…).<br>The file creation date is in the future.</span></td></tr>
+<tr><td><code>HDR-CUR</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Основната валута (DefaultCurrencyCode) по схема 1.0.3 е EUR.</span><span lang="en">The default currency (DefaultCurrencyCode) must be EUR under schema 1.0.3.</span></td></tr>
+<tr><td><code>HDR-EIK</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">ЕИК „…“ е невалиден — 9 или 13 цифри с вярна контролна цифра, без „BG“.</span><span lang="en">EIK &#x27;…&#x27; is invalid — 9 or 13 digits with a valid check digit, without &#x27;BG&#x27;.</span></td></tr>
+<tr><td><code>HDR-GROUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">„Част от група“: допустими стойности 1–5.</span><span lang="en">&#x27;Part of a group&#x27;: allowed values 1–5.</span></td></tr>
+<tr><td><code>HDR-PERIOD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Периодът е зададен с месец и година, но непълно — нужни са месец (1–12) и година и за началото, и за края.<br>Началната дата на периода е след крайната.</span><span lang="en">The period is given as month and year but is incomplete — a month (1–12) and a year are needed for both the start and the end.<br>The period start date is after the end date.</span></td></tr>
+<tr><td><code>HDR-PERIOD-A</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Годишният файл обхваща цялата отчетна година (обикновено 01.01–31.12) — проверете периода.</span><span lang="en">The annual file covers the whole reporting year (usually 01.01–31.12) — check the period.</span></td></tr>
+<tr><td><code>HDR-PERIOD-M</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Месечният файл обхваща един календарен месец — от първо до последно число на месеца.</span><span lang="en">A monthly file covers one calendar month — from the first to the last day of the month.</span></td></tr>
+<tr><td><code>HDR-SEG</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Попълнете и номер на частта, и общия брой части (или нито едното).<br>Номерът на частта трябва да е между 1 и общия брой части.</span><span lang="en">Fill in both the segment index and the total number of segments (or neither).<br>The segment index must be between 1 and the total number of segments.</span></td></tr>
+<tr><td><code>HDR-SEG-A</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Годишният файл не може да се подава на части (ЧЗВ II.4.5).</span><span lang="en">The annual file cannot be split into segments (FAQ II.4.5).</span></td></tr>
+<tr><td><code>HDR-TYPE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Вид на файла „…“ не съответства на съдържанието (… — …).</span><span lang="en">File type &#x27;…&#x27; does not match the content (… — …).</span></td></tr>
+<tr><td><code>HDR-ULT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">При „част от група“ 3 или 4 посочете крайното предприятие майка (лист „Крайни предприятия майки“).</span><span lang="en">With &#x27;part of a group&#x27; 3 or 4, give the ultimate parent company (sheet &#x27;Крайни предприятия майки&#x27;).</span></td></tr>
+<tr><td><code>HDR-ULT-EIK</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">ЕИК „…“ на предприятието майка е невалиден.</span><span lang="en">Parent company EIK &#x27;…&#x27; is invalid.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Банкови сметки</span><span lang="en">Bank accounts</span></th></tr>
+<tr><td><code>BANK-IBAN</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">IBAN „…“ е невалиден (контролна сума или дължина).</span><span lang="en">IBAN &#x27;…&#x27; is invalid (checksum or length).</span></td></tr>
+<tr><td><code>BANK-SORT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметка без IBAN: попълнете рег. номер, наименование и държава на доставчика на платежни услуги.</span><span lang="en">Account without IBAN: fill in the registration number, name and country of the payment service provider.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Контрагенти и адреси</span><span lang="en">Parties and addresses</span></th></tr>
+<tr><td><code>ADDR-COUNTRY</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">„…“ не е двубуквен код на държава по ISO 3166-1 (напр. BG, DE, GR).</span><span lang="en">&#x27;…&#x27; is not a two-letter ISO 3166-1 country code (e.g. BG, DE, GR).</span></td></tr>
+<tr><td><code>ADDR-REGION</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Област „…“ не е код по ISO 3166-2:BG (напр. BG-22 за София-град).</span><span lang="en">Region &#x27;…&#x27; is not an ISO 3166-2:BG code (e.g. BG-22 for Sofia city).</span></td></tr>
+<tr><td><code>PARTY-CHK</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Идентификаторът е в допустим формат, но ЕИК или ДДС номерът в него е с невярна контролна цифра.</span><span lang="en">The ID has an allowed format, but the EIK or VAT number in it has a wrong check digit.</span></td></tr>
+<tr><td><code>PARTY-IBAN</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">IBAN „…“ е невалиден.</span><span lang="en">IBAN &#x27;…&#x27; is invalid.</span></td></tr>
+<tr><td><code>PARTY-ID</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Идентификатор на контрагент в грешен формат. Допустими: 10 + ЕИК, 11 + ДДС номер от ЕС, 12 + код извън ЕС, 13 + ЕГН/ЛНЧ, 14, 15 или 16 + код, или „0“ за неприложимата страна.</span><span lang="en">A party ID in the wrong format. Allowed: 10 + EIK, 11 + EU VAT number, 12 + non-EU code, 13 + EGN/LNC, 14, 15 or 16 + code, or &quot;0&quot; for the side that does not apply.</span></td></tr>
+<tr><td><code>PARTY-MF</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">„…“ липсва в лист „…“ — всеки контрагент от документите трябва да е в основните данни (ЧЗВ IV.2.4).</span><span lang="en">&#x27;…&#x27; is missing from the &#x27;…&#x27; sheet — every counterparty used in documents must be in the master data (FAQ IV.2.4).</span></td></tr>
+<tr><td><code>PARTY-RECON</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">… …, сметка …: начално салдо … + обороти по ГК Дт … − Кт … = …, а крайното салдо е ….</span><span lang="en">… …, account …: opening balance … + GL turnover Dr … − Cr … = …, but the closing balance is ….</span></td></tr>
+<tr><td><code>PARTY-REG</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Идентификаторът „…“ не съответства на регистрационния номер „…“ (очаква се „…“).</span><span lang="en">ID &#x27;…&#x27; does not match registration number &#x27;…&#x27; (expected &#x27;…&#x27;).</span></td></tr>
+<tr><td><code>PARTY-RELATED</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Свързано лице: Y (да) или N (не).</span><span lang="en">Related party: Y (yes) or N (no).</span></td></tr>
+<tr><td><code>PARTY-SB</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Самофактуриране: Y или N.</span><span lang="en">Self-billing: Y or N.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Сметки, главна книга, кореспонденции</span><span lang="en">Accounts, general ledger, corresponding accounts</span></th></tr>
+<tr><td><code>ACC-NOM</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметка „…“ не е в номенклатурата на сметките на НАП — посочете сметка от списъка (напр. 411, 401, 503, 70201).</span><span lang="en">Account &#x27;…&#x27; is not in the NRA chart-of-accounts nomenclature — choose an account from the list (e.g. 411, 401, 503, 70201).</span></td></tr>
+<tr><td><code>CAR-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Справка за кореспонденциите: ред № … се повтаря.</span><span lang="en">Corresponding accounts report: line no. … is repeated.</span></td></tr>
+<tr><td><code>CAR-EMPTY</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Посочете поне една кореспондираща сметка.</span><span lang="en">Give at least one corresponding account.</span></td></tr>
+<tr><td><code>CAR-PERIOD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Период (месец): от 1 до 12.</span><span lang="en">Period (month): 1 to 12.</span></td></tr>
+<tr><td><code>GL-2PARTIES</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">В реда са посочени и клиент, и доставчик — посочва се контрагентът по сметката на реда, а в другото поле „0“.</span><span lang="en">The line gives both a customer and a supplier — give the party of the line&#x27;s account and &quot;0&quot; in the other field.</span></td></tr>
+<tr><td><code>GL-ACC-CHART</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметка „…“ липсва в лист „Сметкоплан“.</span><span lang="en">Account &#x27;…&#x27; is missing from the &#x27;Сметкоплан&#x27; sheet.</span></td></tr>
+<tr><td><code>GL-ACC-MAP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметка … е съпоставена в сметкоплана със …, а в реда е посочена ….</span><span lang="en">Account … is mapped to … in the chart of accounts, but the line gives ….</span></td></tr>
+<tr><td><code>GL-BALANCE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Статия … не е балансирана: дебит … ≠ кредит … (разлика …).</span><span lang="en">Entry … is not balanced: debit … ≠ credit … (difference …).</span></td></tr>
+<tr><td><code>GL-DC</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Всеки ред има или сума по дебит, или сума по кредит — точно едно от двете.</span><span lang="en">Each line has either a debit or a credit amount — exactly one of them.</span></td></tr>
+<tr><td><code>GL-NOLINES</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Статията няма редове.</span><span lang="en">The entry has no lines.</span></td></tr>
+<tr><td><code>GL-PERIOD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Период (месец): от 1 до 12.</span><span lang="en">Period (month): 1 to 12.</span></td></tr>
+<tr><td><code>GL-PERIOD-DATE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Период ….… не съответства на датата на осчетоводяване … — периодът е месецът, за който се отнася осчетоводяването (ЧЗВ).</span><span lang="en">Period ….… does not match the GL posting date … — the period is the month the posting relates to (FAQ).</span></td></tr>
+<tr><td><code>GL-PRIOR</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Статията е за друг период (….…) — проверете дали трябва да е в този файл.</span><span lang="en">The entry belongs to another period (….…) — check whether it belongs in this file.</span></td></tr>
+<tr><td><code>GL-REC-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номер на ред „…“ се повтаря в статия ….</span><span lang="en">Line number &#x27;…&#x27; is repeated in entry ….</span></td></tr>
+<tr><td><code>GL-REC-ORDER</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Номерата на редовете в статията трябва да са във възходящ ред (1, 2, 3 …).</span><span lang="en">Line numbers within an entry must be ascending (1, 2, 3 …).</span></td></tr>
+<tr><td><code>GL-SYSDATE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Датата на въвеждане в системата е след датата на създаване на файла.</span><span lang="en">The system entry date is after the file creation date.</span></td></tr>
+<tr><td><code>GL-TAX600</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Статията начислява данък върху разходите (сметка 456), но няма код от вид данък 600 — кодът се посочва на реда на разхода (ЧЗВ).</span><span lang="en">The entry accrues expense tax (account 456) but has no tax type 600 code — the code goes on the expense line (FAQ).</span></td></tr>
+<tr><td><code>GL-TAX700</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Статията начислява данък при източника (сметка 455), но няма код от вид данък 700 (ЧЗВ).</span><span lang="en">The entry accrues withholding tax (account 455) but has no tax type 700 code (FAQ).</span></td></tr>
+<tr><td><code>GL-TX-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на статията „…“ се повтаря — трябва да е уникален във файла.</span><span lang="en">Transaction ID &#x27;…&#x27; is repeated — it must be unique in the file.</span></td></tr>
+<tr><td><code>GLA-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметка „…“ е въведена повече от веднъж.</span><span lang="en">Account &#x27;…&#x27; is entered more than once.</span></td></tr>
+<tr><td><code>GLA-EMPTY</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметкопланът е празен (лист „…“).</span><span lang="en">The chart of accounts is empty (sheet &#x27;…&#x27;).</span></td></tr>
+<tr><td><code>GLA-LEN</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на сметката „…“ е … знака — НАП допуска най-много 35 (ЧЗВ, MF.GLA.4).</span><span lang="en">Account number &#x27;…&#x27; has … characters — the NRA allows at most 35 (FAQ, MF.GLA.4).</span></td></tr>
+<tr><td><code>GLA-MAP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметка „…“ е съпоставена с повече от една сметка на НАП (… и …) — това не се допуска; разделете я на отделни аналитични сметки (ЧЗВ).</span><span lang="en">Account &#x27;…&#x27; is mapped to more than one NRA account (… and …) — not allowed; split it into separate analytic accounts (FAQ).</span></td></tr>
+<tr><td><code>GLA-RECON</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Сметка …: начално салдо … + оборот Дт … − оборот Кт … = …, а крайното салдо е … (разлика …).…</span><span lang="en">Account …: opening balance … + debit turnover … − credit turnover … = …, but the closing balance is … (difference …).…</span></td></tr>
+<tr><td><code>GLA-TYPE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Вид на сметката: Active (активна), Passive (пасивна) или Bifunctional (активно-пасивна).</span><span lang="en">Account type: Active, Passive or Bifunctional.</span></td></tr>
+<tr><td><code>GLA-UNUSED</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Сметка … няма салдо и обороти — подават се само сметки със салдо или обороти (ЧЗВ).</span><span lang="en">Account … has no balance and no turnover — only accounts with a balance or turnover are reported (FAQ).</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Фактури и документи</span><span lang="en">Invoices and documents</span></th></tr>
+<tr><td><code>INV-DATE</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Датата на документа … е извън отчетния период — проверете дали е осчетоводен в този период.</span><span lang="en">The document date … is outside the reporting period — check that it was posted in this period.</span></td></tr>
+<tr><td><code>INV-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Документ № … (…) е въведен повече от веднъж.</span><span lang="en">Document no. … (…) is entered more than once.</span></td></tr>
+<tr><td><code>INV-GL</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Статия „…“ не съществува в главната книга — номерът трябва да съвпада с номер на статия (ЧЗВ).</span><span lang="en">Transaction &#x27;…&#x27; does not exist in the general ledger — the number must match an entry (FAQ).</span></td></tr>
+<tr><td><code>INV-NET</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Обща стойност без данъци … ≠ сбора на редовете … (ЧЗВ).</span><span lang="en">Net total … ≠ the sum of the lines … (FAQ).</span></td></tr>
+<tr><td><code>INV-NOLINES</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Документ № … няма редове (лист „…“).</span><span lang="en">Document no. … has no lines (sheet &#x27;…&#x27;).</span></td></tr>
+<tr><td><code>INV-PERIOD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Период (месец): от 1 до 12.</span><span lang="en">Period (month): 1 to 12.</span></td></tr>
+<tr><td><code>INV-SB</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Самофактуриране: Y (само по чл. 113, ал. 11 ЗДДС) или N.</span><span lang="en">Self-billing: Y (only under art. 113(11) VAT Act) or N.</span></td></tr>
+<tr><td><code>INV-SHIP</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Общо транспортни разходи … ≠ сбора на редовете ….</span><span lang="en">Total shipping costs … ≠ the sum of the lines ….</span></td></tr>
+<tr><td><code>INVL-DC</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Индикатор дебит/кредит: D или C.</span><span lang="en">Debit/credit indicator: D or C.</span></td></tr>
+<tr><td><code>INVL-DC-C</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Ред с индикатор C (намаление) в документ, който не е кредитно известие — проверете.</span><span lang="en">A line with indicator C (decrease) in a document that is not a credit note — please check.</span></td></tr>
+<tr><td><code>INVL-DC-CN</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Кредитно известие с положителна сума и индикатор D — намалението с положителна сума се отбелязва с C (или с отрицателна сума и D).</span><span lang="en">Credit note with a positive amount and indicator D — a decrease shown as a positive amount uses C (or a negative amount with D).</span></td></tr>
+<tr><td><code>INVL-DC-NEG</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Индикатор C се използва само при намаление с положителна сума; при отрицателна сума се посочва D (ЧЗВ).</span><span lang="en">Indicator C is used only for a decrease shown as a positive amount; a negative amount uses D (FAQ).</span></td></tr>
+<tr><td><code>INVL-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номер на ред „…“ се повтаря в документ № ….</span><span lang="en">Line number &#x27;…&#x27; is repeated in document no. ….</span></td></tr>
+<tr><td><code>INVL-PRD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Продукт „…“ липсва в лист „Продукти“ — въведете го там или използвайте „0“ за разходи и ДМА, които не са запаси (ЧЗВ).</span><span lang="en">Product &#x27;…&#x27; is missing from the &#x27;Продукти&#x27; sheet — add it there or use &quot;0&quot; for expenses and fixed assets that are not stock (FAQ).</span></td></tr>
+<tr><td><code>INVL-PRICE</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Количество … × единична цена … = …, а стойността на реда е ….</span><span lang="en">Quantity … × unit price … = …, but the line amount is ….</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Плащания</span><span lang="en">Payments</span></th></tr>
+<tr><td><code>PAY-DATE</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Датата на плащането … е извън отчетния период.</span><span lang="en">The payment date … is outside the reporting period.</span></td></tr>
+<tr><td><code>PAY-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на плащането „…“ се повтаря.</span><span lang="en">Payment reference &#x27;…&#x27; is repeated.</span></td></tr>
+<tr><td><code>PAY-GL</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Статия „…“ не съществува в главната книга — номерът трябва да съвпада с номер на статия (ЧЗВ).</span><span lang="en">Transaction &#x27;…&#x27; does not exist in the general ledger — the number must match an entry (FAQ).</span></td></tr>
+<tr><td><code>PAY-MECH</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Механизъм … (…) не съответства на метода на плащане ….</span><span lang="en">Mechanism … (…) does not match payment method ….</span></td></tr>
+<tr><td><code>PAY-NOLINES</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Плащане „…“ няма редове (лист „…“).</span><span lang="en">Payment &#x27;…&#x27; has no lines (sheet &#x27;…&#x27;).</span></td></tr>
+<tr><td><code>PAY-PERIOD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Период (месец): от 1 до 12.</span><span lang="en">Period (month): 1 to 12.</span></td></tr>
+<tr><td><code>PAYL-2PARTIES</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">В реда са посочени и клиент, и доставчик — посочва се контрагентът по сметката на реда, а в другото поле „0“ (ЧЗВ).</span><span lang="en">The line gives both a customer and a supplier — give the party of the line&#x27;s account and &quot;0&quot; in the other field (FAQ).</span></td></tr>
+<tr><td><code>PAYL-ACC50</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">В реда на плащането се посочва разчетната сметка с контрагента (напр. 411, 401, 422), а не сметката на касата или банката (ЧЗВ).</span><span lang="en">The payment line gives the counterparty settlement account (e.g. 411, 401, 422), not the cash or bank account (FAQ).</span></td></tr>
+<tr><td><code>PAYL-DC</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Индикатор дебит/кредит: D (постъпление) или C (плащане).</span><span lang="en">Debit/credit indicator: D (money in) or C (money out).</span></td></tr>
+<tr><td><code>PAYL-DIR</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Плащане от клиент обикновено е постъпление (D). При плащанията D = входящи, C = изходящи парични средства — не се копира страната от счетоводната статия (ЧЗВ).<br>Плащане към доставчик обикновено е изходящо (C). При плащанията D = входящи, C = изходящи парични средства — не се копира страната от счетоводната статия (ЧЗВ).</span><span lang="en">A customer payment is normally money in (D). In payments D = money in, C = money out — do not copy the side of the GL posting (FAQ).<br>A supplier payment is normally money out (C). In payments D = money in, C = money out — do not copy the side of the GL posting (FAQ).</span></td></tr>
+<tr><td><code>PAYL-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номер на ред „…“ се повтаря в плащане „…“.</span><span lang="en">Line number &#x27;…&#x27; is repeated in payment &#x27;…&#x27;.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Данъци</span><span lang="en">Taxes</span></th></tr>
+<tr><td><code>TAX-000</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Вид данък 000 се използва само с код 000000 (и обратно).</span><span lang="en">Tax type 000 is used only with code 000000 (and vice versa).</span></td></tr>
+<tr><td><code>TAX-AMOUNT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Попълнете сумата на данъка (0, ако няма данък).</span><span lang="en">Fill in the tax amount (0 when there is no tax).</span></td></tr>
+<tr><td><code>TAX-CALC</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Данък … не съответства на основа … × …% = ….</span><span lang="en">Tax … does not match base … × …% = ….</span></td></tr>
+<tr><td><code>TAX-CODE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Данъчен код „…“ не е в номенклатурата TAX-IMP.</span><span lang="en">Tax code &#x27;…&#x27; is not in the TAX-IMP nomenclature.</span></td></tr>
+<tr><td><code>TAX-EMPTY</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Вид данък и данъчен код са задължителни — когато не е приложимо, посочете 000 / 000000 (ЧЗВ IV.2.3).<br>Липсва данъчна информация — когато не е приложимо, посочете 000 / 000000 (ЧЗВ IV.2.3). <span class="more">(+1)</span></span><span lang="en">Tax type and tax code are mandatory — use 000 / 000000 when not applicable (FAQ IV.2.3).<br>Tax information is missing — use 000 / 000000 when not applicable (FAQ IV.2.3). <span class="more">(+1)</span></span></td></tr>
+<tr><td><code>TAX-PAIR</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Код „…“ е от вид данък …, а е посочен вид ….</span><span lang="en">Code &#x27;…&#x27; belongs to tax type …, but type … is given.</span></td></tr>
+<tr><td><code>TAX-PCT</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Ставка … изглежда като дроб — ставката се посочва в проценти (напр. 20, не 0,2).</span><span lang="en">Rate … looks like a fraction — the rate is given in percent (e.g. 20, not 0.2).</span></td></tr>
+<tr><td><code>TAX-RATE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Ставка …% се различава от ставката по номенклатурата за код … (…%).<br>Ставка …% не съответства на код … (…%).</span><span lang="en">Rate …% differs from the nomenclature rate of code … (…%).<br>Rate …% does not match code … (…%).</span></td></tr>
+<tr><td><code>TAX-VAT-SIDE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Код … е код за покупки, а е използван във фактура за продажба.<br>Код … е код за продажби, а е използван във фактура за покупка. За покупки се използват 100330, 100331 или 100332 (ЧЗВ).</span><span lang="en">Code … is a purchase code but is used on a sales invoice.<br>Code … is a sales code but is used on a purchase invoice. Purchases use 100330, 100331 or 100332 (FAQ).</span></td></tr>
+<tr><td><code>TT-100332</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Код 100332 (частичен данъчен кредит): посочете коефициента по чл. 73 ЗДДС (BaseRate), различен от 1.</span><span lang="en">Code 100332 (partial tax credit): give the art. 73 VAT Act coefficient (BaseRate), other than 1.</span></td></tr>
+<tr><td><code>TT-BASERATE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Коефициентът (BaseRate) е между 0 и 1.</span><span lang="en">The base rate is between 0 and 1.</span></td></tr>
+<tr><td><code>TT-COUNTRY</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Държава в данъчната таблица: BG.</span><span lang="en">Country in the tax table: BG.</span></td></tr>
+<tr><td><code>TT-DUP</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Код …/… е посочен повече от веднъж в данъчната таблица.</span><span lang="en">Code …/… is listed more than once in the tax table.</span></td></tr>
+<tr><td><code>TT-MISSING</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Код …/… се използва във файла, но липсва в данъчната таблица.</span><span lang="en">Code …/… is used in the file but missing from the tax table.</span></td></tr>
+<tr><td><code>TT-RATE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Код …: попълнете данъчна ставка (%) или фиксирана сума.</span><span lang="en">Code …: fill in the tax rate (%) or a flat amount.</span></td></tr>
+<tr><td><code>TT-UNUSED</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Код …/… е в данъчната таблица, но не се използва — посочват се само използваните кодове (ЧЗВ).</span><span lang="en">Code …/… is in the tax table but not used — only codes in use are listed (FAQ).</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Продукти, мерни единици, валута</span><span lang="en">Products, units, currency</span></th></tr>
+<tr><td><code>CN-FORMAT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Код по КН „…“: 8 цифри (КН8), „00000000“ за услуги или „0“, ако стоката не е в КН.</span><span lang="en">CN code &#x27;…&#x27;: 8 digits (CN8), &#x27;00000000&#x27; for services, or &#x27;0&#x27; if the goods are not in the CN.</span></td></tr>
+<tr><td><code>CN-NOM</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Код по КН „…“ не е намерен в номенклатурата КН8 — проверете кода.</span><span lang="en">CN code &#x27;…&#x27; was not found in the CN8 nomenclature — check the code.</span></td></tr>
+<tr><td><code>CN-SERVICE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Код 00000000 е за услуги, а продуктът е отбелязан като стока (01).<br>За услуги се посочва код 00000000.</span><span lang="en">Code 00000000 is for services, but the product is marked as goods (01).<br>Services use code 00000000.</span></td></tr>
+<tr><td><code>CUR-CODE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">„…“ не е код на валута по ISO 4217.</span><span lang="en">&#x27;…&#x27; is not an ISO 4217 currency code.</span></td></tr>
+<tr><td><code>CUR-EUR</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">При валута EUR сумата във валута (…) трябва да е равна на сумата (…).</span><span lang="en">With currency EUR the currency amount (…) must equal the amount (…).</span></td></tr>
+<tr><td><code>CUR-RATE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Сума … EUR ≠ … … × курс … = ….</span><span lang="en">Amount … EUR ≠ … … × rate … = ….</span></td></tr>
+<tr><td><code>PRD-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Код на продукт „…“ се повтаря.</span><span lang="en">Product code &#x27;…&#x27; is repeated.</span></td></tr>
+<tr><td><code>PRD-FACTOR</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Коефициентът на преобразуване трябва да е положително число.<br>Основната и стандартната мерна единица съвпадат — коефициентът трябва да е 1. <span class="more">(+1)</span></span><span lang="en">The conversion factor must be a positive number.<br>The base and standard units are the same — the factor must be 1. <span class="more">(+1)</span></span></td></tr>
+<tr><td><code>PRD-GS</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Стока / услуга: 01 (стока) или 02 (услуга).</span><span lang="en">Goods / services: 01 (goods) or 02 (services).</span></td></tr>
+<tr><td><code>UOM-MISSING</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Мерна единица „…“ се използва във файла, но липсва в таблицата с мерни единици.</span><span lang="en">Unit &#x27;…&#x27; is used in the file but missing from the units table.</span></td></tr>
+<tr><td><code>UOM-NOM</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Мерна единица „…“ не е от номенклатурата (UN/ECE Rec. 20), напр. H87 — брой, KGM — килограм, HUR — час.</span><span lang="en">Unit &#x27;…&#x27; is not in the nomenclature (UN/ECE Rec. 20), e.g. H87 — piece, KGM — kilogram, HUR — hour.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Наличности и складови движения</span><span lang="en">Stock and stock movements</span></th></tr>
+<tr><td><code>MG-DATE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Датата на движението … е извън периода на файла.</span><span lang="en">The movement date … is outside the file period.</span></td></tr>
+<tr><td><code>MG-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на движението „…“ се повтаря.</span><span lang="en">Movement reference &#x27;…&#x27; is repeated.</span></td></tr>
+<tr><td><code>MG-NOLINES</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Движение „…“ няма редове (лист „…“).</span><span lang="en">Movement &#x27;…&#x27; has no lines (sheet &#x27;…&#x27;).</span></td></tr>
+<tr><td><code>MGL-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номер на ред „…“ се повтаря в движение „…“.</span><span lang="en">Line number &#x27;…&#x27; is repeated in movement &#x27;…&#x27;.</span></td></tr>
+<tr><td><code>MGL-PRD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Продукт „…“ липсва в лист „Продукти“.</span><span lang="en">Product &#x27;…&#x27; is missing from the &#x27;Продукти&#x27; sheet.</span></td></tr>
+<tr><td><code>MT-MISSING</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Вид движение „…“ се използва, но липсва в таблицата с видове движения.</span><span lang="en">Movement type &#x27;…&#x27; is used but missing from the movement types table.</span></td></tr>
+<tr><td><code>PS-OWNER</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Собственик „…“ липсва в лист „Собственици на запаси“.</span><span lang="en">Owner &#x27;…&#x27; is missing from the &#x27;Собственици на запаси&#x27; sheet.</span></td></tr>
+<tr><td><code>PS-PRD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Продукт „…“ липсва в лист „Продукти“.</span><span lang="en">Product &#x27;…&#x27; is missing from the &#x27;Продукти&#x27; sheet.</span></td></tr>
+<tr><td><code>PS-QTY</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Продукт …: начално количество … + движения … = …, а крайното количество е ….</span><span lang="en">Product …: opening quantity … + movements … = …, but the closing quantity is ….</span></td></tr>
+<tr><td><code>PS-VALUE</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Количество … × единична цена … = …, а …та стойност е ….</span><span lang="en">Quantity … × unit price … = …, but the … value is ….</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Дълготрайни активи</span><span lang="en">Fixed assets</span></th></tr>
+<tr><td><code>AS-ACC</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Сметка … не е от група 20/21 (дълготрайни активи) — проверете.</span><span lang="en">Account … is not in groups 20/21 (fixed assets) — please check.</span></td></tr>
+<tr><td><code>AS-CAT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Данъчна категория: от 0 до 7 (0 — актив само в САП).</span><span lang="en">Tax category: 0 to 7 (0 — asset in the accounting plan only).</span></td></tr>
+<tr><td><code>AS-CAT0</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Категория 0 (актив само в САП): данъчните стойности се попълват с 0 (MF.A.36).</span><span lang="en">Category 0 (asset in the accounting plan only): the tax values are reported as 0 (MF.A.36).</span></td></tr>
+<tr><td><code>AS-COST</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Стойност на придобиване в края … ≠ в началото … + увеличения … − намаления … = … (ЧЗВ).</span><span lang="en">Acquisition cost at the end … ≠ beginning … + additions … − disposals … = … (FAQ).</span></td></tr>
+<tr><td><code>AS-DAP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Липсва данъчна оценка (ДАП) на актива.</span><span lang="en">The tax valuation (DAP) of the asset is missing.</span></td></tr>
+<tr><td><code>AS-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на актива „…“ се повтаря.</span><span lang="en">Asset ID &#x27;…&#x27; is repeated.</span></td></tr>
+<tr><td><code>AS-LIFE</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Посочете полезния живот в години или в месеци.</span><span lang="en">Give the useful life in years or in months.</span></td></tr>
+<tr><td><code>AS-MONTHS</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Броят месеци с начислена данъчна амортизация през годината е до 12.</span><span lang="en">The number of months with tax depreciation in the year is at most 12.</span></td></tr>
+<tr><td><code>AS-PCT</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Амортизационната норма се посочва в проценти (0–100).</span><span lang="en">The depreciation rate is given in percent (0–100).</span></td></tr>
+<tr><td><code>AS-RATE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Годишната данъчна амортизационна норма се посочва в проценти (0–100).</span><span lang="en">The annual tax depreciation rate is given in percent (0–100).</span></td></tr>
+<tr><td><code>AS-SAP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Липсва счетоводна оценка (САП) на актива.</span><span lang="en">The accounting valuation (SAP) of the asset is missing.</span></td></tr>
+<tr><td><code>AS-SUPP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Посочете доставчика на актива (при собствено производство — Вашата фирма).</span><span lang="en">Give the asset&#x27;s supplier (for own production — your company).</span></td></tr>
+<tr><td><code>AS-VAL</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Посочете оценка на актива (САП и ДАП) или данни за неамортизируем актив.</span><span lang="en">Give the asset valuation (SAP and DAP) or the non-depreciable asset details.</span></td></tr>
+<tr><td><code>AT-ASSET</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Актив „…“ липсва в лист „Активи“.</span><span lang="en">Asset &#x27;…&#x27; is missing from the &#x27;Активи&#x27; sheet.</span></td></tr>
+<tr><td><code>AT-DATE</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Датата на транзакцията … е извън отчетната година.</span><span lang="en">The transaction date … is outside the reporting year.</span></td></tr>
+<tr><td><code>AT-DUP</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Номерът на транзакцията „…“ се повтаря.</span><span lang="en">Asset transaction ID &#x27;…&#x27; is repeated.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Контролни суми</span><span lang="en">Control totals</span></th></tr>
+<tr><td><code>TOT-COUNT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Декларираният брой записи не съвпада с действителния. Проверява се за зареден XML файл; от Excel броят се изчислява.</span><span lang="en">The declared number of entries differs from the actual number. Checked for a loaded XML file; from Excel the count is calculated.</span></td></tr>
+<tr><td><code>TOT-CREDIT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Декларираната обща сума по кредит не съвпада със сбора на редовете (за зареден XML файл).</span><span lang="en">The declared total credit differs from the sum of the lines (for a loaded XML file).</span></td></tr>
+<tr><td><code>TOT-DEBIT</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Декларираната обща сума по дебит не съвпада със сбора на редовете (за зареден XML файл).</span><span lang="en">The declared total debit differs from the sum of the lines (for a loaded XML file).</span></td></tr>
+<tr><td><code>TOT-ISSUED</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Движения: декларираното общо изписано количество … ≠ сбора ….</span><span lang="en">Movements: the declared total quantity issued … ≠ the sum ….</span></td></tr>
+<tr><td><code>TOT-RECEIVED</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Движения: декларираното общо постъпило количество … ≠ сбора ….</span><span lang="en">Movements: the declared total quantity received … ≠ the sum ….</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Попълнено автоматично</span><span lang="en">Filled in automatically</span></th></tr>
+<tr><td><code>PRE-CONTACT</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Няма данни за контакт на фирмата (телефон / имейл). Подава се празна структура.</span><span lang="en">The company has no contact details (telephone / e-mail). An empty contact structure is submitted.</span></td></tr>
+<tr><td><code>PRE-EMPTY</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Секция „…“ няма данни — подава се нулева структура по образеца на НАП (въпрос IV.2.6 от ЧЗВ).</span><span lang="en">Section &#x27;…&#x27; has no data — the NRA zero structure is submitted (FAQ IV.2.6).</span></td></tr>
+<tr><td><code>PRE-HC</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Вид на файла „…“ е заменен с „…“.</span><span lang="en">File type &#x27;…&#x27; was replaced by &#x27;…&#x27;.</span></td></tr>
+<tr><td><code>PRE-MT</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Таблица видове движения: добавени … използвани вида.</span><span lang="en">Movement types table: … used type(s) added.</span></td></tr>
+<tr><td><code>PRE-TT</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Данъчна таблица: добавени … използвани кода от номенклатурата TAX-IMP.</span><span lang="en">Tax table: … used code(s) added from the TAX-IMP nomenclature.</span></td></tr>
+<tr><td><code>PRE-ULT</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">„Част от група“ е 1, 2 или 5 — данните за крайни предприятия майки не се подават (подава се „00“).</span><span lang="en">&#x27;Part of a group&#x27; is 1, 2 or 5 — ultimate parent data is not reported (&quot;00&quot; is submitted).</span></td></tr>
+<tr><td><code>PRE-UOM</code></td><td><span class="sev i"><span lang="bg">Информация</span><span lang="en">Info</span></span></td><td><span lang="bg">Таблица мерни единици: добавени … използвани единици.</span><span lang="en">Units table: … used unit(s) added.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Превръщане на XML в Excel</span><span lang="en">Converting XML to Excel</span></th></tr>
+<tr><td><code>EXP-LOSSY</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">При превръщане на XML в Excel: записи с няколко стойности (напр. адреси), от които в Excel се пренася само първата.</span><span lang="en">When converting XML to Excel: records with several values (e.g. addresses), of which only the first is carried to Excel.</span></td></tr>
+<tr class="grp"><th colspan="3"><span lang="bg">Схема на НАП</span><span lang="en">NRA schema</span></th></tr>
+<tr><td><code>VAT-BG</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Български ДДС номер „…“: BG + 9 или 10 цифри.</span><span lang="en">Bulgarian VAT number &#x27;…&#x27;: BG + 9 or 10 digits.</span></td></tr>
+<tr><td><code>VAT-EIK</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">ДДС номер … не съответства на ЕИК ….</span><span lang="en">VAT number … does not match EIK ….</span></td></tr>
+<tr><td><code>VAT-EL</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">Гръцките ДДС номера започват с EL, не с GR.</span><span lang="en">Greek VAT numbers start with EL, not GR.</span></td></tr>
+<tr><td><code>VAT-PREFIX</code></td><td><span class="sev w"><span lang="bg">Предупреждение</span><span lang="en">Warning</span></span></td><td><span lang="bg">ДДС номер „…“ трябва да започва с кода на държавата (напр. BG…).</span><span lang="en">VAT number &#x27;…&#x27; must start with the country code (e.g. BG…).</span></td></tr>
+<tr><td><code>XML</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Файлът не е валиден XML: повреден файл, незатворен таг или грешна кодировка.</span><span lang="en">The file is not well-formed XML: a damaged file, an unclosed tag or a wrong encoding.</span></td></tr>
+<tr><td><code>XSD</code></td><td><span class="sev e"><span lang="bg">Грешка</span><span lang="en">Error</span></span></td><td><span lang="bg">Файлът не отговаря на XSD схемата на НАП (v1.0.3). Показват се елементът, редът и причината.</span><span lang="en">The file does not match the NRA XSD schema (v1.0.3). The element, line and reason are shown.</span></td></tr>
+<!-- CHECKS:END -->
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted" style="margin-top:12px"><span lang="bg">„…“ заменя стойност, която се показва в конкретното съобщение. Списъкът се генерира от кода на проверките с <code>tools/guide_checks.py</code>.</span><span lang="en">"…" stands for a value shown in the actual message. The list is generated from the validator source with <code>tools/guide_checks.py</code>.</span></p>
+  </details>
+</div></section>
+
+<section id="submit" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Подпис с КЕП и подаване през портала на НАП, първо в тестовата е-услуга</span><span lang="en">Sign with a QES and file through the NRA portal, test e-service first</span></h2>
+  <div class="cols">
+    <div>
+      <h3><span lang="bg">Подпис в приложението</span><span lang="en">Signing in the application</span></h3>
+      <ul lang="bg">
+        <li><b>Формат:</b> CAdES-BES (PKCS #7) със SHA-256 и атрибут signing-certificate-v2.</li>
+        <li><b>Отделен подпис (.p7s)</b> — препоръчителен: XML файлът остава непроменен, а подписът е в отделен файл със същото име и разширение .p7s. <b>Вграден подпис (.p7m)</b>: файлът и подписът са в един файл.</li>
+        <li><b>Сертификат:</b> от Windows (смарт карта или токен с инсталиран софтуер на доставчика на КЕП) или от PFX файл. Квалифицираните сертификати са отбелязани; изтеклите са скрити.</li>
+        <li><b>Проверка:</b> изберете .p7s или .p7m. Приложението проверява подписа спрямо файла и веригата на сертификата (без проверка за отнемане) и показва подписващия, издателя, времето на подписване и срока на сертификата.</li>
+      </ul>
+      <ul lang="en">
+        <li><b>Format:</b> CAdES-BES (PKCS #7) with SHA-256 and the signing-certificate-v2 attribute.</li>
+        <li><b>Detached signature (.p7s)</b>, recommended: the XML file is unchanged and the signature sits in a separate file with the same name plus .p7s. <b>Attached signature (.p7m)</b>: file and signature in one file.</li>
+        <li><b>Certificate:</b> from Windows (a smart card or token with the QES provider's software installed) or from a PFX file. Qualified certificates are marked; expired ones are hidden.</li>
+        <li><b>Verification:</b> choose a .p7s or .p7m. The application checks the signature against the file and the certificate chain (without a revocation check) and shows the signer, the issuer, the signing time and the certificate's expiry.</li>
+      </ul>
+      <div class="callout"><p lang="bg">Въпросите и отговорите на НАП (март 2026) не описват отделен подпис на самия файл: достъпът до е-услугата е с КЕП. Ако е-услугата поиска подписан файл, качете .p7s (или .p7m, ако се изисква вграден подпис).</p><p lang="en">The NRA FAQ (March 2026) does not describe a separate signature on the file itself: access to the e-service is with a QES. If the e-service asks for a signed file, upload the .p7s (or the .p7m if an attached signature is required).</p></div>
+    </div>
+    <div>
+      <h3><span lang="bg">Подаване</span><span lang="en">Filing</span></h3>
+      <ol lang="bg">
+        <li><b>Достъп:</b> портал за е-услуги на НАП с КЕП, след подадено заявление за достъп. За клиент се подава с упълномощаване за е-услугите на НАП.</li>
+        <li><b>Тест:</b> е-услуга „Подаване на ТЕСТОВ стандартен одитен файл за данъчни цели (SAF-T)“ — проверка без последствия.</li>
+        <li><b>Подаване:</b> изберете вида на файла (месечен, при поискване, годишен). Той трябва да отговаря на съдържанието и на името на файла, което приложението създава.</li>
+      </ol>
+      <ol lang="en">
+        <li><b>Access:</b> the NRA e-services portal with a QES, after an access application. For a client, you file under an authorisation for the NRA e-services.</li>
+        <li><b>Test:</b> the e-service "Подаване на ТЕСТОВ стандартен одитен файл за данъчни цели (SAF-T)" checks a file with no consequences.</li>
+        <li><b>File:</b> choose the file type (monthly, on demand, annual). It must match the content and the file name, which the application creates.</li>
+      </ol>
+      <h3><span lang="bg">Грешки в е-услугата (ЧЗВ, раздел IV)</span><span lang="en">E-service errors (FAQ, section IV)</span></h3>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th><span lang="bg">Грешка</span><span lang="en">Error</span></th><th><span lang="bg">Причина</span><span lang="en">Cause</span></th><th><span lang="bg">В приложението</span><span lang="en">In the application</span></th></tr></thead>
+          <tbody>
+            <tr><td>IV.1.2</td><td><span lang="bg">„Открит е непозволен символ“: таговете са без префикса <code>nsSAFT:</code></span><span lang="en">"Открит е непозволен символ" (illegal character): tags lack the <code>nsSAFT:</code> prefix</span></td><td><span lang="bg">XML се създава винаги с префикса.</span><span lang="en">The XML always carries the prefix.</span></td></tr>
+            <tr><td>IV.2.1</td><td><span lang="bg">Повреден файл: незатворен таг, грешна кодировка</span><span lang="en">A damaged file: an unclosed tag, a wrong encoding</span></td><td><code>XML</code> <code>XSD</code></td></tr>
+            <tr><td>IV.2.2</td><td><span lang="bg">Видът на файла не отговаря на съдържанието</span><span lang="en">The file type does not match the content</span></td><td><code>HDR-TYPE</code></td></tr>
+            <tr><td>IV.2.3</td><td><span lang="bg">Празни вид и код на данъка</span><span lang="en">Empty tax type and code</span></td><td><code>TAX-EMPTY</code></td></tr>
+            <tr><td>IV.2.4</td><td><span lang="bg">Идентификатор в грешен формат или липсващ в основните данни</span><span lang="en">An ID in the wrong format, or missing from the master data</span></td><td><code>PARTY-ID</code> <code>PARTY-MF</code></td></tr>
+            <tr><td>IV.2.5</td><td><span lang="bg">Сумите на фактурите не съвпадат със сбора на редовете</span><span lang="en">Invoice totals differ from the sum of the lines</span></td><td><span lang="bg">Сумите се изчисляват автоматично.</span><span lang="en">Totals are calculated automatically.</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="fix" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Корекцията е нов пълен файл за същия период</span><span lang="en">A correction is a new complete file for the same period</span></h2>
+  <ul lang="bg">
+    <li><b>Задължените от 01.01.2026 до 01.01.2030</b> могат да коригират файловете от първите 12 месеца на задължението, включително отхвърлените. Пример на НАП: при задължение от 01.01.2026 файловете за 01–12.2026 се коригират до края на 02.2027 (ЧЗВ II.2.2).</li>
+    <li><b>След този период</b> НАП уведомява за несъответствие и то се отстранява в 7-дневен срок (чл. 71к, ал. 7 ДОПК; ЧЗВ II.2.3).</li>
+    <li><b>Задължените след 01.01.2030</b> не подават първите 6 месеца, а файловете за следващите 6 месеца могат да се коригират (чл. 71к, ал. 5 и 6 ДОПК).</li>
+    <li><b>Коригиращият файл</b> се изготвя по XSD схемата, актуална към датата на подаването му, и с актуалните към тази дата данни за контрагентите (ЧЗВ II.2.4).</li>
+    <li><b>В приложението:</b> заредете коригирания Excel или XML, проверете, създайте XML и подпишете отново.</li>
+  </ul>
+  <ul lang="en">
+    <li><b>Those obliged from 1 Jan 2026 to 1 Jan 2030</b> may correct the files of their first 12 months, rejected ones included. NRA example: with an obligation from 1 Jan 2026, the files for 01–12.2026 can be corrected until the end of 02.2027 (FAQ II.2.2).</li>
+    <li><b>After that period</b> the NRA notifies any discrepancy, which must be fixed within 7 days (art. 71k(7); FAQ II.2.3).</li>
+    <li><b>Those obliged after 1 Jan 2030</b> file nothing for the first 6 months, and may correct the files of the next 6 months (art. 71k(5) and (6)).</li>
+    <li><b>A corrective file</b> follows the XSD current on the day it is filed and the party data current on that day (FAQ II.2.4).</li>
+    <li><b>In the application:</b> load the corrected Excel or XML, check it, create the XML and sign again.</li>
+  </ul>
+</div></section>
+
+<section id="faq" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Най-полезните отговори от въпросите и отговорите на НАП</span><span lang="en">The most useful answers from the NRA FAQ</span></h2>
+  <p class="small muted" lang="bg">Страниците са от ЧЗВ, версия 2, март 2026.</p>
+  <p class="small muted" lang="en">Page numbers refer to the FAQ, version 2, March 2026.</p>
+  <div class="cols">
+    <div>
+      <h3><span lang="bg">Сметкоплан</span><span lang="en">Chart of accounts</span></h3>
+      <ul lang="bg">
+        <li>Подават се аналитичните сметки на най-ниското ниво, всяка свързана със сметка от номенклатурата на НАП, без синтетичните сметки (с. 26–28).</li>
+        <li>Само сметки със салдо в началото или в края на периода или с обороти (с. 28).</li>
+        <li>Една ваша сметка сочи точно една сметка на НАП; няколко ваши сметки могат да сочат една и съща (с. 29, 89–90).</li>
+        <li>Номерът на сметката е до 35 знака (с. 29–30). Видът (активна, пасивна, двустранна) е според вашия сметкоплан, независимо от салдото (с. 30).</li>
+      </ul>
+      <ul lang="en">
+        <li>Report analytic accounts at the lowest level, each mapped to an account in the NRA nomenclature, without the synthetic accounts (pp. 26–28).</li>
+        <li>Only accounts with an opening or closing balance, or with turnover (p. 28).</li>
+        <li>One of your accounts maps to exactly one NRA account; several of yours may map to the same one (pp. 29, 89–90).</li>
+        <li>The account number is at most 35 characters (pp. 29–30). The type (active, passive, both) follows your own chart, whatever the balance (p. 30).</li>
+      </ul>
+      <h3><span lang="bg">Контрагенти и продукти</span><span lang="en">Parties and products</span></h3>
+      <ul lang="bg">
+        <li>Всички клиенти и доставчици, за които има данни в другите секции за периода, включително банки и кредитори (с. 34–38). Подотчетните лица не се включват (с. 65).</li>
+        <li>Продукти са материалните запаси. Услугите се включват с ваш код и код по КН „00000000“ (с. 39–40); стоки извън КН — с код „0“ (с. 85–86).</li>
+        <li>Пряко отчетени разходи и дълготрайни активи са с код на продукта „0“ в реда на фактурата (с. 24–25, 76).</li>
+      </ul>
+      <ul lang="en">
+        <li>Every customer and supplier with data in other sections for the period, banks and lenders included (pp. 34–38). Accountable persons are not listed (p. 65).</li>
+        <li>Products are inventories. Services are included with your own code and CN code "00000000" (pp. 39–40); goods outside the CN take code "0" (pp. 85–86).</li>
+        <li>Directly expensed items and fixed assets use product code "0" on the invoice line (pp. 24–25, 76).</li>
+      </ul>
+      <h3><span lang="bg">Главна книга</span><span lang="en">General ledger</span></h3>
+      <ul lang="bg">
+        <li>Включват се статиите за периода, въведени до създаването на файла, дори след края на периода (с. 10).</li>
+        <li>Номерът на реда е пореден в статията — 1, 2, 3; номерът на документа е в отделно поле (с. 49–50).</li>
+        <li>Реални данъчни кодове са нужни само за 600 (данък върху разходите) и 700 (данък при източника); иначе 000 / 000000, никога празно (с. 51–56, 95–96).</li>
+      </ul>
+      <ul lang="en">
+        <li>Include the entries for the period entered up to the file's creation, even after the period end (p. 10).</li>
+        <li>The line number runs 1, 2, 3 within the entry; the document number has its own field (pp. 49–50).</li>
+        <li>Real tax codes are needed only for 600 (expense tax) and 700 (withholding tax); otherwise 000 / 000000, never empty (pp. 51–56, 95–96).</li>
+      </ul>
+    </div>
+    <div>
+      <h3><span lang="bg">Фактури</span><span lang="en">Invoices</span></h3>
+      <ul lang="bg">
+        <li>Индикатор D: редът увеличава вземането или задължението. C: само за намаление с положителна сума; намаление с отрицателна сума е D (с. 76–78).</li>
+        <li>Протоколи и митнически декларации заместват фактурата на доставчика. Протоколът за ВОП е и в продажбите (100212), и в покупките (100331) (с. 58–61).</li>
+        <li>Отчет за продажбите (вид 81) се подава обобщено, с данните на фирмата и код на продукта „0“ (с. 56–57).</li>
+        <li>Сметката в заглавната част е разчетната сметка с контрагента (напр. 411, 401); в реда е кореспондиращата сметка (с. 74–75).</li>
+      </ul>
+      <ul lang="en">
+        <li>Indicator D: the line increases the receivable or payable. C: only for a decrease shown as a positive amount; a decrease shown as a negative amount is D (pp. 76–78).</li>
+        <li>Protocols and customs declarations replace the supplier's invoice. An intra-EU acquisition protocol goes in both sales (100212) and purchases (100331) (pp. 58–61).</li>
+        <li>A sales report (type 81) is filed in aggregate, with your company's data and product code "0" (pp. 56–57).</li>
+        <li>The header account is the settlement account with the party (e.g. 411, 401); the line account is the corresponding account (pp. 74–75).</li>
+      </ul>
+      <h3><span lang="bg">Плащания</span><span lang="en">Payments</span></h3>
+      <ul lang="bg">
+        <li>D = постъпление, C = плащане, независимо от счетоводната страна (с. 66–68).</li>
+        <li>Сметката на реда е разчетната сметка на контрагента (411, 401, 422), не банковата (с. 63–68).</li>
+        <li>Не се включват: преводи между собствени сметки, обмяна на валута, клирингови сметки, разчети между собствени поделения, аванси на подотчетни лица (с. 61–66).</li>
+        <li>Отделно плащане за всеки начин на плащане; прихващането е с начин „02“ и два реда (с. 62–67).</li>
+      </ul>
+      <ul lang="en">
+        <li>D = money in, C = money out, whatever the posting side (pp. 66–68).</li>
+        <li>The line account is the party's settlement account (411, 401, 422), not the bank account (pp. 63–68).</li>
+        <li>Leave out transfers between your own accounts, currency exchange, clearing accounts, settlements between your own units and advances to accountable persons (pp. 61–66).</li>
+        <li>A separate payment for each payment method; an offset uses method "02" and two lines (pp. 62–67).</li>
+      </ul>
+      <h3><span lang="bg">Активи, запаси и общи правила</span><span lang="en">Assets, inventory and general rules</span></h3>
+      <ul lang="bg">
+        <li>Годишният файл обхваща всички ДМА и ДНМА, признати през годината, и всичките им движения (с. 41–42). Цената при първоначално признаване остава историческа (с. 42–43).</li>
+        <li>Основната валута е EUR (Приложение № 2, S.H.9). Езикът е български; имена и адреси на чуждестранни контрагенти може да са на латиница (с. 20).</li>
+        <li>При данни от няколко системи (ERP, счетоводство, склад) в полетата за софтуер се изброяват всички (с. 14, 16).</li>
+      </ul>
+      <ul lang="en">
+        <li>The annual file covers every tangible and intangible fixed asset recognised in the year and all their movements (pp. 41–42). The cost at initial recognition stays historical (pp. 42–43).</li>
+        <li>The default currency is EUR (Appendix 2, S.H.9). The language is Bulgarian; names and addresses of foreign parties may be in Latin script (p. 20).</li>
+        <li>When the data come from several systems (ERP, accounting, warehouse), the software fields list all of them (pp. 14, 16).</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="terms" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Речник: български, английски и XML</span><span lang="en">Glossary: Bulgarian, English and XML</span></h2>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Български</th><th>English</th><th>XML</th></tr></thead>
+      <tbody>
+        <tr><td>ЕИК</td><td>Unified identification code (EIK)</td><td><code>RegistrationNumber</code></td></tr>
+        <tr><td>ЕГН / ЛНЧ</td><td>Personal number / foreigner's number</td><td>—</td></tr>
+        <tr><td>ДДС номер</td><td>VAT number</td><td><code>TaxRegistrationNumber</code></td></tr>
+        <tr><td>Контрагент</td><td>Counterparty, party</td><td><code>Customer</code>, <code>Supplier</code></td></tr>
+        <tr><td>Сметкоплан</td><td>Chart of accounts</td><td><code>GeneralLedgerAccounts</code></td></tr>
+        <tr><td>Ваша (аналитична) сметка</td><td>Your (analytic) account</td><td><code>TaxpayerAccountID</code></td></tr>
+        <tr><td>Сметка на НАП</td><td>NRA account (nomenclature)</td><td><code>AccountID</code></td></tr>
+        <tr><td>Главна книга</td><td>General ledger</td><td><code>GeneralLedgerEntries</code></td></tr>
+        <tr><td>Статия / ред от статия</td><td>Entry / entry line</td><td><code>Transaction</code> / <code>TransactionLine</code></td></tr>
+        <tr><td>Разчетна сметка</td><td>Settlement account</td><td><code>AccountID</code></td></tr>
+        <tr><td>Кореспондираща сметка</td><td>Corresponding account</td><td><code>AccountID</code></td></tr>
+        <tr><td>Сторно</td><td>Reversal</td><td>—</td></tr>
+        <tr><td>Номенклатура</td><td>Nomenclature, code list</td><td>—</td></tr>
+        <tr><td>КН8</td><td>Combined Nomenclature, 8 digits (CN8)</td><td>—</td></tr>
+        <tr><td>Мерна единица</td><td>Unit of measure</td><td><code>UOM</code></td></tr>
+        <tr><td>Наличност</td><td>Physical stock</td><td><code>PhysicalStock</code></td></tr>
+        <tr><td>Складово движение</td><td>Stock movement</td><td><code>StockMovement</code></td></tr>
+        <tr><td>ДМА / ДНМА</td><td>Tangible / intangible fixed assets</td><td><code>Asset</code></td></tr>
+        <tr><td>САП / ДАП</td><td>Accounting / tax depreciation plan</td><td><code>ValuationSAP</code> / <code>ValuationDAP</code></td></tr>
+        <tr><td>КЕП</td><td>Qualified electronic signature (QES)</td><td>—</td></tr>
+        <tr><td>НАП</td><td>National Revenue Agency (NRA)</td><td>—</td></tr>
+        <tr><td>ДОПК</td><td>Tax and Social Insurance Procedure Code</td><td>—</td></tr>
+        <tr><td>ЗСч</td><td>Accountancy Act</td><td>—</td></tr>
+        <tr><td>ЧЗВ</td><td>Frequently asked questions (FAQ)</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<section id="sources" class="band sec"><div class="wrap">
+  <h2><span lang="bg">Източници</span><span lang="en">Sources</span></h2>
+  <ul lang="bg">
+    <li>НАП — <a href="https://nra.bg/wps/portal/nra/proekti/sistema-za-schetovodno-otchitane/sistema-za-schetovodno-otchitane" target="_blank" rel="noopener">Система за счетоводно отчитане (SAF-T)</a>: схемата, приложенията и въпросите и отговорите.</li>
+    <li>Приложение № 2 — структура на файла, версия 1.0.3 (<code>SAF-T_BG_Structure_Definition_V_1.0.3.xlsx</code>), и XSD схема 1.0.3.</li>
+    <li>Приложение № 3 — ред и формат за подаване.</li>
+    <li>Въпроси и отговори по SAF-T, версия 2, март 2026.</li>
+  </ul>
+  <ul lang="en">
+    <li>NRA — <a href="https://nra.bg/wps/portal/nra/proekti/sistema-za-schetovodno-otchitane/sistema-za-schetovodno-otchitane" target="_blank" rel="noopener">SAF-T system page</a> (in Bulgarian): the schema, the appendices and the FAQ.</li>
+    <li>Appendix 2 — file structure, version 1.0.3 (<code>SAF-T_BG_Structure_Definition_V_1.0.3.xlsx</code>), and XSD schema 1.0.3.</li>
+    <li>Appendix 3 — filing procedure and format.</li>
+    <li>SAF-T questions and answers, version 2, March 2026.</li>
+  </ul>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <p lang="bg">SAF-T Transform · ръководство, редакция от 02.12.2026.</p>
+  <p lang="en">SAF-T Transform · guide, revised 2 December 2026.</p>
+</div></footer>
+
+<script>
+{
+const root = document.documentElement;
+const lang = () => root.dataset.lang === 'en' ? 'en' : 'bg';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick = (v, l) => (v && typeof v === 'object' && !Array.isArray(v)) ? v[l] : v;
+
+// Diagrams: boxes with lines [class, bg, en, key, keyEn]; edges with points, kind and label.
+const SPECS = {
+  M: { w: 990, h: 510,
+    aria: { bg: 'Месечен файл: документите сочат статии в главната книга, статиите сочат сметки и контрагенти, редовете на фактурите сочат продукти, данъчни кодове и мерни единици.', en: 'Monthly file: documents point to general ledger entries, entries point to accounts and parties, invoice lines point to products, tax codes and units.' },
+    boxes: [
+      { x: 0, y: 80, w: 180, h: 104, k: 'h', lines: [['t', 'Заглавна част', 'Header'], ['x', 'Header'], ['n', 'фирма, период,', 'company, period,'], ['n', 'банки, собственици', 'banks, owners']] },
+      { x: 0, y: 236, w: 180, h: 118, k: 'm', lines: [['t', 'Сметкоплан', 'Chart of accounts'], ['x', 'GeneralLedgerAccounts'], ['n', 'начално салдо', 'opening balance'], ['n', '+ обороти от ГК', '+ GL turnover'], ['n', '= крайно салдо', '= closing balance']] },
+      { x: 0, y: 400, w: 180, h: 100, k: 'g', opt: true, lines: [['t', 'Кореспонденции', 'Corresponding'], ['t', '', 'accounts'], ['x', 'CorrespondingAccounts'], ['x', 'Report']] },
+      { x: 270, y: 80, w: 170, h: 420, k: 'g', lines: [['t', 'Главна книга', 'General ledger'], ['x', 'GeneralLedgerEntries'], ['n', 'дневник → статия', 'journal → entry'], ['n', '→ редове', '→ lines'], ['gap'], ['k', 'Статия 000101', 'Entry 000101'], ['L', 'Дт 411', 'Dr 411', '1 200,00', '1,200.00'], ['L', 'Кт 702', 'Cr 702', '1 000,00', '1,000.00'], ['L', 'Кт 4532', 'Cr 4532', '200,00', '200.00'], ['gap'], ['n', 'Дт = Кт във', 'debit = credit'], ['n', 'всяка статия', 'in every entry']] },
+      { x: 550, y: 80, w: 200, h: 80, k: 's', lines: [['t', 'Плащания', 'Payments'], ['x', 'Payments'], ['n', 'D: входящо, C: изходящо', 'D: money in, C: money out']] },
+      { x: 550, y: 190, w: 200, h: 80, k: 's', lines: [['t', 'Фактури продажби', 'Sales invoices'], ['x', 'SalesInvoices'], ['n', 'заглавна част + редове', 'header + lines']] },
+      { x: 550, y: 300, w: 200, h: 90, k: 'm', lines: [['r', 'Продукти', 'Products', 'ProductCode'], ['r', 'Данъчна таблица', 'Tax table', 'TaxCode'], ['r', 'Мерни единици', 'Units', 'UOM']] },
+      { x: 550, y: 420, w: 200, h: 80, k: 's', lines: [['t', 'Фактури покупки', 'Purchase invoices'], ['x', 'PurchaseInvoices'], ['n', 'заглавна част + редове', 'header + lines']] },
+      { x: 850, y: 80, w: 140, h: 420, k: 'm', lines: [['t', 'Клиенти и', 'Customers'], ['t', 'доставчици', 'and suppliers'], ['x', 'Customers'], ['x', 'Suppliers'], ['gap'], ['n', 'салдо по', 'balance per'], ['n', 'разчетна', 'settlement'], ['n', 'сметка', 'account'], ['gap'], ['n', 'един запис', 'one record'], ['n', 'на сметка', 'per account']] }
+    ],
+    edges: [
+      { p: [[270, 295], [180, 295]], k: 'key', l: { bg: 'сметка', en: 'account' }, lx: 225, ly: 287 },
+      { p: [[90, 400], [90, 354]], k: 'key', l: { bg: 'сметка', en: 'account' }, lx: 98, ly: 381, la: 'start' },
+      { p: [[355, 80], [355, 44], [920, 44], [920, 80]], k: 'key', l: 'CustomerID / SupplierID', lk: 1, lx: 638, ly: 36 },
+      { p: [[550, 120], [440, 120]], k: 'tx', l: 'TransactionID', lk: 1, lx: 495, ly: 112 },
+      { p: [[550, 230], [440, 230]], k: 'tx', l: 'TransactionID', lk: 1, lx: 495, ly: 222 },
+      { p: [[550, 460], [440, 460]], k: 'tx', l: 'TransactionID', lk: 1, lx: 495, ly: 452 },
+      { p: [[750, 120], [850, 120]], k: 'key', l: ['CustomerID /', 'SupplierID'], lk: 1, lx: 800, ly: 99 },
+      { p: [[750, 230], [850, 230]], k: 'key', l: 'CustomerID', lk: 1, lx: 800, ly: 222 },
+      { p: [[750, 460], [850, 460]], k: 'key', l: 'SupplierID', lk: 1, lx: 800, ly: 452 },
+      { p: [[650, 270], [650, 300]], k: 'key' },
+      { p: [[650, 420], [650, 390]], k: 'key' }
+    ] },
+  D: { w: 980, h: 430,
+    aria: { bg: 'Файл при поискване: наличностите и складовите движения сочат продукти и мерни единици; количествата се сверяват.', en: 'On-demand file: physical stock and stock movements point to products and units; the quantities reconcile.' },
+    boxes: [
+      { x: 0, y: 20, w: 160, h: 70, k: 'h', lines: [['t', 'Заглавна част', 'Header'], ['x', 'Header']] },
+      { x: 0, y: 170, w: 160, h: 100, k: 'm', opt: true, lines: [['t', 'Собственици', 'Owners'], ['x', 'Owners'], ['n', 'на чужди запаси', 'of third-party stock']] },
+      { x: 250, y: 170, w: 180, h: 100, k: 'm', lines: [['t', 'Наличности', 'Physical stock'], ['x', 'PhysicalStock'], ['n', 'склад, продукт,', 'warehouse, product,'], ['n', 'количество, стойност', 'quantity, value']] },
+      { x: 530, y: 170, w: 160, h: 100, k: 'm', lines: [['t', 'Продукти', 'Products'], ['x', 'Products'], ['n', 'ваш код + КН8', 'own code + CN8']] },
+      { x: 530, y: 340, w: 160, h: 70, k: 'm', lines: [['t', 'Мерни единици', 'Units'], ['x', 'UOMTable']] },
+      { x: 780, y: 170, w: 200, h: 100, k: 's', lines: [['t', 'Складови движения', 'Stock movements'], ['x', 'MovementOfGoods'], ['n', 'движение + редове', 'movement + lines']] },
+      { x: 820, y: 340, w: 160, h: 70, k: 'm', lines: [['t', 'Видове движения', 'Movement types'], ['x', 'MovementTypeTable']] }
+    ],
+    edges: [
+      { p: [[250, 220], [160, 220]], k: 'key', l: 'OwnerID', lk: 1, lx: 205, ly: 212 },
+      { p: [[430, 220], [530, 220]], k: 'key', l: 'ProductCode', lk: 1, lx: 480, ly: 212 },
+      { p: [[780, 220], [690, 220]], k: 'key', l: 'ProductCode', lk: 1, lx: 735, ly: 212 },
+      { p: [[340, 270], [340, 375], [530, 375]], k: 'key', l: 'UOM', lk: 1, lx: 435, ly: 367 },
+      { p: [[800, 270], [800, 375], [690, 375]], k: 'key', l: 'UOM', lk: 1, lx: 745, ly: 367 },
+      { p: [[900, 270], [900, 340]], k: 'key', l: 'MovementType', lk: 1, lx: 892, ly: 309, la: 'end' },
+      { p: [[340, 170], [340, 120], [880, 120], [880, 170]], k: 'rec', l: { bg: 'количество в началото + движения = количество в края', en: 'opening quantity + movements = closing quantity' }, lx: 610, ly: 112 }
+    ] },
+  A: { w: 830, h: 410,
+    aria: { bg: 'Годишен файл: транзакциите сочат активи и статии от месечните файлове; активите сочат сметки от групи 20 и 21.', en: 'Annual file: transactions point to assets and to entries in the monthly files; assets point to group 20 and 21 accounts.' },
+    boxes: [
+      { x: 0, y: 20, w: 170, h: 70, k: 'h', lines: [['t', 'Заглавна част', 'Header'], ['x', 'Header']] },
+      { x: 0, y: 150, w: 170, h: 90, k: 'm', opt: true, lines: [['t', 'Собственици', 'Owners'], ['x', 'Owners'], ['n', 'по избор', 'optional']] },
+      { x: 260, y: 130, w: 240, h: 140, k: 'm', lines: [['t', 'Дълготрайни активи', 'Fixed assets'], ['x', 'Assets'], ['n', 'сметка, доставчик,', 'account, supplier,'], ['n', 'счетоводна и данъчна оценка', 'accounting and tax valuation'], ['n', 'цена: начало + увеличения', 'cost: opening + additions'], ['n', '− намаления = край', '− disposals = closing']] },
+      { x: 610, y: 130, w: 220, h: 140, k: 's', lines: [['t', 'Транзакции с активи', 'Asset transactions'], ['x', 'AssetTransactions'], ['n', 'придобиване, подобрение,', 'acquisition, improvement,'], ['n', 'амортизация, отписване', 'depreciation, disposal']] },
+      { x: 260, y: 330, w: 240, h: 70, k: 'x', lines: [['t', 'Сметкоплан (M)', 'Chart of accounts (M)'], ['n', 'групи 20 и 21', 'groups 20 and 21']] },
+      { x: 610, y: 330, w: 220, h: 70, k: 'x', lines: [['t', 'Главна книга (M)', 'General ledger (M)'], ['n', 'статии в месечните файлове', 'entries in the monthly files']] }
+    ],
+    edges: [
+      { p: [[610, 200], [500, 200]], k: 'key', l: 'AssetID', lk: 1, lx: 555, ly: 192 },
+      { p: [[380, 270], [380, 330]], k: 'cross', l: 'AccountID', lk: 1, lx: 388, ly: 304, la: 'start' },
+      { p: [[720, 270], [720, 330]], k: 'cross', l: 'TransactionID', lk: 1, lx: 728, ly: 304, la: 'start' }
+    ] }
+};
+
+function path(pts) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const d1 = Math.hypot(x1 - x0, y1 - y0), d2 = Math.hypot(x2 - x1, y2 - y1), r = Math.min(10, d1 / 2, d2 / 2);
+    d += `L${x1 - (x1 - x0) / d1 * r},${y1 - (y1 - y0) / d1 * r}Q${x1},${y1} ${x1 + (x2 - x1) / d2 * r},${y1 + (y2 - y1) / d2 * r}`;
+  }
+  const last = pts[pts.length - 1];
+  return d + `L${last[0]},${last[1]}`;
+}
+
+function svg(spec, l) {
+  const o = [`<svg viewBox="0 0 ${spec.w} ${spec.h}" style="width:100%;max-width:${spec.w}px;min-width:${Math.min(spec.w, 860)}px" role="img" aria-label="${esc(pick(spec.aria, l))}">`];
+  o.push('<defs>' + ['a', 'm'].map(c => `<marker id="ah-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,1L9,5L0,9z" class="ah-${c}"/></marker>`).join('') + '</defs>');
+  for (const e of spec.edges) {
+    const m = e.k === 'rec' ? '' : ` marker-end="url(#ah-${e.k === 'tx' ? 'a' : 'm'})"`;
+    o.push(`<path d="${path(e.p)}" class="e e-${e.k}"${m}/>`);
+  }
+  for (const b of spec.boxes) {
+    o.push(`<g class="bx bx-${b.k}${b.opt ? ' opt' : ''}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"/>`);
+    let y = b.y + 24;
+    const x1 = b.x + 12, x2 = b.x + b.w - 12;
+    for (const [c, bg, en, k1, k2] of b.lines) {
+      if (c === 'gap') { y += 8; continue; }
+      const t = l === 'en' && en !== undefined ? en : bg;
+      if (!t) continue;
+      if (c === 'r') { o.push(`<text x="${x1}" y="${y}" class="r">${esc(t)}</text><text x="${x2}" y="${y}" class="rk" text-anchor="end">${esc(k1)}</text>`); y += 22; continue; }
+      if (c === 'L') { o.push(`<text x="${x1}" y="${y}" class="k">${esc(t)}</text><text x="${x2}" y="${y}" class="k" text-anchor="end">${esc(l === 'en' ? k2 : k1)}</text>`); y += 18; continue; }
+      o.push(`<text x="${x1}" y="${y}" class="${c}">${esc(t)}</text>`);
+      y += c === 't' ? 20 : 17;
+    }
+    o.push('</g>');
+  }
+  for (const e of spec.edges) {
+    if (!e.l) continue;
+    const v = pick(e.l, l);
+    (Array.isArray(v) ? v : [v]).forEach((s, i) => o.push(`<text x="${e.lx}" y="${e.ly + i * 13}" class="lb${e.lk ? ' mono' : ''}" text-anchor="${e.la || 'middle'}">${esc(s)}</text>`));
+  }
+  o.push('</svg>');
+  return o.join('');
+}
+
+let type = 'M';
+const host = document.getElementById('diagram');
+const tabs = [...document.querySelectorAll('[data-type]')];
+const filter = document.getElementById('check-filter');
+
+function draw() {
+  try { host.innerHTML = svg(SPECS[type], lang()); } catch (err) { host.textContent = ''; }
+}
+
+function showType(t) {
+  type = t;
+  for (const b of tabs) { const on = b.dataset.type === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== t;
+  draw();
+}
+
+function labelTables() {
+  const l = lang();
+  for (const t of document.querySelectorAll('table.stack')) {
+    if (!t.tHead) continue;
+    const heads = [...t.tHead.rows[0].cells].map(c => (c.querySelector(`[lang="${l}"]`) || c).textContent.trim());
+    for (const body of t.tBodies) for (const r of body.rows) [...r.cells].forEach((c, i) => { if (c.tagName === 'TD') c.dataset.l = heads[i] || ''; });
+  }
+}
+
+function filterChecks() {
+  const rows = [...document.querySelectorAll('#checks-all tbody tr')];
+  const q = filter ? filter.value.trim().toLowerCase() : '';
+  let group = null, any = false;
+  const close = () => { if (group) group.hidden = !any; };
+  for (const r of rows) {
+    if (r.classList.contains('grp')) { close(); group = r; any = false; continue; }
+    const hit = !q || r.textContent.toLowerCase().includes(q);
+    r.hidden = !hit;
+    if (hit) any = true;
+  }
+  close();
+  const count = document.getElementById('check-count');
+  if (count) count.textContent = rows.filter(r => !r.classList.contains('grp')).length;
+}
+
+window.setLang = code => {
+  const l = code === 'en' ? 'en' : 'bg';
+  root.dataset.lang = l;
+  root.lang = l;
+  document.title = l === 'en' ? 'SAF-T guide' : 'SAF-T ръководство';
+  for (const b of document.querySelectorAll('[data-set-lang]')) b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
+  if (filter) filter.placeholder = l === 'en' ? 'Search by code or text' : 'Търсене по код или текст';
+  labelTables();
+  draw();
+};
+
+for (const b of document.querySelectorAll('[data-set-lang]')) b.addEventListener('click', () => window.setLang(b.dataset.setLang));
+tabs.forEach((b, i) => {
+  b.addEventListener('click', () => showType(b.dataset.type));
+  b.addEventListener('keydown', ev => {
+    const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    next.focus();
+    showType(next.dataset.type);
+  });
+});
+if (filter) filter.addEventListener('input', filterChecks);
+
+// In-page links scroll here instead of navigating, so they also work where the page is loaded from a string.
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('a[href^="#"]');
+  if (!a) return;
+  const target = document.getElementById(a.getAttribute('href').slice(1));
+  if (!target) return;
+  ev.preventDefault();
+  target.scrollIntoView({ block: 'start' });
+});
+
+window.setLang(root.dataset.defaultLang);
+showType('M');
+filterChecks();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+﻿<ui:FluentWindow
+    x:Class="SaftTransform.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="clr-namespace:SaftTransform.App.Infrastructure"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:views="clr-namespace:SaftTransform.App.Views"
+    Title="SAF-T Transform"
+    Width="1320"
+    Height="860"
+    MinWidth="1000"
+    MinHeight="640"
+    ExtendsContentIntoTitleBar="True"
+    WindowBackdropType="Mica"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterScreen">
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar
+            x:Name="TitleBar"
+            Title="SAF-T Transform"
+            Grid.Row="0"
+            CloseWindowByDoubleClickOnIcon="True">
+            <ui:TitleBar.Icon>
+                <ui:SymbolIcon Filled="True" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="DocumentRibbon24" />
+            </ui:TitleBar.Icon>
+            <ui:TitleBar.TrailingContent>
+                <ui:Button
+                    Margin="0,0,8,0"
+                    Padding="10,3"
+                    Appearance="Transparent"
+                    Click="OnLanguageClick"
+                    Icon="{ui:SymbolIcon LocalLanguage24}"
+                    Content="{l:Tr Main_OtherLanguage}"
+                    ToolTip="{l:Tr Main_LanguageTip}" />
+            </ui:TitleBar.TrailingContent>
+        </ui:TitleBar>
+
+        <ui:NavigationView
+            x:Name="RootNavigation"
+            Grid.Row="1"
+            FrameMargin="0"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleVisible="True"
+            OpenPaneLength="250"
+            PaneDisplayMode="Left"
+            TitleBar="{Binding ElementName=TitleBar, Mode=OneWay}"
+            Transition="FadeInWithSlide">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="{l:Tr Nav_Home}" Icon="{ui:SymbolIcon Home24}" TargetPageType="{x:Type views:HomePage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Templates}" Icon="{ui:SymbolIcon DocumentTable24}" TargetPageType="{x:Type views:TemplatesPage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Validate}" Icon="{ui:SymbolIcon ShieldCheckmark24}" TargetPageType="{x:Type views:ValidatePage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_BuildSign}" Icon="{ui:SymbolIcon Signature24}" TargetPageType="{x:Type views:BuildSignPage}" />
+                <ui:NavigationViewItemSeparator />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Guide}" Icon="{ui:SymbolIcon BookOpen24}" TargetPageType="{x:Type views:GuidePage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Reference}" Icon="{ui:SymbolIcon Library24}" TargetPageType="{x:Type views:ReferencePage}" />
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="{l:Tr Nav_Settings}" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type views:SettingsPage}" />
+            </ui:NavigationView.FooterMenuItems>
+            <ui:NavigationView.ContentOverlay>
+                <Grid>
+                    <ui:SnackbarPresenter x:Name="SnackbarPresenter" />
+                </Grid>
+            </ui:NavigationView.ContentOverlay>
+        </ui:NavigationView>
+    </Grid>
+</ui:FluentWindow>

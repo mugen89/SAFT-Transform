@@ -1,0 +1,24 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+*.rsuser
+TestResults/
+publish/
+artifacts/
+*.nupkg
+
+## OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+## Local outputs (never commit client data)
+/output/
+/out/
+*.p7s
+*.pfx
+*.p7m
