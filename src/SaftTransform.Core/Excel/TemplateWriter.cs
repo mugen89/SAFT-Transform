@@ -302,6 +302,9 @@ public static class TemplateWriter
     {
         var text = ColumnHelp(col, ReferenceData.Current, includeOfficial: true, maxOfficial: 700);
         var comment = cell.CreateComment();
+
+        // ClosedXML would name the Windows user as the author; the files are passed on to others.
+        comment.Author = "SAF-T Transform";
         comment.AddText(text);
         comment.Style.Size.SetWidth(60);
         comment.Style.Size.SetHeight(Math.Clamp(text.Length / 9, 12, 60));

@@ -69,4 +69,33 @@ public class SampleAndTemplateTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void Template_comments_name_the_program_not_the_windows_user()
+    {
+        var folder = TestSupport.TempFolder();
+        try
+        {
+            var path = Path.Combine(folder, "template.xlsx");
+            TemplateWriter.Save(ReportType.Monthly, ReferenceData.Current, path);
+
+            var authors = new HashSet<string>();
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(path))
+            {
+                foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith("xl/comments", StringComparison.OrdinalIgnoreCase)))
+                {
+                    using var reader = new StreamReader(entry.Open());
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(reader.ReadToEnd(), "<(?:x:)?author>([^<]*)</(?:x:)?author>"))
+                        authors.Add(m.Groups[1].Value);
+                }
+            }
+
+            // ClosedXML would write the Windows user name here, and the templates are passed on to others.
+            Assert.Equal(new[] { "SAF-T Transform" }, authors);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }
