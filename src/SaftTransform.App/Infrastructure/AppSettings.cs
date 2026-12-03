@@ -29,6 +29,12 @@ public sealed class AppSettings
     /// <summary>The client selected last (client database).</summary>
     public long? LastClientId { get; set; }
 
+    /// <summary>Ask GitHub for a new version when the program starts.</summary>
+    public bool CheckUpdatesAtStartup { get; set; } = true;
+
+    /// <summary>Also offer test versions; empty until the first start, which sets it to whether that version is a test version.</summary>
+    public bool? IncludePrereleases { get; set; }
+
     public static string Folder => ReferenceData.UserFolder;
 
     public static string FilePath => Path.Combine(Folder, "settings.json");

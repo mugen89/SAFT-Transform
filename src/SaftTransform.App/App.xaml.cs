@@ -16,12 +16,20 @@ public partial class App : Application
         AppSettings.Load();
         Loc.Instance.SetLanguage(AppSettings.Current.Language);
 
+        // The staged new version of an update: it takes the program's place, starts it and closes.
+        if (Updater.FinishInstall(e.Args))
+        {
+            Shutdown();
+            return;
+        }
+
         // --screenshots <folder>: renders every page to PNG and exits (used for the documentation).
         string? screenshots = null;
         var i = Array.FindIndex(e.Args, a => a.Equals("--screenshots", StringComparison.OrdinalIgnoreCase));
         if (i >= 0) screenshots = i + 1 < e.Args.Length ? e.Args[i + 1] : Path.Combine(Environment.CurrentDirectory, "screenshots");
 
-        var window = new MainWindow(screenshots);
+        if (screenshots is null) Updater.CleanUpAtStart();
+        var window = new MainWindow(screenshots, e.Args);
         MainWindow = window;
         window.Show();
     }

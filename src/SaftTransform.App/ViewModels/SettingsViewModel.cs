@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -23,6 +22,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         SoftwareId = _s.SoftwareId;
         SoftwareVersion = _s.SoftwareVersion;
         Attached = _s.AttachedSignature;
+        CheckUpdatesAtStartup = _s.CheckUpdatesAtStartup;
+        IncludePrereleases = Updater.IncludePrereleases;
         _loading = false;
     }
 
@@ -52,13 +53,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _attached;
 
+    [ObservableProperty]
+    private bool _checkUpdatesAtStartup;
+
+    [ObservableProperty]
+    private bool _includePrereleases;
+
+    public Updater Updater => Updater.Instance;
+
     public string DefaultSoftwareCompany => PrepareOptions.DefaultSoftwareCompany;
 
     public string DefaultSoftwareId => PrepareOptions.DefaultSoftwareId;
 
     public string DefaultSoftwareVersion => PrepareOptions.DefaultSoftwareVersion;
 
-    public string AppVersion => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
+    public string AppVersion => Updater.CurrentVersion;
 
     public string Runtime => $".NET {Environment.Version}";
 
@@ -105,6 +114,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnAttachedChanged(bool value) => Save(() => _s.AttachedSignature = value);
 
+    partial void OnCheckUpdatesAtStartupChanged(bool value) => Save(() => _s.CheckUpdatesAtStartup = value);
+
+    partial void OnIncludePrereleasesChanged(bool value)
+    {
+        if (_loading) return;
+        Save(() => _s.IncludePrereleases = value);
+        _ = Updater.CheckAsync();
+    }
+
     private void Save(Action change)
     {
         if (_loading) return;
@@ -121,6 +139,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearOutput() => OutputFolder = null;
+
+    [RelayCommand]
+    private Task CheckUpdates() => Updater.CheckAsync();
+
+    [RelayCommand]
+    private Task InstallUpdate() => Updater.InstallAsync();
+
+    [RelayCommand]
+    private void ReleaseNotes() => Updater.OpenPage(Updater.Release?.PageUrl);
 
     [RelayCommand]
     private void OpenDataFolder()

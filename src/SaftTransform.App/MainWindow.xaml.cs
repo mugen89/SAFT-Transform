@@ -8,10 +8,12 @@ namespace SaftTransform.App;
 public partial class MainWindow : FluentWindow
 {
     private readonly string? _screenshotFolder;
+    private readonly string[] _args;
 
-    public MainWindow(string? screenshotFolder = null)
+    public MainWindow(string? screenshotFolder = null, string[]? args = null)
     {
         _screenshotFolder = screenshotFolder;
+        _args = args ?? Array.Empty<string>();
         InitializeComponent();
 
         if (screenshotFolder is not null)
@@ -47,6 +49,8 @@ public partial class MainWindow : FluentWindow
         RootNavigation.Navigate(typeof(HomePage));
         if (_screenshotFolder is not null)
             await Screenshots.CaptureAsync(this, _screenshotFolder);
+        else
+            await Updater.Instance.StartAsync(_args);
     }
 
     private void OnLanguageClick(object sender, RoutedEventArgs e)

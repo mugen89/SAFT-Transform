@@ -370,6 +370,42 @@ public static class Strings
             "Създава стандартния одитен файл за данъчни цели (SAF-T) по XSD схема 1.0.3 на НАП: Excel шаблони, проверка, XML и подпис. Номенклатурите са от Приложение 2 на НАП. Резултатът трябва да бъде прегледан от отговорен счетоводител преди подаване.",
             "Creates the Standard Audit File for Tax (SAF-T) in the NRA XSD schema 1.0.3: Excel templates, validation, XML and signature. The nomenclatures come from NRA Appendix 2. A responsible accountant should review the result before submitting."),
         ["Set_OpenData"] = ("Отвори папката с данни", "Open the data folder"),
+        ["Set_Updates"] = ("Обновления", "Updates"),
+        ["Upd_Title"] = ("Нова версия на програмата", "New version of the program"),
+        ["Upd_CheckNow"] = ("Провери сега", "Check now"),
+        ["Upd_Install"] = ("Инсталирай и рестартирай", "Install and restart"),
+        ["Upd_Notes"] = ("Какво е новото", "What's new"),
+        ["Upd_Later"] = ("По-късно", "Later"),
+        ["Upd_Current"] = ("Инсталирана е версия {0}.", "Version {0} is installed."),
+        ["Upd_Checking"] = ("Проверка за нова версия…", "Checking for a new version…"),
+        ["Upd_UpToDate"] = ("Версия {0} е последната.", "Version {0} is the latest."),
+        ["Upd_Available"] = ("Има нова версия {0} от {1} (инсталирана е {2}).", "Version {0} of {1} is available ({2} is installed)."),
+        ["Upd_DevBuild"] = (
+            "Само публикуваната програма (SaftTransform.exe от архива) се обновява сама.",
+            "Only the published program (SaftTransform.exe from the archive) updates itself."),
+        ["Upd_Downloading"] = ("Изтегляне: {0} от {1}", "Downloading: {0} of {1}"),
+        ["Upd_Restarting"] = ("Програмата се рестартира с новата версия…", "The program restarts with the new version…"),
+        ["Upd_Failed"] = ("Обновяването не успя: {0}", "The update failed: {0}"),
+        ["Upd_ReadOnly"] = (
+            "В папката на програмата не може да се записва (например Program Files), затова новата версия не може да бъде поставена там. Изтеглете я от страницата с версиите.",
+            "The program folder cannot be written to (for example Program Files), so the new version cannot be put there. Download it from the releases page."),
+        ["Upd_AtStartup"] = ("Проверка при стартиране", "Check at startup"),
+        ["Upd_AtStartupHint"] = (
+            "При всяко стартиране програмата пита GitHub дали има нова версия. Не се изпращат данни за вас или за клиентите.",
+            "At each start the program asks GitHub whether there is a new version. No data about you or the clients is sent."),
+        ["Upd_Prerelease"] = ("Тестови версии", "Test versions"),
+        ["Upd_PrereleaseHint"] = (
+            "Предлагай и тестовите версии (beta), които излизат преди официалната. Включено за тестващите.",
+            "Also offer the test versions (beta) that come out before the official one. On for testers."),
+        ["Upd_DialogTitle"] = ("Нова версия", "New version"),
+        ["Upd_DialogText"] = (
+            "Излязла е версия {0} (инсталирана е {1}).\n\nДа я инсталирам ли сега? Програмата ще се рестартира. Клиентите, настройките и файловете ви остават.",
+            "Version {0} is out ({1} is installed).\n\nInstall it now? The program will restart. Your clients, settings and files stay."),
+        ["Upd_DoneTitle"] = ("Програмата е обновена", "The program was updated"),
+        ["Upd_Done"] = ("Вече работите с версия {0}.", "You are now using version {0}."),
+        ["Upd_ApplyFailed"] = (
+            "Обновяването не завърши.\n\n{0}\n\nДосегашната версия остава.",
+            "The update did not finish.\n\n{0}\n\nThe previous version stays."),
         // ------------------------------------------------------------------ clients and accounting software A
         ["Common_Cancel"] = ("Отказ", "Cancel"),
         ["Nav_Clients"] = ("Клиенти", "Clients"),

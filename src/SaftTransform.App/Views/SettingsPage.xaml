@@ -105,6 +105,45 @@
                 </StackPanel>
             </Border>
 
+            <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,14,0,10" Text="{l:Tr Set_Updates}" />
+            <Border Style="{StaticResource Row}">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                            <ui:Button Margin="8,0,0,0" Command="{Binding ReleaseNotesCommand}" Content="{l:Tr Upd_Notes}" Icon="{ui:SymbolIcon Open24}" Visibility="{Binding Updater.HasRelease, Converter={StaticResource BoolToVisibility}}" />
+                            <ui:Button Margin="8,0,0,0" Command="{Binding CheckUpdatesCommand}" Content="{l:Tr Upd_CheckNow}" Icon="{ui:SymbolIcon ArrowSync24}" IsEnabled="{Binding Updater.CanCheck}" />
+                            <ui:Button Margin="8,0,0,0" Appearance="Primary" Command="{Binding InstallUpdateCommand}" Content="{l:Tr Upd_Install}" Icon="{ui:SymbolIcon ArrowDownload24}" IsEnabled="{Binding Updater.CanInstall}" Visibility="{Binding Updater.HasRelease, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                        <ui:SymbolIcon Style="{StaticResource RowIcon}" Symbol="ArrowSync24" />
+                        <StackPanel VerticalAlignment="Center">
+                            <ui:TextBlock FontTypography="BodyStrong" Text="{l:Tr Upd_Title}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Updater.Status}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ProgressBar Height="4" Margin="38,10,0,0" IsIndeterminate="{Binding Updater.Indeterminate}" Maximum="1" Value="{Binding Updater.Progress}" Visibility="{Binding Updater.Busy, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+                <DockPanel>
+                    <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding CheckUpdatesAtStartup}" />
+                    <ui:SymbolIcon Style="{StaticResource RowIcon}" Symbol="Clock24" />
+                    <StackPanel VerticalAlignment="Center">
+                        <ui:TextBlock FontTypography="BodyStrong" Text="{l:Tr Upd_AtStartup}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Upd_AtStartupHint}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+                <DockPanel>
+                    <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IncludePrereleases}" />
+                    <ui:SymbolIcon Style="{StaticResource RowIcon}" Symbol="Beaker24" />
+                    <StackPanel VerticalAlignment="Center">
+                        <ui:TextBlock FontTypography="BodyStrong" Text="{l:Tr Upd_Prerelease}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Upd_PrereleaseHint}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,14,0,10" Text="{l:Tr Set_About}" />
             <Border Style="{StaticResource Row}">
                 <StackPanel>

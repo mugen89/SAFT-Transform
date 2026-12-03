@@ -74,6 +74,13 @@ public static class Screenshots
                 await Shot(w, typeof(ValidatePage), folder, $"{lang}_5_validate_clean");
                 await Shot(w, typeof(ReferencePage), folder, $"{lang}_6_reference");
                 await Shot(w, typeof(SettingsPage), folder, $"{lang}_7_settings");
+                if (w.Pages.GetService(typeof(SettingsPage)) is SettingsPage { Content: System.Windows.Controls.ScrollViewer settingsScroll })
+                {
+                    // The updates section, further down the page.
+                    settingsScroll.ScrollToEnd();
+                    await Shot(w, typeof(SettingsPage), folder, $"{lang}_7b_settings_updates");
+                    settingsScroll.ScrollToHome();
+                }
                 await Shot(w, typeof(HomePage), folder, $"{lang}_8_home_after");
                 await GuideShot(w, folder, $"{lang}_9_guide");
                 await SoftwareAAsync(w, folder, lang, reports);

@@ -36,6 +36,15 @@ A desktop tool for the Bulgarian NRA SAF-T file: Excel templates, validation, XM
 - [какво липсва в отчетите](docs/Missing_Information.md);
 - [бележки за парсерите](docs/parsers/software-a.md).
 
+### Обновления
+От версия 1.1.0-beta.2 програмата се обновява сама:
+- при стартиране проверява в GitHub за нова версия и пита дали да я инсталира (изключва се от „Настройки“ → „Обновления“);
+- „Инсталирай и рестартирай“ изтегля новата версия, проверява контролната ѝ сума (SHA-256) и версията ѝ и рестартира програмата с нея;
+- заменя се само `SaftTransform.exe`: папката `Data` с клиентите и настройките остават;
+- „Тестови версии“ предлага и предварителните версии (beta). В тестовата версия е включено.
+
+Ако програмата е в папка, в която не може да се пише (например Program Files), изтеглете новата версия от Releases. Версия 1.1.0-beta.1 не се обновява сама: заменете `SaftTransform.exe` веднъж ръчно, в същата папка, за да остане папката `Data` до него.
+
 ### Какво се проверява
 Задължителните полета и форматите, кодовете от номенклатурите на НАП, контролните цифри на ЕИК, ЕГН, ДДС номер и IBAN, равенството дебит = кредит, сверката на салдата, връзките между секциите, броевете и сумите и XSD схемата. Грешките спират създаването на XML; предупрежденията изискват преглед.
 
@@ -72,12 +81,22 @@ Working documents:
 - [what the reports lack](docs/Missing_Information.md);
 - [parser notes](docs/parsers/software-a.md).
 
+### Updates
+From version 1.1.0-beta.2 the program updates itself:
+- at start it checks GitHub for a new version and asks whether to install it (turn this off in "Settings" → "Updates");
+- "Install and restart" downloads the new version, checks its checksum (SHA-256) and its version, and restarts the program with it;
+- only `SaftTransform.exe` is replaced: the `Data` folder with the clients, and the settings, stay;
+- "Test versions" also offers the pre-releases (beta). It is on in a test version.
+
+If the program is in a folder that cannot be written to (for example Program Files), download the new version from Releases. Version 1.1.0-beta.1 does not update itself: replace `SaftTransform.exe` once by hand, in the same folder, so that the `Data` folder stays next to it.
+
 ### For developers
 | Folder | Contents |
 |---|---|
 | `src/SaftTransform.Core` | Data model, Excel templates (ClosedXML), import and export, validation, XML writer, XSD check, CAdES signing. Embeds XSD 1.0.3 and the NRA nomenclatures. |
 | `src/SaftTransform.Core/Sources/SoftwareA` | Parsers, cross-checks and the monthly-file assembler for the accounting software's exports; `OpenQuestions` lists the rules awaiting confirmation. |
 | `src/SaftTransform.Core/Storage` | The client database (SQLite) and the Excel workbooks for the data the reports lack. |
+| `src/SaftTransform.Core/Updates` | The updater: the newest GitHub release, the download with its SHA-256 check and the replacement of the program file. It relies on the release file name `SaftTransform-<version>-win-x64.zip`. |
 | `src/SaftTransform.App` | WPF desktop application (.NET 8, WPF-UI), Bulgarian and English, light and dark. |
 | `src/SaftTransform.Cli` | The `saft` command line. |
 | `tests/SaftTransform.Tests` | xUnit tests. |
@@ -92,6 +111,7 @@ dotnet build
 dotnet test
 python -X utf8 tools/guide_checks.py          # after changing validation messages
 SaftTransform.exe --screenshots <folder>      # renders every page (BG/EN, light/dark) to PNG
+SaftTransform.exe --update                    # installs a newer release without asking (published program only)
 
 # release build: one self-contained .exe
 dotnet publish src/SaftTransform.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
