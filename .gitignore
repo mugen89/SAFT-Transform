@@ -22,3 +22,10 @@ Desktop.ini
 *.p7s
 *.pfx
 *.p7m
+
+## Sample exports from the accounting software (real client data - never commit)
+Comunication So Far/
+/samples-private/
+*.db
+*.db-shm
+*.db-wal

@@ -3,6 +3,8 @@ using SaftTransform.Core.Excel;
 using SaftTransform.Core.Model;
 using SaftTransform.Core.Samples;
 using SaftTransform.Core.Signing;
+using SaftTransform.Core.Sources.SoftwareA;
+using SaftTransform.Core.Storage;
 using SaftTransform.Core.Validation;
 using SaftTransform.Core.Reference;
 using SaftTransform.Core.Xml;
@@ -32,6 +34,9 @@ internal static class Commands
                 "sign" => Sign(args),
                 "verify" => Verify(args),
                 "certs" => Certs(args),
+                "source-check" => SourceCheck(args),
+                "source-build" => SourceBuild(args),
+                "client-import" => ClientImport(args),
                 _ => Unknown(args[0]),
             });
         }
@@ -72,6 +77,16 @@ internal static class Commands
                   Check a signature.
               saft validate-xml <file.xml> [schema.xsd]
                   Validate a SAF-T XML file against the official XSD (embedded 1.0.3 unless a schema is given).
+              saft source-check <folder | report.xls ...> [--issues <report.xlsx>] [--lang en] [--all]
+                  Read exports of the accounting software (charts of accounts, trial balance, journal, VAT ledgers),
+                  check each report and the reports against each other, and list what was found.
+              saft source-build <folder | report.xls ...> --month <yyyy-MM> [--db <file.db>] [--client <EIK>] [--out <folder>]
+                               [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--allow-errors] [--summary] [--lang en]
+                  Import the exports into the client database (the client is created from --client or the chart's EIK),
+                  store the suggested account and party mapping, assemble the month and build the SAF-T XML.
+                  --workbooks writes the mini workbooks (accounts, parties, products, the month's invoice lines) to fill in.
+              saft client-import <workbook.xlsx ...> --client <EIK> [--db <file.db>] [--lang en]
+                  Import filled mini workbooks into the client database (the kind is recognised by the sheets).
               saft extract-reference <Structure_Definition.xlsx> [out.json.gz]
                   Extract NRA nomenclatures and field definitions from the official Appendix 2 workbook.
             """);
@@ -140,7 +155,7 @@ internal static class Commands
 
     private static bool Flag(string[] args, string name) => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-    private static readonly string[] ValueOptions = { "--issues", "--thumbprint", "--pfx", "--password", "--lang", "--xml" };
+    private static readonly string[] ValueOptions = { "--issues", "--thumbprint", "--pfx", "--password", "--lang", "--xml", "--month", "--db", "--client", "--out", "--excel", "--workbooks" };
 
     private static IEnumerable<string> Positional(string[] args)
     {
@@ -200,6 +215,111 @@ internal static class Commands
         var path = ReportBuilder.Save(result, folder);
         Console.WriteLine($"XML -> {path} ({result.Xml.Length:N0} bytes), XSD {(result.XsdValid ? "valid" : "INVALID")}");
         return result.Success ? 0 : 1;
+    }
+
+    private static int SourceCheck(string[] args)
+    {
+        var pos = Positional(args).ToList();
+        if (pos.Count < 1) throw new ArgumentException("Usage: saft source-check <folder | report.xls ...> [--issues <report.xlsx>] [--lang en] [--all]");
+        var bg = !string.Equals(Option(args, "--lang"), "en", StringComparison.OrdinalIgnoreCase);
+        var files = pos.SelectMany(p => Directory.Exists(p) ? SaftTransform.Core.Sources.SoftwareA.SourceSet.FilesIn(p) : new[] { p }).ToList();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var set = SaftTransform.Core.Sources.SoftwareA.SourceSet.Load(files);
+        Console.WriteLine($"{files.Count} file(s), {sw.ElapsedMilliseconds} ms");
+        foreach (var f in set.Files)
+            Console.WriteLine($"  {f.Kind,-15} {f.FileName,-45} {f.Records,6} records  {f.Period,-25} {f.Errors} error(s), {f.Warnings} warning(s)");
+        Console.WriteLine($"  Journal: {set.Articles.Count} articles, {set.JournalLines.Count()} lines; months: {string.Join(", ", set.Months().Select(m => $"{m.Month:00}.{m.Year}"))}");
+        var shown = set.Issues.Where(i => Flag(args, "--all") || i.Severity != Severity.Info || i.Code.EndsWith("-OK", StringComparison.Ordinal)).OrderBy(i => i.Severity).ToList();
+        foreach (var i in shown) Console.WriteLine(Line(i, bg));
+        Console.WriteLine($"{set.Issues.ErrorCount} error(s), {set.Issues.WarningCount} warning(s), {set.Issues.InfoCount} info.");
+        if (Option(args, "--issues") is { } report)
+        {
+            ExcelExporter.SaveIssues(set.Issues, report);
+            Console.WriteLine($"Issues -> {report}");
+        }
+        return set.Issues.HasErrors ? 1 : 0;
+    }
+
+    private static int SourceBuild(string[] args)
+    {
+        var pos = Positional(args).ToList();
+        const string usage = "Usage: saft source-build <folder | report.xls ...> --month <yyyy-MM> [--db <file.db>] [--client <EIK>] [--out <folder>] [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--allow-errors] [--summary] [--lang en]";
+        if (pos.Count < 1 || Option(args, "--month") is not { } monthText ||
+            !DateOnly.TryParseExact(monthText + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var month))
+            throw new ArgumentException(usage);
+        var bg = !string.Equals(Option(args, "--lang"), "en", StringComparison.OrdinalIgnoreCase);
+        var files = pos.SelectMany(p => Directory.Exists(p) ? SourceSet.FilesIn(p) : new[] { p }).ToList();
+        var set = SourceSet.Load(files);
+        var db = OpenDb(args);
+
+        var (client, created) = SourceWorkflow.FindOrCreateClient(db, set, Option(args, "--client"));
+        if (created) Console.WriteLine($"Client created: id {client.Id}, EIK {client.Eik}");
+        var imported = SourceWorkflow.Import(db, client, set, ReferenceData.Current, created);
+        var learned = imported.Learned;
+        Console.WriteLine($"Learned: {learned.NewAccounts} account(s), {learned.NewParties} new part(y/ies), {learned.UpdatedParties} updated, {learned.NewKeys} key(s); IBANs in the reports: {learned.Ibans.Count}" +
+                          (imported.IbansAdded.Count > 0 ? $" ({imported.IbansAdded.Count} put into the empty header)" : ""));
+
+        var built = SourceWorkflow.BuildMonth(db, client.Id, set, month.Year, month.Month, new BuildOptions { AllowErrors = Flag(args, "--allow-errors") });
+        var assembled = built.Assembled;
+        var result = built.Build;
+        Console.WriteLine($"{month:MM.yyyy}: {assembled.Transactions} transactions / {assembled.Lines} lines ({assembled.SkippedZeroLines} zero lines left out), " +
+                          $"{assembled.Accounts} accounts, {assembled.Customers} customers, {assembled.Suppliers} suppliers, {assembled.SalesInvoices} sales / {assembled.PurchaseInvoices} purchase invoices, " +
+                          $"{assembled.Payments} payments, {assembled.Products} products");
+        if (Flag(args, "--summary"))
+        {
+            foreach (var g in result.Issues.GroupBy(i => (i.Severity, i.Code)).OrderBy(g => g.Key.Severity).ThenByDescending(g => g.Count()))
+                Console.WriteLine($"{g.Key.Severity.ToString().ToUpperInvariant(),-7} {g.Key.Code,-16} x{g.Count(),-5} {g.First().Message(bg)}");
+        }
+        else foreach (var i in result.Issues.OrderBy(i => i.Severity)) Console.WriteLine(Line(i, bg));
+        Console.WriteLine($"{result.Issues.ErrorCount} error(s), {result.Issues.WarningCount} warning(s), {result.Issues.InfoCount} info.");
+        if (Option(args, "--issues") is { } report)
+        {
+            ExcelExporter.SaveIssues(result.Issues, report);
+            Console.WriteLine($"Issues -> {report}");
+        }
+        if (Option(args, "--excel") is { } excel)
+        {
+            ExcelExporter.Save(assembled.File, excel);
+            Console.WriteLine($"Workbook -> {excel}");
+        }
+        if (Option(args, "--workbooks") is { } workbooks)
+            foreach (var path in SourceWorkflow.ExportWorkbooks(db, client.Id, built, workbooks))
+                Console.WriteLine($"Mini workbook -> {path}");
+        if (result.Xml is null)
+        {
+            Console.WriteLine("No XML written: fix the errors (or use --allow-errors).");
+            return 1;
+        }
+        var folder = Option(args, "--out") ?? Path.GetDirectoryName(Path.GetFullPath(files[0]))!;
+        var xmlPath = ReportBuilder.Save(result, folder);
+        Console.WriteLine($"XML -> {xmlPath} ({result.Xml.Length:N0} bytes), XSD {(result.XsdValid ? "valid" : "INVALID")}");
+        return result.Success ? 0 : 1;
+    }
+
+    private static ClientDb OpenDb(string[] args)
+    {
+        var db = Option(args, "--db") is { } dbPath ? new ClientDb(dbPath) : ClientDb.OpenDefault();
+        Console.WriteLine($"Database: {db.Path}{(db.IsPortable ? "" : " (user profile: the program folder is read-only)")}");
+        return db;
+    }
+
+    private static int ClientImport(string[] args)
+    {
+        var pos = Positional(args).ToList();
+        const string usage = "Usage: saft client-import <workbook.xlsx ...> --client <EIK> [--db <file.db>] [--lang en]";
+        if (pos.Count < 1 || Option(args, "--client") is not { } eik) throw new ArgumentException(usage);
+        var bg = !string.Equals(Option(args, "--lang"), "en", StringComparison.OrdinalIgnoreCase);
+        var db = OpenDb(args);
+        var client = db.Clients().FirstOrDefault(c => c.Eik == eik.Trim()) ?? throw new ArgumentException($"No client with EIK {eik} in {db.Path}.");
+        var errors = 0;
+        foreach (var path in pos)
+        {
+            var (kind, result) = ClientWorkbooks.Import(path, db, client.Id, ReferenceData.Current);
+            Console.WriteLine($"{Path.GetFileName(path)} ({kind}): {result}");
+            foreach (var i in result.Issues.OrderBy(i => i.Severity)) Console.WriteLine("  " + Line(i, bg));
+            errors += result.Issues.ErrorCount;
+        }
+        return errors == 0 ? 0 : 1;
     }
 
     private static string Line(Issue i, bool bg)

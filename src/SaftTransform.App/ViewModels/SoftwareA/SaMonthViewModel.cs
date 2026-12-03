@@ -1,0 +1,440 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SaftTransform.App.Infrastructure;
+using SaftTransform.App.Views;
+using SaftTransform.App.Views.SoftwareA;
+using SaftTransform.Core.Building;
+using SaftTransform.Core.Excel;
+using SaftTransform.Core.Reference;
+using SaftTransform.Core.Sources.SoftwareA;
+using SaftTransform.Core.Storage;
+using SaftTransform.Core.Validation;
+using Wpf.Ui.Controls;
+
+namespace SaftTransform.App.ViewModels.SoftwareA;
+
+public sealed record MonthItem(int Year, int Month)
+{
+    public string Display => $"{Month:00}.{Year}";
+
+    public override string ToString() => Display;
+}
+
+/// <summary>
+/// Software A, step 3: build the monthly SAF-T file from the reports and the client's data, review the findings,
+/// decide on them (acknowledge, or give the value to use), bring in missing data with the Excel workbooks, and save the XML.
+/// </summary>
+public sealed partial class SaMonthViewModel : ObservableObject
+{
+    private Dictionary<string, Resolution> _decisions = new(StringComparer.Ordinal);
+
+    public SaMonthViewModel()
+    {
+        ClientState.Current.EnsureLoaded(out _);
+        SaState.Current.SetChanged += (_, _) => UpdateSet();
+        SaState.Current.BuildChanged += (_, _) => ShowBuild();
+        ClientState.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ClientState.Client)) UpdateSet();
+        };
+        Loc.Instance.LanguageChanged += (_, _) => UpdateTexts();
+        IssueList.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IssueListModel.Selected)) UpdateDecision();
+        };
+        UpdateSet();
+        ShowBuild();
+    }
+
+    public IssueListModel IssueList { get; } = new();
+
+    public ObservableCollection<MonthItem> Months { get; } = new();
+
+    public IReadOnlyList<CodeName> VatCodes => Picklists.VatCodes;
+
+    [ObservableProperty] private MonthItem? _selectedMonth;
+    [ObservableProperty] private bool _hasClient;
+    [ObservableProperty] private bool _ready;
+    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _hasBuild;
+    [ObservableProperty] private string? _clientText;
+    [ObservableProperty] private string? _sourceText;
+    [ObservableProperty] private string? _setTitle;
+    [ObservableProperty] private string? _setText;
+
+    [ObservableProperty] private bool? _xsdValid;
+    [ObservableProperty] private string? _xsdText;
+    [ObservableProperty] private string? _contentText;
+    [ObservableProperty] private string? _contentDetails;
+    [ObservableProperty] private string? _statusTitle;
+    [ObservableProperty] private string? _statusMessage;
+    [ObservableProperty] private InfoBarSeverity _statusSeverity;
+    [ObservableProperty] private bool _canSave;
+    [ObservableProperty] private string? _xmlPath;
+
+    [ObservableProperty] private bool _canDecide;
+    [ObservableProperty] private bool _hasDecision;
+    [ObservableProperty] private bool _needsValue;
+    [ObservableProperty] private string? _decisionTitle;
+    [ObservableProperty] private string? _decisionText;
+    [ObservableProperty] private string _decisionValue = "";
+    [ObservableProperty] private string _decisionNote = "";
+
+    private ClientRecord? Client => ClientState.Current.Client;
+
+    /// <summary>The loaded reports were imported into the current client.</summary>
+    private bool SetIsForClient => SaState.Current.Set is not null && Client is not null && SaState.Current.ClientId == Client.Id;
+
+    private void UpdateSet()
+    {
+        var client = Client;
+        HasClient = client is not null;
+        ClientText = client?.ToString();
+        Ready = SetIsForClient;
+        var set = SaState.Current.Set;
+        SourceText = Ready ? SaState.Current.SourceLabel : client?.Options.LastFolder;
+        var selected = SelectedMonth;
+        Months.Clear();
+        if (Ready)
+        {
+            foreach (var (y, m) in SourceWorkflow.Months(set!)) Months.Add(new MonthItem(y, m));
+            var withLedger = set!.SalesLedgers.Concat(set.PurchaseLedgers).Where(l => l.Year is not null && l.Month is not null)
+                .Select(l => new MonthItem(l.Year!.Value, l.Month!.Value)).OrderByDescending(m => m.Year).ThenByDescending(m => m.Month).FirstOrDefault();
+            SelectedMonth = Months.FirstOrDefault(m => m == selected) ?? Months.FirstOrDefault(m => m == withLedger) ?? Months.FirstOrDefault();
+        }
+        UpdateTexts();
+    }
+
+    private void ShowBuild()
+    {
+        var b = SaState.Current.Build;
+        HasBuild = b is not null && SetIsForClient;
+        if (!HasBuild)
+        {
+            IssueList.Clear();
+            XmlPath = null;
+            UpdateTexts();
+            return;
+        }
+        LoadDecisions();
+        IssueList.Set(b!.Build.Issues);
+        XsdValid = b.Build.Xml is null ? null : b.Build.XsdValid;
+        CanSave = b.Build.Xml is not null;
+        UpdateTexts();
+        UpdateDecision();
+    }
+
+    private void LoadDecisions()
+    {
+        _decisions = Client is { } c && ClientState.Current.TryOpen(out _)
+            ? ClientState.Current.Db.Resolutions(c.Id).ToDictionary(r => r.IssueKey, StringComparer.Ordinal)
+            : new Dictionary<string, Resolution>(StringComparer.Ordinal);
+    }
+
+    private void UpdateTexts()
+    {
+        if (!HasClient)
+        {
+            SetTitle = Loc.Get("SaMonth_NoClient");
+            SetText = Loc.Get("SaMonth_NoClientText");
+        }
+        else if (!Ready)
+        {
+            SetTitle = Loc.Get("SaMonth_NoReports");
+            SetText = Client?.Options.LastFolder is { } f && Directory.Exists(f) ? Loc.Format("SaMonth_NoReportsLast", f) : Loc.Get("SaMonth_NoReportsText");
+        }
+        else SetTitle = SetText = null;
+
+        var b = SaState.Current.Build;
+        if (!HasBuild || b is null) return;
+        var a = b.Assembled;
+        ContentText = Loc.Format("SaMonth_Content", a.Transactions, a.Lines);
+        ContentDetails = Loc.Format("SaMonth_ContentDetails", a.SalesInvoices, a.PurchaseInvoices, a.Payments, a.Customers, a.Suppliers, a.Products, a.Accounts);
+        var r = b.Build;
+        XsdText = r.Xml is null ? Loc.Get("Val_XsdNotBuilt") : r.XsdValid ? Loc.Get("Val_XsdValid") : Loc.Format("Val_XsdInvalid", r.SchemaErrors.Count(e => !e.IsWarning));
+        if (r.Issues.ErrorCount > 0)
+        {
+            StatusSeverity = InfoBarSeverity.Error;
+            StatusTitle = Loc.Format("Val_StatusErrorsTitle", r.Issues.ErrorCount);
+            StatusMessage = Loc.Get("SaMonth_ErrorsText");
+        }
+        else if (!r.XsdValid)
+        {
+            StatusSeverity = InfoBarSeverity.Error;
+            StatusTitle = Loc.Get("Val_StatusXsdTitle");
+            StatusMessage = Loc.Get("Val_StatusXsdText");
+        }
+        else if (r.Issues.WarningCount > 0)
+        {
+            StatusSeverity = InfoBarSeverity.Warning;
+            StatusTitle = Loc.Format("Val_StatusWarningsTitle", r.Issues.WarningCount);
+            StatusMessage = Loc.Get("SaMonth_WarningsText");
+        }
+        else
+        {
+            StatusSeverity = InfoBarSeverity.Success;
+            StatusTitle = Loc.Get("Val_StatusOkTitle");
+            StatusMessage = Loc.Get("SaMonth_OkText");
+        }
+    }
+
+    // ------------------------------------------------------------------ reports and build
+
+    /// <summary>
+    /// Reads the client's reports from disk again (the files loaded for this client, else the client's last folder)
+    /// and stores what is new in them, so a fresh export is picked up; then builds the selected month.
+    /// </summary>
+    [RelayCommand]
+    private async Task PrepareAsync()
+    {
+        var client = Client;
+        if (client is null || IsBusy) return;
+        var state = SaState.Current;
+        IReadOnlyList<string>? files = null;
+        if (SetIsForClient) files = state.Files.Where(File.Exists).ToList();
+        if ((files is null || files.Count == 0) && client.Options.LastFolder is { } folder && Directory.Exists(folder)) files = SaState.FilesIn(folder);
+        if (files is null || files.Count == 0)
+        {
+            Navigator.Go(typeof(SaImportPage));
+            return;
+        }
+        IsBusy = true;
+        var loadedOk = false;
+        try
+        {
+            var set = await SaState.LoadAsync(files);
+            if (set.CompanyEik is { } eik && eik.Trim() != client.Eik)
+            {
+                await Shell.ShowErrorAsync(Loc.Get("SaMonth_OtherClient"), Loc.Format("SaMonth_OtherClientText", eik, client));
+                return;
+            }
+            var db = ClientState.Current.Db;
+            var loaded = set;
+            await Task.Run(() => SourceWorkflow.Import(db, client, loaded, ReferenceData.Current));
+            state.PublishSet(loaded, files, client.Id);
+            ClientState.Current.Reload(client.Id);
+            ClientState.Current.NotifyDataChanged();
+            loadedOk = true;
+        }
+        catch (Exception ex)
+        {
+            App.Log(ex);
+            await Shell.ShowErrorAsync(Loc.Get("SaImp_LoadFailed"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        if (loadedOk && SelectedMonth is not null) await BuildAsync();
+    }
+
+    [RelayCommand]
+    private async Task BuildAsync()
+    {
+        var client = Client;
+        var set = SaState.Current.Set;
+        if (client is null || set is null || SelectedMonth is not { } month || IsBusy || !SetIsForClient) return;
+        IsBusy = true;
+        try
+        {
+            var db = ClientState.Current.Db;
+            var options = new BuildOptions { AllowErrors = true, Prepare = AppSettings.Current.CreatePrepareOptions() };
+            var built = await Task.Run(() => SourceWorkflow.BuildMonth(db, client.Id, set, month.Year, month.Month, options, ReferenceData.Current));
+            XmlPath = null;
+            SaState.Current.PublishBuild(built);
+        }
+        catch (Exception ex)
+        {
+            App.Log(ex);
+            await Shell.ShowErrorAsync(Loc.Get("SaMonth_BuildFailed"), ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private string OutputFolder()
+    {
+        var client = Client;
+        if (!string.IsNullOrWhiteSpace(client?.Options.OutputFolder)) return client.Options.OutputFolder!;
+        if (!string.IsNullOrWhiteSpace(AppSettings.Current.OutputFolder)) return AppSettings.Current.OutputFolder!;
+        var first = SaState.Current.Files.FirstOrDefault();
+        return first is not null ? Path.GetDirectoryName(first)! : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    }
+
+    [RelayCommand]
+    private async Task SaveXmlAsync()
+    {
+        var b = SaState.Current.Build;
+        if (b?.Build.Xml is null) return;
+        if (b.Build.Issues.ErrorCount > 0 &&
+            !await SaMappingsViewModel.ConfirmAsync(Loc.Get("SaMonth_SaveWithErrors"), Loc.Format("SaMonth_SaveWithErrorsText", b.Build.Issues.ErrorCount), Loc.Get("SaMonth_SaveAnyway")))
+            return;
+        try
+        {
+            var path = ReportBuilder.Save(b.Build, OutputFolder());
+            XmlPath = path;
+            AppState.Current.XmlPath = path;
+            Notifier.Success(Loc.Get("SaMonth_Saved"), path);
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void ShowXml() => Shell.ShowInFolder(XmlPath);
+
+    [RelayCommand]
+    private void Sign()
+    {
+        if (XmlPath is null) return;
+        Navigator.Go(typeof(BuildSignPage));
+        if (System.Windows.Application.Current.MainWindow is MainWindow w && w.Pages.GetService(typeof(BuildSignPage)) is BuildSignPage page)
+            page.ViewModel.FileToSign = XmlPath;
+    }
+
+    [RelayCommand]
+    private async Task ExportExcelAsync()
+    {
+        var b = SaState.Current.Build;
+        if (b is null || Client is not { } client) return;
+        var name = $"{client.Eik}_{b.Assembled.Month:00}_{b.Assembled.Year}.xlsx";
+        var path = Shell.SaveFile(Shell.ExcelFilter, name, Loc.Get("SaMonth_ExportExcel"), OutputFolder());
+        if (path is null) return;
+        try
+        {
+            ExcelExporter.Save(b.Assembled.File, path);
+            Notifier.Success(Loc.Get("SaMonth_Exported"), Path.GetFileName(path));
+            Shell.Open(path);
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportIssuesAsync()
+    {
+        var b = SaState.Current.Build;
+        if (b is null || Client is not { } client) return;
+        var path = Shell.SaveFile(Shell.ExcelFilter, $"{client.Eik}_{b.Assembled.Month:00}_{b.Assembled.Year}_issues.xlsx", null, OutputFolder());
+        if (path is null) return;
+        try
+        {
+            ExcelExporter.SaveIssues(b.Build.Issues, path, $"{client} — {b.Assembled.Month:00}.{b.Assembled.Year}");
+            Shell.Open(path);
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
+    /// <summary>Writes the four mini workbooks (accounts, parties, products, the month's invoice lines) to a folder.</summary>
+    [RelayCommand]
+    private async Task ExportWorkbooksAsync()
+    {
+        var b = SaState.Current.Build;
+        if (b is null || Client is not { } client) return;
+        var folder = Shell.PickFolder(Loc.Get("SaMonth_WorkbooksFolder"), client.Options.LastFolder);
+        if (folder is null) return;
+        try
+        {
+            var db = ClientState.Current.Db;
+            var paths = await Task.Run(() => SourceWorkflow.ExportWorkbooks(db, client.Id, b, folder, ReferenceData.Current));
+            Notifier.Success(Loc.Get("SaMonth_WorkbooksSaved"), string.Join(", ", paths.Select(Path.GetFileName)));
+            Shell.ShowInFolder(paths.LastOrDefault());
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportWorkbooksAsync()
+    {
+        if (Client is not { } client) return;
+        var d = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = Shell.ExcelFilter,
+            Multiselect = true,
+            Title = Loc.Get("SaMap_Import"),
+            InitialDirectory = client.Options.LastFolder is { } f && Directory.Exists(f) ? f : null,
+        };
+        if (d.ShowDialog(System.Windows.Application.Current.MainWindow) != true) return;
+        var report = await SaMappingsViewModel.ImportWorkbooksAsync(client, d.FileNames);
+        if (report is not null) await SaMappingsViewModel.ShowReportAsync(Loc.Get("SaMap_ImportResult"), report);
+        await BuildAsync();
+    }
+
+    // ------------------------------------------------------------------ decisions
+
+    private void UpdateDecision()
+    {
+        var issue = IssueList.Selected?.Issue;
+        var key = issue?.Key;
+        var decision = key is null ? null : _decisions.GetValueOrDefault(key);
+        HasDecision = decision is not null;
+        CanDecide = key is not null && (issue!.Severity != Severity.Info || HasDecision);
+        NeedsValue = key?.StartsWith("SA-B-TAX|", StringComparison.Ordinal) == true;
+        DecisionTitle = issue is null ? null : string.IsNullOrWhiteSpace(issue.Location) ? issue.Code : $"{issue.Code} · {issue.Location}";
+        DecisionText = decision is null ? null
+            : decision.Action == Resolutions.Value ? Loc.Format("SaMonth_DecisionValue", decision.Value, decision.CreatedUtc.ToLocalTime())
+            : Loc.Format("SaMonth_DecisionIgnore", decision.CreatedUtc.ToLocalTime());
+        DecisionValue = decision?.Value ?? "";
+        DecisionNote = decision?.Note ?? "";
+    }
+
+    private async Task DecideAsync(string action)
+    {
+        var key = IssueList.Selected?.Issue.Key;
+        if (Client is not { } client || key is null) return;
+        if (action == Resolutions.Value && DecisionValue.Trim().Length == 0)
+        {
+            Notifier.Warning(Loc.Get("SaMonth_NeedValue"), Loc.Get("SaMonth_NeedValueText"));
+            return;
+        }
+        ClientState.Current.Db.SaveResolution(client.Id, new Resolution
+        {
+            IssueKey = key,
+            Action = action,
+            Value = action == Resolutions.Value ? DecisionValue.Trim() : "",
+            Note = DecisionNote.Trim(),
+        });
+        ClientState.Current.NotifyDataChanged();
+        await BuildAsync();
+    }
+
+    [RelayCommand]
+    private Task AcknowledgeAsync() => DecideAsync(Resolutions.Ignore);
+
+    [RelayCommand]
+    private Task UseValueAsync() => DecideAsync(Resolutions.Value);
+
+    [RelayCommand]
+    private async Task RemoveDecisionAsync()
+    {
+        var key = IssueList.Selected?.Issue.Key;
+        if (Client is not { } client || key is null) return;
+        ClientState.Current.Db.DeleteResolution(client.Id, key);
+        ClientState.Current.NotifyDataChanged();
+        await BuildAsync();
+    }
+
+    [RelayCommand]
+    private static void GoImport() => Navigator.Go(typeof(SaImportPage));
+
+    [RelayCommand]
+    private static void GoMappings() => Navigator.Go(typeof(SaMappingsPage));
+
+    [RelayCommand]
+    private static void GoClients() => Navigator.Go(typeof(ClientsPage));
+}

@@ -1,8 +1,9 @@
 """Regenerates the list of checks in docs/SAF-T-Guide.html from the validator sources.
 
 Run from the repository root:  python tools/guide_checks.py
-It reads every Error/Warning/Warn/Info("CODE", bg, en) call in src/SaftTransform.Core and
-replaces the block between <!-- CHECKS:BEGIN --> and <!-- CHECKS:END --> in the guide.
+It reads every Error/Warning/Warn/Info("CODE", bg, en) and Add(Severity…, "CODE", bg, en) call in
+src/SaftTransform.Core, adds the codes built at run time (EXTRA), and replaces the block between
+<!-- CHECKS:BEGIN --> and <!-- CHECKS:END --> in the guide.
 """
 import html
 import io
@@ -14,7 +15,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 CORE = ROOT / "src" / "SaftTransform.Core"
 GUIDE = ROOT / "docs" / "SAF-T-Guide.html"
 
-CALL = re.compile(r'\b(Error|Warning|Warn|Info)\(\s*"([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*)"\s*,')
+CALL = re.compile(r'\b(Error|Warning|Warn|Info)\(\s*"([A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*)"\s*,')
+# issues.Add(cond ? Severity.Warning : Severity.Info, "CODE", bg, en, …): the most severe level is shown.
+ADD = re.compile(r'\bAdd\(\s*([^,"]*?\bSeverity\.\w+[^,"]*?),\s*"([A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*)"\s*,')
 SHEET = re.compile(r'SheetName\(\s*"([A-Za-z]+)"\s*\)')
 RANK = {"Error": 0, "Warning": 1, "Warn": 1, "Info": 2}
 
@@ -23,7 +26,7 @@ FAMILIES = [
     ("REQ", "Задължителни полета", "Required fields"),
     ("HDR", "Заглавна част", "Header"),
     ("BANK", "Банкови сметки", "Bank accounts"),
-    ("PARTY ADDR", "Контрагенти и адреси", "Parties and addresses"),
+    ("PARTY ADDR VAT", "Контрагенти и адреси", "Parties and addresses"),
     ("ACC GLA GL CAR", "Сметки, главна книга, кореспонденции", "Accounts, general ledger, corresponding accounts"),
     ("INV INVL", "Фактури и документи", "Invoices and documents"),
     ("PAY PAYL", "Плащания", "Payments"),
@@ -34,8 +37,22 @@ FAMILIES = [
     ("TOT", "Контролни суми", "Control totals"),
     ("PRE", "Попълнено автоматично", "Filled in automatically"),
     ("EXP", "Превръщане на XML в Excel", "Converting XML to Excel"),
+    ("SA", "Счетоводен софтуер А: отчети", "Accounting software A: reports"),
+    ("SA-B SA-Q", "Счетоводен софтуер А: месечен файл", "Accounting software A: monthly file"),
+    ("WB", "Файлове за попълване", "Workbooks to fill in"),
     ("XML XSD", "Схема на НАП", "NRA schema"),
 ]
+
+# Codes built at run time, so no call names them: one general row each.
+EXTRA = {
+    "SA-Q1 … SA-Q9": ("Warning", (
+        "Непотвърдено (Qn): месечният файл зависи от правило, което още чака отговор от счетоводителите. "
+        "Бележката казва какво правило е приложено и кои документи или сметки засяга. "
+        "Въпросите са в docs/For_Confirmation.md.",
+        "Not confirmed (Qn): the monthly file relies on a rule that still awaits the accountants' answer. "
+        "The finding says which rule was applied and which documents or accounts it affects. "
+        "The questions are in docs/For_Confirmation.md.")),
+}
 
 
 # Codes whose message is mostly placeholders get a general description instead.
@@ -127,14 +144,23 @@ def show(text, names):
     return re.sub(r"\s+", " ", text).strip()
 
 
+def calls(src):
+    """(severity, code, index after the code) of each call that raises an issue."""
+    for m in CALL.finditer(src):
+        yield m.group(1), m.group(2), m.end()
+    for m in ADD.finditer(src):
+        levels = re.findall(r"Severity\.(Error|Warning|Info)\b", m.group(1))
+        if levels:
+            yield min(levels, key=RANK.get), m.group(2), m.end()
+
+
 def collect():
     names = sheet_names()
     found = {}
     for path in sorted(CORE.rglob("*.cs")):
         src = path.read_text(encoding="utf-8")
-        for m in CALL.finditer(src):
-            sev, code = m.group(1), m.group(2)
-            bg, j = read_literal(src, m.end())
+        for sev, code, end in calls(src):
+            bg, j = read_literal(src, end)
             if bg is None:
                 continue
             if src[j:].lstrip().startswith(","):
@@ -150,14 +176,18 @@ def collect():
             pair = (show(bg, names), show(en, names))
             if code not in OVERRIDES and pair not in item["msgs"]:
                 item["msgs"].append(pair)
+    for code, (sev, pair) in EXTRA.items():
+        found[code] = {"sev": sev, "msgs": [pair]}
     return found
 
 
 def family(code):
-    head = code.split("-")[0]
-    for i, (prefixes, _, _) in enumerate(FAMILIES):
-        if head in prefixes.split():
-            return i
+    """The first two parts of the code (SA-B) decide before the first (SA); unknown codes go to the last family."""
+    two = re.match(r"[A-Z]+-[A-Z]+", code)
+    for key in ([two.group(0)] if two else []) + [code.split("-")[0]]:
+        for i, (prefixes, _, _) in enumerate(FAMILIES):
+            if key in prefixes.split():
+                return i
     return len(FAMILIES) - 1
 
 

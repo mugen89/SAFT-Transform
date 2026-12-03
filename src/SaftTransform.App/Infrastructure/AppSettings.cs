@@ -26,6 +26,9 @@ public sealed class AppSettings
     public string? CertificateThumbprint { get; set; }
     public string? LastFolder { get; set; }
 
+    /// <summary>The client selected last (client database).</summary>
+    public long? LastClientId { get; set; }
+
     public static string Folder => ReferenceData.UserFolder;
 
     public static string FilePath => Path.Combine(Folder, "settings.json");

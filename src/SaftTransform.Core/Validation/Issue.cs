@@ -24,6 +24,12 @@ public sealed record Issue(Severity Severity, string Code, string MessageBg, str
     public string? Field { get; init; }
     public string? Value { get; init; }
 
+    /// <summary>
+    /// Stable identity of the finding (e.g. "SA-J-BAL|415-1") so a decision about it can be stored and found again
+    /// on the next import; null for findings that cannot be resolved one by one.
+    /// </summary>
+    public string? Key { get; init; }
+
     public string Location =>
         Sheet is null ? Field ?? ""
         : Cell is not null ? $"{Sheet}!{Cell}"
@@ -46,22 +52,22 @@ public sealed class IssueList : List<Issue>
     public int InfoCount => this.Count(i => i.Severity == Severity.Info);
     public bool HasErrors => this.Any(i => i.Severity == Severity.Error);
 
-    public Issue Add(Severity severity, string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null)
+    public Issue Add(Severity severity, string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null, string? key = null)
     {
         var (sheet, row, cell) = ParseRef(sourceRef);
-        var issue = new Issue(severity, code, bg, en) { Sheet = sheet, Row = row, Cell = cell, Field = field, Value = Shorten(value) };
+        var issue = new Issue(severity, code, bg, en) { Sheet = sheet, Row = row, Cell = cell, Field = field, Value = Shorten(value), Key = key };
         Add(issue);
         return issue;
     }
 
-    public Issue Error(string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null) =>
-        Add(Severity.Error, code, bg, en, sourceRef, field, value);
+    public Issue Error(string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null, string? key = null) =>
+        Add(Severity.Error, code, bg, en, sourceRef, field, value, key);
 
-    public Issue Warning(string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null) =>
-        Add(Severity.Warning, code, bg, en, sourceRef, field, value);
+    public Issue Warning(string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null, string? key = null) =>
+        Add(Severity.Warning, code, bg, en, sourceRef, field, value, key);
 
-    public Issue Info(string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null) =>
-        Add(Severity.Info, code, bg, en, sourceRef, field, value);
+    public Issue Info(string code, string bg, string en, string? sourceRef = null, string? field = null, string? value = null, string? key = null) =>
+        Add(Severity.Info, code, bg, en, sourceRef, field, value, key);
 
     /// <summary>Splits "Sheet!12" or "Sheet!D12" into its parts.</summary>
     public static (string? Sheet, int? Row, string? Cell) ParseRef(string? sourceRef)

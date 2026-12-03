@@ -5,16 +5,21 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using SaftTransform.App.ViewModels;
 using SaftTransform.App.Views;
+using SaftTransform.App.Views.SoftwareA;
 using SaftTransform.Core.Excel;
 using SaftTransform.Core.Model;
 using SaftTransform.Core.Samples;
+using SaftTransform.Core.Validation;
 
 namespace SaftTransform.App.Infrastructure;
 
 /// <summary>
 /// <c>SaftTransform.exe --screenshots &lt;folder&gt;</c>: renders every page (Bulgarian and English, light and dark)
 /// with the fictional demo company to PNG files and closes. Used for the documentation and for checking the layout.
+/// The client pages work on a temporary database and the synthetic reports of <see cref="SoftwareADemo"/>; the real
+/// client database is never opened.
 /// </summary>
 public static class Screenshots
 {
@@ -31,6 +36,15 @@ public static class Screenshots
             ExcelExporter.Save(WithMistakes(DemoData.Monthly()), broken);
             var pfx = Path.Combine(work, "test-signer.pfx");
             File.WriteAllBytes(pfx, TestCertificate());
+
+            var originalClient = AppSettings.Current.LastClientId;
+            var dbPath = Path.Combine(work, "clients.db");
+            foreach (var f in new[] { dbPath, dbPath + "-wal", dbPath + "-shm" }) File.Delete(f);
+            ClientState.Current.UseDatabase(dbPath);
+            var reportsFolder = Path.Combine(work, "software-a");
+            if (Directory.Exists(reportsFolder)) Directory.Delete(reportsFolder, recursive: true);
+            Directory.CreateDirectory(reportsFolder);
+            var reports = SoftwareADemo.Write(reportsFolder);
 
             var originalTheme = AppSettings.Current.Theme;
             var originalLanguage = Loc.Instance.Code;
@@ -62,6 +76,7 @@ public static class Screenshots
                 await Shot(w, typeof(SettingsPage), folder, $"{lang}_7_settings");
                 await Shot(w, typeof(HomePage), folder, $"{lang}_8_home_after");
                 await GuideShot(w, folder, $"{lang}_9_guide");
+                await SoftwareAAsync(w, folder, lang, reports);
             }
 
             Themes.Apply("Dark", w, w.WindowBackdropType);
@@ -69,8 +84,12 @@ public static class Screenshots
             await Shot(w, typeof(BuildSignPage), folder, "dark_build_sign");
             await Shot(w, typeof(TemplatesPage), folder, "dark_templates");
             await GuideShot(w, folder, "dark_guide");
+            await Shot(w, typeof(SaMonthPage), folder, "dark_sa_month");
+            await Shot(w, typeof(SaMappingsPage), folder, "dark_sa_mapping");
             Themes.Apply(originalTheme, w, w.WindowBackdropType);
             Loc.Instance.SetLanguage(originalLanguage);
+            AppSettings.Current.LastClientId = originalClient;
+            AppSettings.Current.Save();
         }
         catch (Exception ex)
         {
@@ -80,6 +99,37 @@ public static class Screenshots
         {
             Application.Current.Shutdown();
         }
+    }
+
+    /// <summary>Accounting software A: the reports before and after the import, the client, the mapping and the monthly file.</summary>
+    private static async Task SoftwareAAsync(MainWindow w, string folder, string lang, IReadOnlyList<string> reports)
+    {
+        var import = (SaImportPage)w.Pages.GetService(typeof(SaImportPage))!;
+        Navigator.Go(typeof(SaImportPage));
+        await import.ViewModel.LoadAsync(reports);
+        await Shot(w, typeof(SaImportPage), folder, $"{lang}_10_sa_import");
+        await import.ViewModel.ImportCommand.ExecuteAsync(null);
+        await Shot(w, typeof(ClientsPage), folder, $"{lang}_11_clients");
+
+        var mapping = (SaMappingsPage)w.Pages.GetService(typeof(SaMappingsPage))!;
+        mapping.ViewModel.SelectedTab = 0;
+        await Shot(w, typeof(SaMappingsPage), folder, $"{lang}_12_sa_mapping_accounts");
+        mapping.ViewModel.SelectedTab = 1;
+        await Shot(w, typeof(SaMappingsPage), folder, $"{lang}_13_sa_mapping_parties");
+        mapping.ViewModel.SelectedTab = 3;
+        Navigator.Go(typeof(SaMappingsPage));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (mapping.VatGrid.Items.Count > 0) mapping.VatGrid.ScrollIntoView(mapping.VatGrid.Items[mapping.VatGrid.Items.Count - 1]);
+        await Shot(w, typeof(SaMappingsPage), folder, $"{lang}_13_sa_mapping_vat_columns");
+        mapping.ViewModel.SelectedTab = 0;
+
+        var month = (SaMonthPage)w.Pages.GetService(typeof(SaMonthPage))!;
+        Navigator.Go(typeof(SaMonthPage));
+        await month.ViewModel.BuildCommand.ExecuteAsync(null);
+        var rows = month.ViewModel.IssueList.View.Cast<IssueRow>().ToList();
+        month.ViewModel.IssueList.Selected = rows.FirstOrDefault(r => r.Issue.Key is not null && r.Severity == Severity.Warning)
+                                             ?? rows.FirstOrDefault(r => r.Issue.Key is not null);
+        await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14_sa_month");
     }
 
     /// <summary>A few typical mistakes, so the validation page has something to show.</summary>

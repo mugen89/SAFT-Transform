@@ -20,13 +20,29 @@ A desktop tool for the Bulgarian NRA SAF-T file: Excel templates, validation, XM
 
 Страницата „Ръководство“ в програмата обяснява кой какво подава и кога, как се свързват секциите на файла, всички проверки, подписа и подаването.
 
+### Отчети от счетоводната програма (тестова версия)
+1. „Счетоводен софтуер А“ › „Импорт на отчети“ → изберете папката с отчетите. Отчетите са сметкоплан, оборотна ведомост, хронология и дневниците по ДДС. Програмата ги проверява един спрямо друг и създава клиента по ЕИК.
+2. „Клиенти“ → попълнете данните за фирмата, които отчетите нямат.
+3. „Съпоставяне“ → прегледайте сметките, контрагентите, продуктите и колоните на дневниците.
+4. „Месечен файл“ → „Създай“.
+   - Липсващото се допълва в програмата или чрез „Файлове за попълване“ (Excel).
+   - Всяка бележка може да се приеме, а някои — да получат стойност. Решенията се пазят при клиента.
+5. Запишете XML и го подпишете.
+
+Данните на клиентите са в папка `Data` до програмата. Ако там не може да се пише, те са в `%LOCALAPPDATA%\SaftTransform\Data`. Копирайте папката заедно с програмата.
+
+Работни документи:
+- [въпроси за потвърждение](docs/For_Confirmation.md) — програмата отбелязва зависещите от тях файлове с `SA-Q…`;
+- [какво липсва в отчетите](docs/Missing_Information.md);
+- [бележки за парсерите](docs/parsers/software-a.md).
+
 ### Какво се проверява
 Задължителните полета и форматите, кодовете от номенклатурите на НАП, контролните цифри на ЕИК, ЕГН, ДДС номер и IBAN, равенството дебит = кредит, сверката на салдата, връзките между секциите, броевете и сумите и XSD схемата. Грешките спират създаването на XML; предупрежденията изискват преглед.
 
 ### Етапи
 1. Excel шаблони, XML и подпис: готово.
 2. Проверка преди създаването на файла: готово.
-3. Автоматично прехвърляне на данни от счетоводния софтуер (парсери): предстои, след като уточним източниците на данни.
+3. Прехвърляне на данни от счетоводния софтуер (парсери, база с клиентите, решения по бележките): тестова версия 1.1. Чака отговорите на [въпросите за потвърждение](docs/For_Confirmation.md).
 
 ## English
 
@@ -40,14 +56,34 @@ A desktop tool for the Bulgarian NRA SAF-T file: Excel templates, validation, XM
 
 The "Guide" page in the application explains who files what and when, how the sections of the file connect, every check, signing and filing.
 
+### Reports from the accounting software (test version)
+1. "Accounting software A" › "Import reports" → choose the folder with the reports. They are the chart of accounts, trial balance, journal and VAT ledgers. The program checks them against each other and creates the client from its EIK.
+2. "Clients" → fill in the company details the reports lack.
+3. "Mapping" → review the accounts, parties, products and ledger columns.
+4. "Monthly file" → "Build".
+   - Missing data is completed in the program or through "Workbooks to fill in" (Excel).
+   - Any finding can be acknowledged, and some can be given a value. Decisions are stored with the client.
+5. Save the XML and sign it.
+
+Client data is kept in a `Data` folder next to the program. If that folder cannot be written to, it is kept in `%LOCALAPPDATA%\SaftTransform\Data`. Copy the folder together with the program.
+
+Working documents:
+- [questions for confirmation](docs/For_Confirmation.md) — the program flags the files that depend on them with `SA-Q…`;
+- [what the reports lack](docs/Missing_Information.md);
+- [parser notes](docs/parsers/software-a.md).
+
 ### For developers
 | Folder | Contents |
 |---|---|
 | `src/SaftTransform.Core` | Data model, Excel templates (ClosedXML), import and export, validation, XML writer, XSD check, CAdES signing. Embeds XSD 1.0.3 and the NRA nomenclatures. |
+| `src/SaftTransform.Core/Sources/SoftwareA` | Parsers, cross-checks and the monthly-file assembler for the accounting software's exports; `OpenQuestions` lists the rules awaiting confirmation. |
+| `src/SaftTransform.Core/Storage` | The client database (SQLite) and the Excel workbooks for the data the reports lack. |
 | `src/SaftTransform.App` | WPF desktop application (.NET 8, WPF-UI), Bulgarian and English, light and dark. |
 | `src/SaftTransform.Cli` | The `saft` command line. |
 | `tests/SaftTransform.Tests` | xUnit tests. |
 | `docs/SAF-T-Guide.html` | The bilingual guide embedded in the application. |
+| `docs/parsers/software-a.md` | Parser notes: report layouts and quirks, the monthly file, every issue code, what to change when an export changes. |
+| `docs/For_Confirmation.md`, `docs/Missing_Information.md`, `docs/requirements.md` | Working documents for the accountants. |
 | `tools/guide_checks.py` | Regenerates the guide's list of checks from the validator source. |
 | `Official Files/` | NRA schema, Appendix 1 samples and the Appendix 2 structure definition. |
 
@@ -70,9 +106,15 @@ saft export   <file.xml> <out.xlsx>                  XML back to Excel
 saft sign     <file.xml> [--thumbprint <hex> | --pfx <file.pfx> [--password <pw>]] [--attached]
 saft verify   <signature.p7s|.p7m> [file.xml]
 saft certs | import | validate-xml | extract-reference
+
+# exports of the accounting software
+saft source-check <folder | report.xls ...>                     check the reports and the reports against each other
+saft source-build <folder> --month <yyyy-MM> [--db <file.db>] [--out <folder>] [--workbooks <folder>] [--allow-errors]
+                                                                 import into the client database, assemble the month, build the XML
+saft client-import <workbook.xlsx ...> --client <EIK>           import filled workbooks
 ```
 
 ### Roadmap
 1. Excel templates, XML and signature: done.
 2. Validation before the file is built: done.
-3. Parsers that turn exports from the accounting software into the templates or the XML: next, once the data sources are agreed.
+3. Parsers for the accounting software's exports, a client database and decisions on findings: test version 1.1. It awaits the answers to the [questions for confirmation](docs/For_Confirmation.md).

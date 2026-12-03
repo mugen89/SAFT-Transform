@@ -5,6 +5,7 @@
     xmlns:l="clr-namespace:SaftTransform.App.Infrastructure"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:views="clr-namespace:SaftTransform.App.Views"
+    xmlns:sa="clr-namespace:SaftTransform.App.Views.SoftwareA"
     Title="SAF-T Transform"
     Width="1320"
     Height="860"
@@ -55,6 +56,16 @@
                 <ui:NavigationViewItem Content="{l:Tr Nav_Templates}" Icon="{ui:SymbolIcon DocumentTable24}" TargetPageType="{x:Type views:TemplatesPage}" />
                 <ui:NavigationViewItem Content="{l:Tr Nav_Validate}" Icon="{ui:SymbolIcon ShieldCheckmark24}" TargetPageType="{x:Type views:ValidatePage}" />
                 <ui:NavigationViewItem Content="{l:Tr Nav_BuildSign}" Icon="{ui:SymbolIcon Signature24}" TargetPageType="{x:Type views:BuildSignPage}" />
+                <ui:NavigationViewItemSeparator />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Clients}" Icon="{ui:SymbolIcon People24}" TargetPageType="{x:Type views:ClientsPage}" />
+                <!--  One group per accounting program whose exports are read; each keeps its pages and state apart.  -->
+                <ui:NavigationViewItem x:Name="SoftwareAGroup" Content="{l:Tr Nav_SoftwareA}" Icon="{ui:SymbolIcon AppFolder24}" IsExpanded="True">
+                    <ui:NavigationViewItem.MenuItems>
+                        <ui:NavigationViewItem Content="{l:Tr Nav_SaImport}" Icon="{ui:SymbolIcon FolderArrowUp24}" TargetPageType="{x:Type sa:SaImportPage}" />
+                        <ui:NavigationViewItem Content="{l:Tr Nav_SaMappings}" Icon="{ui:SymbolIcon ArrowSwap24}" TargetPageType="{x:Type sa:SaMappingsPage}" />
+                        <ui:NavigationViewItem Content="{l:Tr Nav_SaMonth}" Icon="{ui:SymbolIcon CalendarLtr24}" TargetPageType="{x:Type sa:SaMonthPage}" />
+                    </ui:NavigationViewItem.MenuItems>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItemSeparator />
                 <ui:NavigationViewItem Content="{l:Tr Nav_Guide}" Icon="{ui:SymbolIcon BookOpen24}" TargetPageType="{x:Type views:GuidePage}" />
                 <ui:NavigationViewItem Content="{l:Tr Nav_Reference}" Icon="{ui:SymbolIcon Library24}" TargetPageType="{x:Type views:ReferencePage}" />
