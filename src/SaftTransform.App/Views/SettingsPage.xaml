@@ -105,7 +105,7 @@
                 </StackPanel>
             </Border>
 
-            <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,14,0,10" Text="{l:Tr Set_Updates}" />
+            <ui:TextBlock x:Name="UpdatesTitle" Style="{StaticResource SectionTitle}" Margin="0,14,0,10" Text="{l:Tr Set_Updates}" />
             <Border Style="{StaticResource Row}">
                 <StackPanel>
                     <DockPanel>

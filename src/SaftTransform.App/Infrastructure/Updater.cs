@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SaftTransform.App.Views;
 using SaftTransform.Core.Updates;
@@ -27,7 +28,7 @@ public enum UpdateState
 /// <list type="bullet">
 /// <item>At start it asks whether to install a new version (Settings → Updates → Check at startup).</item>
 /// <item>The settings page checks and installs on request; "--update" installs without asking.</item>
-/// <item>"--install-update &lt;pid&gt;": the staged new version puts itself in place of the program once that has
+/// <item>"--install-update &lt;pid&gt;": the staged new version moves itself into the program's place once that has
 /// closed, and starts it with "--after-update", which reports the update.</item>
 /// </list>
 /// </summary>
@@ -55,8 +56,6 @@ public sealed partial class Updater : ObservableObject
 
     /// <summary>Whether test versions are offered (on for a test version until changed in the settings).</summary>
     public static bool IncludePrereleases => AppSettings.Current.IncludePrereleases ?? SemVersion.Current.IsPrerelease;
-
-    private static string DownloadFolder => Path.Combine(Path.GetTempPath(), "SaftTransform", "update");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Status), nameof(Busy), nameof(CanCheck), nameof(CanInstall), nameof(Indeterminate))]
@@ -108,16 +107,12 @@ public sealed partial class Updater : ObservableObject
 
         var now = args.Any(a => a.Equals(UpdateArg, StringComparison.OrdinalIgnoreCase));
         if (!Supported || (!now && !AppSettings.Current.CheckUpdatesAtStartup)) return;
-        if (now) Navigator.Go(typeof(SettingsPage));
+        if (now) ShowUpdates();
         else await Task.Delay(TimeSpan.FromSeconds(3));
 
         var release = await CheckAsync(quiet: !now);
-        if (release is null) return;
-        if (now || await AskAsync(release))
-        {
-            Navigator.Go(typeof(SettingsPage));
+        if (release is not null && (now || await AskAsync(release)))
             await InstallAsync();
-        }
     }
 
     /// <summary>Asks GitHub for a newer version. The check at start is quiet: a failure is not shown.</summary>
@@ -147,6 +142,7 @@ public sealed partial class Updater : ObservableObject
     public async Task InstallAsync()
     {
         if (!CanInstall || Release is not { } release || ProgramPath is not { } program) return;
+        ShowUpdates();
         if (!UpdateService.CanReplace(program))
         {
             Fail(new UpdateException(Strings.Get("Upd_ReadOnly", true), Strings.Get("Upd_ReadOnly", false)));
@@ -158,7 +154,6 @@ public sealed partial class Updater : ObservableObject
         _total = release.Program.Size;
         Progress = 0;
         State = UpdateState.Downloading;
-        string? zip = null;
         try
         {
             var progress = new Progress<(long Done, long Total)>(p =>
@@ -168,23 +163,15 @@ public sealed partial class Updater : ObservableObject
                 Progress = p.Total > 0 ? (double)p.Done / p.Total : 0;
                 OnPropertyChanged(nameof(Status));
             });
-            zip = await UpdateService.DownloadAsync(release, DownloadFolder, progress);
+            using var archive = await UpdateService.DownloadAsync(release, progress);
             State = UpdateState.Restarting;
-            var archive = zip;
-            var staged = await Task.Run(() => UpdateService.Stage(archive, program, release.Version));
-            for (var attempt = 1; ; attempt++)
+
+            // Off the window's thread: the antivirus scans the new program file before it can be read or started.
+            await Task.Run(() =>
             {
-                try
-                {
-                    Start(staged, InstallArg, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
-                    break;
-                }
-                catch (Win32Exception) when (attempt < 5)
-                {
-                    // An antivirus may still be scanning the new file.
-                    await Task.Delay(1000);
-                }
-            }
+                var staged = UpdateService.Stage(archive, program, release.Version);
+                Start(StartInfo(staged, InstallArg, Environment.ProcessId.ToString(CultureInfo.InvariantCulture)));
+            });
             Application.Current.Shutdown();
         }
         catch (Exception ex)
@@ -193,25 +180,21 @@ public sealed partial class Updater : ObservableObject
             UpdateService.CleanUp(program);
             Fail(ex);
         }
-        finally
-        {
-            if (zip is not null) TryDelete(zip);
-        }
     }
 
     /// <summary>
     /// In the staged new version started with "--install-update &lt;pid&gt;": waits until the old program has closed,
-    /// puts a copy of itself in its place and starts it. False when the program was not started for this.
+    /// moves itself into its place and starts it. False when the program was not started for this.
     /// </summary>
     public static bool FinishInstall(string[] args)
     {
         if (PidAfter(args, InstallArg) is not { } pid || ProgramPath is not { } self || UpdateService.TargetOf(self) is not { } target)
             return false;
         WaitForExit(pid, TimeSpan.FromSeconds(60));
+        bool moved;
         try
         {
-            UpdateService.Apply(self, target, TimeSpan.FromSeconds(30));
-            Start(target, AfterArg, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+            moved = UpdateService.Apply(self, target, TimeSpan.FromSeconds(30));
         }
         catch (Exception ex)
         {
@@ -220,13 +203,27 @@ public sealed partial class Updater : ObservableObject
             try
             {
                 // The previous version, as it was.
-                if (File.Exists(target)) Start(target);
+                if (File.Exists(target)) Start(StartInfo(target));
             }
             catch (Exception again)
             {
                 App.Log(again);
             }
+            return true;
         }
+
+        try
+        {
+            Start(StartInfo(target, AfterArg, Environment.ProcessId.ToString(CultureInfo.InvariantCulture)));
+        }
+        catch (Exception ex)
+        {
+            // The new version is in place all the same: it starts the next time the program is opened.
+            App.Log(ex);
+        }
+
+        // Its file is now the program file, and the new version runs from it: this one closes at once.
+        if (moved) Environment.Exit(0);
         return true;
     }
 
@@ -236,7 +233,7 @@ public sealed partial class Updater : ObservableObject
         if (ProgramPath is not { } program || UpdateService.TargetOf(program) is not null || !Supported) return;
         _ = Task.Run(async () =>
         {
-            // The staged program may still be closing.
+            // A staged program that is still closing cannot be deleted yet.
             for (var i = 0; i < 40; i++)
             {
                 UpdateService.CleanUp(program);
@@ -257,6 +254,14 @@ public sealed partial class Updater : ObservableObject
         {
             Notifier.Error(Loc.Get("Common_Error"), ex.Message);
         }
+    }
+
+    /// <summary>Opens the settings page at the updates section, where the progress shows.</summary>
+    private static void ShowUpdates()
+    {
+        Navigator.Go(typeof(SettingsPage));
+        if (Application.Current.MainWindow is MainWindow window && window.Pages.GetService(typeof(SettingsPage)) is SettingsPage page)
+            page.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(page.ShowUpdates));
     }
 
     private static async Task<bool> AskAsync(ReleaseInfo release)
@@ -290,11 +295,28 @@ public sealed partial class Updater : ObservableObject
     private static string Date(DateTimeOffset? date) =>
         date?.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? "?";
 
-    private static void Start(string exe, params string[] args)
+    private static ProcessStartInfo StartInfo(string exe, params string[] args)
     {
         var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) ?? "" };
         foreach (var a in args) start.ArgumentList.Add(a);
-        Process.Start(start)?.Dispose();
+        return start;
+    }
+
+    /// <summary>Starts a program, retrying for a few seconds: an antivirus may hold a file it has only just seen.</summary>
+    private static void Start(ProcessStartInfo start)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Process.Start(start)?.Dispose();
+                return;
+            }
+            catch (Win32Exception) when (attempt < 5)
+            {
+                Thread.Sleep(1000);
+            }
+        }
     }
 
     private static int? PidAfter(string[] args, string flag)
@@ -315,18 +337,6 @@ public sealed partial class Updater : ObservableObject
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
         {
             // Already closed.
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The temporary folder is cleaned by Windows.
         }
     }
 }

@@ -30,15 +30,16 @@ public sealed class UpdateException : Exception
 /// <list type="number">
 /// <item><see cref="CheckAsync"/>: the newest release above the running version that has
 /// "SaftTransform-&lt;version&gt;-win-x64.zip" (pre-releases only when asked).</item>
-/// <item><see cref="DownloadAsync"/>: download it and check the size and the SHA-256 digest GitHub publishes for it.</item>
+/// <item><see cref="DownloadAsync"/>: download it into memory and check the size and the SHA-256 digest GitHub
+/// publishes for it.</item>
 /// <item><see cref="Stage"/>: extract SaftTransform.exe next to the program as "SaftTransform.exe.new" and check
 /// that its version is the release's.</item>
-/// <item>The program starts the staged file and closes. The staged program waits until it has closed, puts a copy of
-/// itself in its place (<see cref="Apply"/>), starts it and closes; that one deletes the staged file
-/// (<see cref="CleanUp"/>).</item>
+/// <item>The program starts the staged file and closes. The staged program waits until it has closed, moves itself
+/// into its place (<see cref="Apply"/>), starts it and closes.</item>
 /// </list>
-/// A running single-file program keeps reading its own file, so the file is replaced only after it has closed, and
-/// never half-written: the copy is made under a temporary name and then renamed over the old file.
+/// A running single-file program keeps reading its own file, so the old file is replaced only after it has closed.
+/// Each new program file is scanned by the antivirus (several seconds for 70 MB), so the update writes only one:
+/// the archive stays in memory and the staged file itself takes the program's place.
 /// Only the program file changes: the Data folder with the client database stays next to it.
 /// </summary>
 public static class UpdateService
@@ -89,9 +90,9 @@ public static class UpdateService
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
         try
         {
-            using var response = await (http ?? Shared.Value).SendAsync(request, timeout.Token);
+            using var response = await (http ?? Shared.Value).SendAsync(request, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw Status(response);
-            var json = await response.Content.ReadAsStringAsync(timeout.Token);
+            var json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
             return Newest(json, current, includePrereleases);
         }
         catch (HttpRequestException ex)
@@ -135,64 +136,59 @@ public static class UpdateService
         return best;
     }
 
-    /// <summary>Downloads the program archive of <paramref name="release"/> into <paramref name="folder"/> and checks its size and SHA-256.</summary>
-    /// <returns>The path of the checked archive.</returns>
-    public static async Task<string> DownloadAsync(
-        ReleaseInfo release, string folder, IProgress<(long Done, long Total)>? progress = null, CancellationToken ct = default, HttpClient? http = null)
+    /// <summary>Downloads the program archive of <paramref name="release"/> and checks its size and SHA-256.</summary>
+    /// <returns>The checked archive, in memory (a file would be scanned by the antivirus first).</returns>
+    public static async Task<MemoryStream> DownloadAsync(
+        ReleaseInfo release, IProgress<(long Done, long Total)>? progress = null, CancellationToken ct = default, HttpClient? http = null)
     {
         var asset = release.Program;
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, Path.GetFileName(asset.Name));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(30));
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, asset.Url);
             request.Headers.Accept.ParseAdd("application/octet-stream");
-            using var response = await (http ?? Shared.Value).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using var response = await (http ?? Shared.Value).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) throw Status(response);
-            var total = response.Content.Headers.ContentLength ?? asset.Size;
+            var total = asset.Size >= 0 ? asset.Size : response.Content.Headers.ContentLength ?? -1;
+            var archive = new MemoryStream(total is > 0 and < int.MaxValue ? (int)total : 0);
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            long done = 0, reported = -1;
-            await using (var input = await response.Content.ReadAsStreamAsync(timeout.Token))
-            await using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true))
+            long reported = -1;
+
+            // Off the caller's thread (the window's, in the program): the loop reads and hashes the whole archive.
+            var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            await using (input.ConfigureAwait(false))
             {
                 var buffer = new byte[1 << 16];
                 int read;
-                while ((read = await input.ReadAsync(buffer, timeout.Token)) > 0)
+                while ((read = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
                 {
-                    await output.WriteAsync(buffer.AsMemory(0, read), timeout.Token);
+                    // More than the release lists is not its file: stop before it fills the memory.
+                    if (asset.Size >= 0 && archive.Length + read > asset.Size) throw Damaged();
+                    archive.Write(buffer, 0, read);
                     sha.AppendData(buffer, 0, read);
-                    done += read;
-                    if (done - reported >= 1 << 19)
+                    if (archive.Length - reported >= 1 << 19)
                     {
-                        progress?.Report((done, total));
-                        reported = done;
+                        progress?.Report((archive.Length, total));
+                        reported = archive.Length;
                     }
                 }
             }
-            progress?.Report((done, total));
+            progress?.Report((archive.Length, total));
             var digest = Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
-            if ((asset.Size >= 0 && done != asset.Size) || (asset.Sha256 is not null && digest != asset.Sha256))
-                throw new UpdateException(
-                    "Изтегленият файл е повреден (размерът или контролната сума не съвпадат). Опитайте отново.",
-                    "The downloaded file is damaged (the size or the checksum does not match). Try again.");
-            return path;
+            if ((asset.Size >= 0 && archive.Length != asset.Size) || (asset.Sha256 is not null && digest != asset.Sha256))
+                throw Damaged();
+            archive.Position = 0;
+            return archive;
         }
         catch (HttpRequestException ex)
         {
-            TryDelete(path);
             throw Offline(ex);
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            TryDelete(path);
             throw Offline(ex);
-        }
-        catch
-        {
-            TryDelete(path);
-            throw;
         }
     }
 
@@ -206,19 +202,19 @@ public static class UpdateService
             : null;
 
     /// <summary>
-    /// Extracts the program from <paramref name="zipPath"/> next to <paramref name="programPath"/> (see
+    /// Extracts the program from the <paramref name="archive"/> next to <paramref name="programPath"/> (see
     /// <see cref="StagedPath"/>) and checks that its version is <paramref name="expected"/>. The program itself is
     /// not touched.
     /// </summary>
     /// <param name="versionOf">Reads a program file's version; the file's product version by default (for tests).</param>
     /// <returns>The path of the staged program.</returns>
-    public static string Stage(string zipPath, string programPath, SemVersion expected, Func<string, string?>? versionOf = null)
+    public static string Stage(Stream archive, string programPath, SemVersion expected, Func<string, string?>? versionOf = null)
     {
         versionOf ??= p => FileVersionInfo.GetVersionInfo(p).ProductVersion;
         var staged = StagedPath(programPath);
         try
         {
-            using (var zip = ZipFile.OpenRead(zipPath))
+            using (var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true))
             {
                 var entry = zip.Entries.FirstOrDefault(e => string.Equals(e.FullName, ProgramFile, StringComparison.OrdinalIgnoreCase))
                     ?? throw new UpdateException($"Архивът не съдържа {ProgramFile}.", $"The archive does not contain {ProgramFile}.");
@@ -249,42 +245,54 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Puts a copy of <paramref name="stagedPath"/> in place of <paramref name="programPath"/>. While the old program
-    /// is still closing its file is locked, so the replacement is retried until <paramref name="wait"/> runs out.
-    /// The old file is either replaced whole or left as it was.
+    /// Puts the staged program in place of <paramref name="programPath"/>. While the old program is still closing its
+    /// file is locked, so the replacement is retried until <paramref name="wait"/> runs out. The staged file itself is
+    /// moved, even while it runs, so that no new file has to be scanned again. Where a running program cannot be
+    /// renamed (some network folders), a copy is made under a temporary name and moved instead. Either way the old
+    /// file is replaced whole or left as it was.
     /// </summary>
-    public static void Apply(string stagedPath, string programPath, TimeSpan wait)
+    /// <returns>True when the staged file itself was moved, false when a copy of it was.</returns>
+    public static bool Apply(string stagedPath, string programPath, TimeSpan wait)
     {
         var temp = programPath + TempSuffix;
-        try
-        {
-            File.Copy(stagedPath, temp, overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            TryDelete(temp);
-            throw CannotWrite(programPath, ex);
-        }
 
+        // A copy left by an interrupted update may be of another version.
+        TryDelete(temp);
         var until = DateTime.UtcNow + wait;
+        var copied = false;
+        var failures = 0;
         while (true)
         {
             try
             {
-                File.Move(temp, programPath, overwrite: true);
-                return;
+                File.Move(copied ? temp : stagedPath, programPath, overwrite: true);
+                return !copied;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (DateTime.UtcNow < until)
+                if (DateTime.UtcNow >= until)
                 {
-                    Thread.Sleep(250);
-                    continue;
+                    TryDelete(temp);
+                    throw new UpdateException(
+                        $"„{programPath}“ не може да бъде заменен ({ex.Message}). Затворете всички прозорци на програмата и опитайте отново.",
+                        $"'{programPath}' cannot be replaced ({ex.Message}). Close every window of the program and try again.", ex);
                 }
-                TryDelete(temp);
-                throw new UpdateException(
-                    $"„{programPath}“ не може да бъде заменен ({ex.Message}). Затворете всички прозорци на програмата и опитайте отново.",
-                    $"'{programPath}' cannot be replaced ({ex.Message}). Close every window of the program and try again.", ex);
+
+                // The old program has closed, yet the staged file does not move: put a copy of it in place instead.
+                if (!copied && ++failures >= 8 && IsFree(programPath))
+                {
+                    try
+                    {
+                        File.Copy(stagedPath, temp, overwrite: true);
+                        copied = true;
+                    }
+                    catch (Exception copyError) when (copyError is IOException or UnauthorizedAccessException)
+                    {
+                        TryDelete(temp);
+                        throw CannotWrite(programPath, copyError);
+                    }
+                }
+                Thread.Sleep(250);
             }
         }
     }
@@ -308,6 +316,20 @@ public static class UpdateService
             File.WriteAllText(probe, "");
             File.Delete(probe);
             return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether no program runs from <paramref name="path"/> and nothing else holds it.</summary>
+    private static bool IsFree(string path)
+    {
+        try
+        {
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -349,6 +371,10 @@ public static class UpdateService
     private static UpdateException Status(HttpResponseMessage response) => new(
         $"GitHub отговори с {(int)response.StatusCode} ({response.ReasonPhrase}).",
         $"GitHub answered {(int)response.StatusCode} ({response.ReasonPhrase}).");
+
+    private static UpdateException Damaged() => new(
+        "Изтегленият файл е повреден (размерът или контролната сума не съвпадат). Опитайте отново.",
+        "The downloaded file is damaged (the size or the checksum does not match). Try again.");
 
     private static bool Flag(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;

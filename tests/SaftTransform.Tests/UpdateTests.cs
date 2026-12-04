@@ -97,17 +97,24 @@ public sealed class UpdateTests : IDisposable
     {
         var body = Encoding.UTF8.GetBytes("program archive");
         var stub = new Stub(body);
-        var path = await UpdateService.DownloadAsync(Release(body, Sha(body)), _dir, http: UpdateService.CreateClient(stub));
-        Assert.Equal(body, File.ReadAllBytes(path));
+        using (var archive = await UpdateService.DownloadAsync(Release(body, Sha(body)), http: UpdateService.CreateClient(stub)))
+        {
+            Assert.Equal(0, archive.Position);
+            Assert.Equal(body, archive.ToArray());
+        }
         Assert.Equal(Release(body, null).Program.Url, stub.Requested?.AbsoluteUri);
         Assert.StartsWith("SaftTransform/", stub.UserAgent);
 
-        var bad = Path.Combine(_dir, "bad");
         var ex = await Assert.ThrowsAsync<UpdateException>(() =>
-            UpdateService.DownloadAsync(Release(body, Sha(Encoding.UTF8.GetBytes("other"))), bad, http: UpdateService.CreateClient(new Stub(body))));
+            UpdateService.DownloadAsync(Release(body, Sha(Encoding.UTF8.GetBytes("other"))), http: UpdateService.CreateClient(new Stub(body))));
         Assert.Contains("checksum", ex.Message);
         Assert.Contains("контролната сума", ex.MessageBg);
-        Assert.Empty(Directory.GetFiles(bad));
+
+        // More than the release lists is refused: the archive is kept in memory.
+        var longer = Encoding.UTF8.GetBytes("program archive and more");
+        ex = await Assert.ThrowsAsync<UpdateException>(() =>
+            UpdateService.DownloadAsync(Release(body, Sha(body)), http: UpdateService.CreateClient(new Stub(longer))));
+        Assert.Contains("size", ex.Message);
     }
 
     [Fact]
@@ -122,10 +129,8 @@ public sealed class UpdateTests : IDisposable
         Assert.Contains("9.9.8", ex.Message);
         Assert.Throws<UpdateException>(() =>
             UpdateService.Stage(Zip("README.txt", "text"), program, SemVersion.Parse("9.9.9"), _ => "9.9.9"));
-        var junk = Path.Combine(_dir, "junk.zip");
-        File.WriteAllText(junk, "not a zip");
         Assert.Contains("damaged", Assert.Throws<UpdateException>(() =>
-            UpdateService.Stage(junk, program, SemVersion.Parse("9.9.9"), _ => "9.9.9")).Message);
+            UpdateService.Stage(new MemoryStream(Encoding.UTF8.GetBytes("not a zip")), program, SemVersion.Parse("9.9.9"), _ => "9.9.9")).Message);
         Assert.False(File.Exists(staged));
 
         Assert.Equal(staged, UpdateService.Stage(Zip("SaftTransform.exe", "new program"), program, SemVersion.Parse("9.9.9"), _ => "9.9.9+abc"));
@@ -152,6 +157,7 @@ public sealed class UpdateTests : IDisposable
                 var ex = Assert.Throws<UpdateException>(() => UpdateService.Apply(staged, program, TimeSpan.FromSeconds(1)));
                 Assert.Contains("cannot be replaced", ex.Message);
                 Assert.Equal(File.ReadAllBytes(cmd), File.ReadAllBytes(program));
+                Assert.True(File.Exists(staged));
                 Assert.False(File.Exists(program + ".tmp"));
                 Assert.False(running.HasExited);
             }
@@ -161,44 +167,54 @@ public sealed class UpdateTests : IDisposable
             }
         }
 
-        UpdateService.Apply(staged, program, TimeSpan.FromSeconds(10));
+        Assert.True(UpdateService.Apply(staged, program, TimeSpan.FromSeconds(10)));
         Assert.Equal("new program", File.ReadAllText(program));
-        Assert.False(File.Exists(program + ".tmp"));
-        UpdateService.CleanUp(program);
         Assert.False(File.Exists(staged));
+        Assert.False(File.Exists(program + ".tmp"));
     }
 
     [Fact]
-    public void The_staged_program_copies_itself_while_it_runs()
+    public void The_staged_program_moves_itself_while_it_runs()
     {
         if (!OperatingSystem.IsWindows()) return;
         var program = Path.Combine(_dir, "SaftTransform.exe");
         File.WriteAllText(program, "old program");
         var staged = UpdateService.StagedPath(program);
-        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), staged);
+        var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        File.Copy(cmd, staged);
 
-        using (var running = Run(staged))
+        using var running = Run(staged);
+        try
         {
-            try
-            {
-                UpdateService.Apply(staged, program, TimeSpan.FromSeconds(10));
-                Assert.Equal(File.ReadAllBytes(staged), File.ReadAllBytes(program));
-
-                // While it runs, the staged file stays; the clean-up after the restart removes it.
-                UpdateService.CleanUp(program);
-                Assert.True(File.Exists(staged));
-            }
-            finally
-            {
-                Stop(running);
-            }
+            Assert.True(UpdateService.Apply(staged, program, TimeSpan.FromSeconds(10)));
+            Assert.Equal(File.ReadAllBytes(cmd), File.ReadAllBytes(program));
+            Assert.False(File.Exists(staged));
+            Assert.False(running.HasExited);
         }
-
-        for (var i = 0; i < 40 && File.Exists(staged); i++)
+        finally
         {
-            UpdateService.CleanUp(program);
-            if (File.Exists(staged)) Thread.Sleep(100);
+            Stop(running);
         }
+    }
+
+    [Fact]
+    public void A_staged_program_that_cannot_be_moved_is_copied_into_place()
+    {
+        var program = Path.Combine(_dir, "SaftTransform.exe");
+        File.WriteAllText(program, "old program");
+        var staged = UpdateService.StagedPath(program);
+        File.WriteAllText(staged, "new program");
+
+        // A copy left by an interrupted update of another version is not put in place.
+        File.WriteAllText(program + ".tmp", "interrupted update");
+
+        // Held without delete sharing, as a network folder may hold a running program: it cannot be renamed.
+        using (new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.False(UpdateService.Apply(staged, program, TimeSpan.FromSeconds(15)));
+
+        Assert.Equal("new program", File.ReadAllText(program));
+        Assert.False(File.Exists(program + ".tmp"));
+        UpdateService.CleanUp(program);
         Assert.False(File.Exists(staged));
     }
 
@@ -222,13 +238,14 @@ public sealed class UpdateTests : IDisposable
         process.WaitForExit();
     }
 
-    private string Zip(string entry, string content)
+    private static MemoryStream Zip(string entry, string content)
     {
-        var path = Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".zip");
-        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
-        using var writer = new StreamWriter(zip.CreateEntry(entry).Open());
-        writer.Write(content);
-        return path;
+        var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        using (var writer = new StreamWriter(zip.CreateEntry(entry).Open()))
+            writer.Write(content);
+        stream.Position = 0;
+        return stream;
     }
 
     private static string Sha(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();

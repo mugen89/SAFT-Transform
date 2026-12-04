@@ -384,7 +384,9 @@ public static class Strings
             "Само публикуваната програма (SaftTransform.exe от архива) се обновява сама.",
             "Only the published program (SaftTransform.exe from the archive) updates itself."),
         ["Upd_Downloading"] = ("Изтегляне: {0} от {1}", "Downloading: {0} of {1}"),
-        ["Upd_Restarting"] = ("Програмата се рестартира с новата версия…", "The program restarts with the new version…"),
+        ["Upd_Restarting"] = (
+            "Новата версия се инсталира. Програмата ще се затвори и ще се отвори отново след няколко секунди…",
+            "Installing the new version. The program will close and open again in a few seconds…"),
         ["Upd_Failed"] = ("Обновяването не успя: {0}", "The update failed: {0}"),
         ["Upd_ReadOnly"] = (
             "В папката на програмата не може да се записва (например Program Files), затова новата версия не може да бъде поставена там. Изтеглете я от страницата с версиите.",

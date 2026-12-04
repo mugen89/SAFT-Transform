@@ -3,7 +3,7 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.1.0-beta.2</Version>
+    <Version>1.1.0-beta.3</Version>
     <Company>SAF-T Transform</Company>
     <Product>SAF-T Transform (BG)</Product>
     <Copyright>© 2026</Copyright>
