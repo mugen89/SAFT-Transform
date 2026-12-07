@@ -19,7 +19,20 @@ public sealed class WorkbookImportResult
 }
 
 /// <summary>An invoice line as the assembler would report it, with the party name for the person filling the workbook.</summary>
-public sealed record InvoiceLineExport(InvoiceLineData Line, string PartyName, string DocTypeName);
+public sealed record InvoiceLineExport(InvoiceLineData Line, string PartyName, string DocTypeName)
+{
+    /// <summary>Where the line comes from (a journal row or the VAT ledger row): the location of its findings.</summary>
+    public string? SourceRef { get; init; }
+
+    /// <summary>The VAT ledger row of the document: the location of the document's findings.</summary>
+    public string? DocumentRef { get; init; }
+
+    /// <summary>The stored party of the document (0 = none: a protocol of the company itself, or a party not stored).</summary>
+    public long PartyId { get; init; }
+
+    /// <summary>The stored line the document was built from (a workbook or the program), null when the reports gave it.</summary>
+    public InvoiceLineData? Stored { get; init; }
+}
 
 /// <summary>
 /// The "mini" workbooks that bring in what the accounting reports do not contain: the account mapping, the parties'
@@ -500,22 +513,18 @@ public static class ClientWorkbooks
     };
 
     /// <summary>
-    /// The client's products and, for each of the <paramref name="needed"/> accounts without a default product, a
-    /// suggested row (code = the account, description = its name; 702 and 30x = goods, other 70x = services).
-    /// Suggested rows are stored only when the workbook is imported.
+    /// A default product for each account that needs one (lines posted to it have no product) and has none: the code is
+    /// the account, the description its name, goods (702, 30x) or services (other 70x) guessed from the account.
     /// </summary>
-    public static void ExportProducts(string path, ClientRecord client, IReadOnlyList<ProductMap> products, IReadOnlyList<AccountMap> accounts,
-        IEnumerable<string> needed, ReferenceData r)
+    public static List<ProductMap> NewProducts(IEnumerable<string> needed, IReadOnlyCollection<ProductMap> products, IReadOnlyCollection<AccountMap> accounts)
     {
-        using var wb = new XLWorkbook();
-        var lists = ListsSheet(wb, r, accounts, products);
-        var names = accounts.ToDictionary(a => a.Account, a => a.Name, StringComparer.Ordinal);
-        var rows = products.ToList();
-        var codes = rows.Select(p => p.ProductCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var account in needed.Distinct(StringComparer.Ordinal).Where(a => a.Length > 0 && rows.All(p => p.Account != a)).OrderBy(a => a, AccountComparer.Instance))
+        var names = accounts.GroupBy(a => a.Account, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Name, StringComparer.Ordinal);
+        var codes = products.Select(p => p.ProductCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var list = new List<ProductMap>();
+        foreach (var account in needed.Distinct(StringComparer.Ordinal).Where(a => a.Length > 0 && products.All(p => p.Account != a)).OrderBy(a => a, AccountComparer.Instance))
         {
             if (!codes.Add(account)) continue;
-            rows.Add(new ProductMap
+            list.Add(new ProductMap
             {
                 ProductCode = account,
                 Account = account,
@@ -524,6 +533,19 @@ public static class ClientWorkbooks
                     : account.StartsWith("70", StringComparison.Ordinal) ? "02" : "",
             });
         }
+        return list;
+    }
+
+    /// <summary>
+    /// The client's products and, for each of the <paramref name="needed"/> accounts without a default product, a
+    /// suggested row (<see cref="NewProducts"/>). Suggested rows are stored only when the workbook is imported.
+    /// </summary>
+    public static void ExportProducts(string path, ClientRecord client, IReadOnlyList<ProductMap> products, IReadOnlyList<AccountMap> accounts,
+        IEnumerable<string> needed, ReferenceData r)
+    {
+        using var wb = new XLWorkbook();
+        var lists = ListsSheet(wb, r, accounts, products);
+        var rows = products.Concat(NewProducts(needed, products, accounts)).ToList();
         var ws = Sheet(wb, ProductsSheet, $"Продукти — {client.Name}",
             "Продукт по подразбиране на сметка: ползва се за редовете на фактурите, осчетоводени по сметката. Редовете от файла за редове на фактурите могат да сочат всеки код. Код „0“ (разходи и ДМА, които не са стоки) не се записва тук. За услуги кодът по КН е 00000000.",
             "Default product of an account: used for the invoice lines posted to the account. The invoice lines workbook may name any code. Code '0' (expenses and fixed assets that are not stock) is not entered here. For services the CN code is 00000000.",

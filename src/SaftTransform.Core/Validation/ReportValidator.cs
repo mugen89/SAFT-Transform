@@ -213,6 +213,26 @@ public static partial class ReportValidator
                 At(src, key), key, v);
         }
 
+        /// <summary>
+        /// Customer and supplier of an entry or a general ledger line (GL.19/GL.20, GL.28/GL.29), by the NRA's notes: the
+        /// party's ID and "0" in the other field, or the filer's own ID in both. The NRA rejects "0" in both, and the own ID
+        /// is not in the master data, so it may not stand in one field only.
+        /// </summary>
+        private void PartyPair(string? customer, string? supplier, string? src, string key)
+        {
+            if (Blank(customer) || Blank(supplier)) return;
+            var c = customer!.Trim();
+            var s = supplier!.Trim();
+            var ownC = string.Equals(c, _own, StringComparison.OrdinalIgnoreCase);
+            var ownS = string.Equals(s, _own, StringComparison.OrdinalIgnoreCase);
+            if (c == "0" && s == "0")
+                Error("GL-PARTY-00", "Клиент и доставчик са „0“: без контрагент НАП изисква идентификатора на Вашата фирма и в двете полета.",
+                    "Customer and supplier are both \"0\": without a party the NRA requires your company's ID in both fields.", At(src, key), key, s);
+            else if (ownC != ownS)
+                Error("GL-PARTY-OWN", "Идентификаторът на Вашата фирма се подава и в двете полета (клиент и доставчик) или в нито едно; при контрагент — неговият идентификатор и „0“ в другото поле.",
+                    "Your company's ID goes into both fields (customer and supplier) or neither; with a party, its ID and \"0\" in the other field.", At(src, key), key, ownC ? s : c);
+        }
+
         private void Address(Address a, string? src, string sheetKey, string prefix)
         {
             Required(a.City, src, sheetKey, prefix + "City");

@@ -85,6 +85,51 @@ public class ValidatorRuleTests
         Assert.True(issues.Has("PARTY-MF", Severity.Error), issues.Describe());
     }
 
+    // The NRA's notes on GL.19/GL.20 and GL.28/GL.29, and its rejection of a file with "0" in both fields.
+    private const string Own = "10" + DemoData.CompanyEik;
+
+    [Fact]
+    public void An_entry_line_without_a_party_takes_the_own_id_in_both_fields_not_zero()
+    {
+        var issues = Monthly(f => Tx(f, "000101").Lines[0].SupplierID = "0");
+        Assert.True(issues.Has("GL-PARTY-00", Severity.Error), issues.Describe());
+    }
+
+    [Fact]
+    public void The_own_id_stands_in_both_fields_or_in_neither()
+    {
+        var issues = Monthly(f => { Tx(f, "000101").CustomerID = "0"; Tx(f, "000101").SupplierID = Own; });
+        Assert.True(issues.Has("GL-PARTY-OWN", Severity.Error), issues.Describe());
+        Assert.False(Monthly(_ => { }).Has("GL-PARTY-OWN"));
+        Assert.False(Monthly(_ => { }).Has("GL-PARTY-00"));
+    }
+
+    [Fact]
+    public void An_entry_with_several_suppliers_takes_the_own_id_in_both_fields()
+    {
+        var f = DemoData.Monthly();
+        var t = Tx(f, "000101");
+        t.Lines[1].SupplierID = "10999000031"; // a second supplier of the demo
+        t.CustomerID = null;
+        t.SupplierID = null;
+        var built = TestSupport.BuildAnyway(f);
+        var prepared = built.File.GeneralLedgerEntries.AllTransactions.Single(x => x.TransactionID == "000101");
+        Assert.Equal((Own, Own), (prepared.CustomerID, prepared.SupplierID));
+        Assert.False(built.Issues.Has("GL-PARTY-OWN"), built.Issues.Describe());
+    }
+
+    [Fact]
+    public void A_contact_with_a_telephone_and_no_person_needs_no_name()
+    {
+        // Older versions of the program stored an empty contact person next to the telephone.
+        var issues = Monthly(f => f.Header.Company.Contacts = new List<Contact> { new() { ContactPerson = new PersonName(), Telephone = { "+359 2 000 0000" } } });
+        Assert.False(issues.Has("HDR-CONTACT"), issues.Describe());
+        Assert.DoesNotContain(issues, i => i.Code is "REQ" or "XSD" && i.Field is "FirstName" or "LastName");
+        // Half a name is still pointed out.
+        var half = Monthly(f => f.Header.Company.Contacts = new List<Contact> { new() { ContactPerson = new PersonName { FirstName = "Иван" } } });
+        Assert.True(half.Has("HDR-CONTACT", Severity.Error), half.Describe());
+    }
+
     [Fact]
     public void Unknown_tax_code_is_an_error()
     {

@@ -18,6 +18,18 @@
             <Setter Property="Margin" Value="0,0,14,8" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+        <Style x:Key="Grid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="CanUserDeleteRows" Value="False" />
+            <Setter Property="CanUserResizeRows" Value="False" />
+            <Setter Property="GridLinesVisibility" Value="Horizontal" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="SelectionMode" Value="Extended" />
+            <Setter Property="SelectionUnit" Value="FullRow" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="MinHeight" Value="120" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
     </Page.Resources>
 
     <Grid Margin="{StaticResource PagePadding}">
@@ -67,163 +79,295 @@
                 </DockPanel>
             </Border>
 
-            <!--  Editor  -->
-            <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasClient, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel MaxWidth="980" HorizontalAlignment="Left">
-                    <ui:InfoBar Margin="0,0,12,10" Title="{l:Tr Cli_MissingTitle}" IsClosable="False" IsOpen="True" Message="{Binding MissingText}" Severity="Warning" Visibility="{Binding MissingText, Converter={StaticResource HasValue}}" />
+            <!--  Editor: a tab for each part of the company's data, the buttons below  -->
+            <Grid Grid.Column="2" Visibility="{Binding HasClient, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ui:InfoBar Margin="0,0,12,6" Title="{l:Tr Cli_MissingTitle}" IsClosable="False" IsOpen="True" Message="{Binding MissingText}" Severity="Warning" Visibility="{Binding MissingText, Converter={StaticResource HasValue}}" />
 
-                    <Border Style="{StaticResource Card}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MinWidth="150" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" MinWidth="110" />
-                                <ColumnDefinition Width="220" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <ui:TextBlock Grid.ColumnSpan="4" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_Company}" />
-                            <ui:TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr Cli_Name}" />
-                            <ui:TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,14,8" MaxLength="256" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Eik}" />
-                            <ui:TextBox Grid.Row="1" Grid.Column="3" Margin="0,0,0,8" MaxLength="13" Text="{Binding Eik, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Profile}" />
-                            <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" MinWidth="300" Margin="0,0,14,8" HorizontalAlignment="Left" DisplayMemberPath="Text" ItemsSource="{Binding ProfileList}" SelectedValue="{Binding Profile}" SelectedValuePath="Code" />
-                            <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_Notes}" />
-                            <ui:TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,0,0,8" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
-                        </Grid>
-                    </Border>
+                <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,0,12,0" SelectedIndex="{Binding SelectedTab}">
+                    <!--  Company  -->
+                    <TabItem Header="{l:Tr Cli_TabCompany}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <Border MaxWidth="980" Margin="0,10,0,0" HorizontalAlignment="Left" Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="150" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" MinWidth="110" />
+                                        <ColumnDefinition Width="220" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <ui:TextBlock Grid.ColumnSpan="4" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_Company}" />
+                                    <ui:TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr Cli_Name}" />
+                                    <ui:TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" Margin="0,0,14,8" MaxLength="256" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ui:TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Eik}" />
+                                    <ui:TextBox x:Name="EikBox" Grid.Row="1" Grid.Column="3" Margin="0,0,0,8" MaxLength="13" Text="{Binding Eik, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_VatNumber}" />
+                                    <ui:TextBox x:Name="VatBox" Grid.Row="2" Grid.Column="1" Margin="0,0,14,8" MaxLength="35" PlaceholderText="{l:Tr Cli_Optional}" Text="{Binding VatNumber, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ui:TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_VatStatus}" />
+                                    <ComboBox Grid.Row="2" Grid.Column="3" Margin="0,0,0,8" DisplayMemberPath="Display" ItemsSource="{Binding VatTaxTypes}" SelectedValue="{Binding VatTaxType}" SelectedValuePath="Code" />
+                                    <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_Basis}" />
+                                    <ComboBox x:Name="BasisBox" Grid.Row="3" Grid.Column="1" Margin="0,0,14,8" DisplayMemberPath="Display" ItemsSource="{Binding AccountingBasisList}" SelectedValue="{Binding AccountingBasis}" SelectedValuePath="Code" />
+                                    <ui:TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="{l:Tr Cli_Profile}" />
+                                    <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" MinWidth="300" Margin="0,0,14,8" HorizontalAlignment="Left" DisplayMemberPath="Text" ItemsSource="{Binding ProfileList}" SelectedValue="{Binding Profile}" SelectedValuePath="Code" />
+                                    <ui:TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="{l:Tr Cli_Notes}" />
+                                    <ui:TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,0,0,8" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+                            </Border>
+                        </ScrollViewer>
+                    </TabItem>
 
-                    <Border Style="{StaticResource Card}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MinWidth="150" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" MinWidth="110" />
-                                <ColumnDefinition Width="220" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <ui:TextBlock Grid.ColumnSpan="4" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_AddressContact}" />
-                            <ui:TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr Cli_Street}" />
-                            <ui:TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,14,8" MaxLength="70" Text="{Binding Street, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Number}" />
-                            <ui:TextBox Grid.Row="1" Grid.Column="3" Margin="0,0,0,8" MaxLength="70" Text="{Binding Number, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_City}" />
-                            <ui:TextBox Grid.Row="2" Grid.Column="1" Margin="0,0,14,8" MaxLength="70" Text="{Binding City, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_PostalCode}" />
-                            <ui:TextBox Grid.Row="2" Grid.Column="3" Margin="0,0,0,8" MaxLength="18" Text="{Binding PostalCode, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_Country}" />
-                            <ComboBox Grid.Row="3" Grid.Column="1" Margin="0,0,14,8" DisplayMemberPath="Display" ItemsSource="{Binding Countries}" SelectedValue="{Binding Country}" SelectedValuePath="Code" />
-                            <ui:TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="{l:Tr Cli_ContactPerson}" />
-                            <Grid Grid.Row="4" Grid.Column="1" Margin="0,0,14,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <ui:TextBox PlaceholderText="{l:Tr Cli_FirstName}" Text="{Binding FirstName, UpdateSourceTrigger=PropertyChanged}" />
-                                <ui:TextBox Grid.Column="2" PlaceholderText="{l:Tr Cli_LastName}" Text="{Binding LastName, UpdateSourceTrigger=PropertyChanged}" />
-                            </Grid>
-                            <ui:TextBlock Grid.Row="4" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Phone}" />
-                            <ui:TextBox Grid.Row="4" Grid.Column="3" Margin="0,0,0,8" Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="{l:Tr Cli_Email}" />
-                            <ui:TextBox Grid.Row="5" Grid.Column="1" Margin="0,0,14,8" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" />
-                        </Grid>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MinWidth="150" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <ui:TextBlock Grid.ColumnSpan="2" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_BankOwnership}" />
-                            <ui:TextBlock Grid.Row="1" Margin="0,6,14,8" VerticalAlignment="Top" Text="{l:Tr Cli_Ibans}" />
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,8">
-                                <ui:TextBox MinHeight="64" AcceptsReturn="True" FontFamily="Consolas" PlaceholderText="{l:Tr Cli_IbansHint}" Text="{Binding Ibans, UpdateSourceTrigger=PropertyChanged}" TextWrapping="NoWrap" />
-                                <ui:TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Style="{StaticResource Caption}" Text="{Binding IbanProblem}" Visibility="{Binding IbanProblem, Converter={StaticResource HasValue}}" />
+                    <!--  Address and contact  -->
+                    <TabItem Header="{l:Tr Cli_AddressContact}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel MaxWidth="980" Margin="0,10,0,0" HorizontalAlignment="Left">
+                                <Border Style="{StaticResource Card}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" MinWidth="150" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" MinWidth="110" />
+                                            <ColumnDefinition Width="220" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <ui:TextBlock Grid.ColumnSpan="4" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_Address}" />
+                                        <ui:TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr Cli_City}" />
+                                        <ui:TextBox x:Name="CityBox" Grid.Row="1" Grid.Column="1" Margin="0,0,14,8" MaxLength="70" Text="{Binding City, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_PostalCode}" />
+                                        <ui:TextBox x:Name="PostalBox" Grid.Row="1" Grid.Column="3" Margin="0,0,0,8" MaxLength="18" Text="{Binding PostalCode, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Street}" />
+                                        <ui:TextBox x:Name="StreetBox" Grid.Row="2" Grid.Column="1" Margin="0,0,14,8" MaxLength="70" Text="{Binding Street, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Number}" />
+                                        <ui:TextBox x:Name="NumberBox" Grid.Row="2" Grid.Column="3" Margin="0,0,0,8" MaxLength="18" Text="{Binding Number, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_AdditionalDetail}" />
+                                        <ui:TextBox x:Name="DetailBox" Grid.Row="3" Grid.Column="1" Margin="0,0,14,8" MaxLength="70" PlaceholderText="{l:Tr Cli_AdditionalHint}" Text="{Binding AdditionalDetail, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_BuildingNo}" />
+                                        <ui:TextBox x:Name="BuildingBox" Grid.Row="3" Grid.Column="3" Margin="0,0,0,8" MaxLength="35" Text="{Binding Building, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="{l:Tr Cli_Country}" />
+                                        <ComboBox x:Name="CountryBox" Grid.Row="4" Grid.Column="1" Margin="0,0,14,8" DisplayMemberPath="Display" ItemsSource="{Binding Countries}" SelectedValue="{Binding Country}" SelectedValuePath="Code" />
+                                        <ui:TextBlock Grid.Row="4" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Region}" />
+                                        <ComboBox x:Name="RegionBox" Grid.Row="4" Grid.Column="3" Margin="0,0,0,8" DisplayMemberPath="Display" ItemsSource="{Binding Regions}" SelectedValue="{Binding Region}" SelectedValuePath="Code" />
+                                        <ui:TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource Caption}" Text="{l:Tr Cli_AddressHint}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" MinWidth="150" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" MinWidth="110" />
+                                            <ColumnDefinition Width="220" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <ui:TextBlock Grid.ColumnSpan="4" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_ContactTitle}" />
+                                        <ui:TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr Cli_Phone}" />
+                                        <ui:TextBox x:Name="PhoneBox" Grid.Row="1" Grid.Column="1" Margin="0,0,14,8" Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Fax}" />
+                                        <ui:TextBox x:Name="FaxBox" Grid.Row="1" Grid.Column="3" Margin="0,0,0,8" Text="{Binding Fax, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Email}" />
+                                        <ui:TextBox x:Name="EmailBox" Grid.Row="2" Grid.Column="1" Margin="0,0,14,8" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Label}" Text="{l:Tr Cli_Website}" />
+                                        <ui:TextBox x:Name="WebsiteBox" Grid.Row="2" Grid.Column="3" Margin="0,0,0,8" Text="{Binding Website, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_ContactPerson}" />
+                                        <Grid Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ui:TextBox x:Name="FirstNameBox" PlaceholderText="{l:Tr Cli_FirstName}" Text="{Binding FirstName, UpdateSourceTrigger=PropertyChanged}" />
+                                            <ui:TextBox x:Name="LastNameBox" Grid.Column="2" PlaceholderText="{l:Tr Cli_LastName}" Text="{Binding LastName, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+                                        <ui:TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource Caption}" Text="{l:Tr Cli_ContactHint}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
                             </StackPanel>
-                            <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_PartOfGroup}" />
-                            <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,0,0,8" DisplayMemberPath="Display" ItemsSource="{Binding PartOfGroupList}" SelectedValue="{Binding PartOfGroup}" SelectedValuePath="Code" />
-                            <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_Basis}" />
-                            <ComboBox Grid.Row="3" Grid.Column="1" Margin="0,0,0,8" DisplayMemberPath="Display" ItemsSource="{Binding AccountingBasisList}" SelectedValue="{Binding AccountingBasis}" SelectedValuePath="Code" />
-                            <ui:TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="{l:Tr Cli_OwnersLabel}" />
-                            <ui:TextBlock Grid.Row="4" Grid.Column="1" Margin="0,0,0,8" VerticalAlignment="Center" Text="{Binding OwnersText}" />
-                            <StackPanel Grid.Row="5" Grid.Column="1">
-                                <ui:TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" Text="{l:Tr Cli_HeaderHint}" TextWrapping="Wrap" />
-                                <StackPanel Orientation="Horizontal">
-                                    <ui:Button Margin="0,0,8,0" Command="{Binding ExportHeaderCommand}" Content="{l:Tr Cli_ExportHeader}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
-                                    <ui:Button Command="{Binding ImportHeaderCommand}" Content="{l:Tr Cli_ImportHeader}" Icon="{ui:SymbolIcon ArrowImport24}" />
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!--  Bank accounts  -->
+                    <TabItem Header="{l:Tr Cli_TabBank}">
+                        <DockPanel Margin="0,10,0,0">
+                            <DockPanel DockPanel.Dock="Top">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Click="AddBank_Click" Content="{l:Tr Cli_AddRow}" Icon="{ui:SymbolIcon Add24}" />
+                                    <ui:Button Command="{Binding RemoveBankAccountsCommand}" CommandParameter="{Binding SelectedItems, ElementName=BankGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
                                 </StackPanel>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                                <ui:TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{l:Tr Cli_BankHint}" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <ui:TextBlock Margin="0,6,0,0" DockPanel.Dock="Bottom" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding IbanProblem}" Visibility="{Binding IbanProblem, Converter={StaticResource HasValue}}" />
+                            <DataGrid x:Name="BankGrid" CanUserAddRows="False" ItemsSource="{Binding BankAccounts}" Style="{StaticResource Grid}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Width="240" Binding="{Binding Iban}" FontFamily="Consolas" Header="IBAN" />
+                                    <DataGridTextColumn Width="160" Binding="{Binding AccountNumber}" Header="{l:Tr Cli_ColAccountNumber}" />
+                                    <DataGridTextColumn Width="170" Binding="{Binding AccountName}" Header="{l:Tr Cli_ColAccountName}" />
+                                    <DataGridTextColumn Width="170" Binding="{Binding ProviderId}" Header="{l:Tr Cli_ColProviderId}" />
+                                    <DataGridTextColumn Width="180" Binding="{Binding ProviderName}" Header="{l:Tr Cli_ColProviderName}" />
+                                    <DataGridTextColumn Width="180" Binding="{Binding ProviderNameLatin}" Header="{l:Tr Cli_ColProviderLatin}" />
+                                    <DataGridComboBoxColumn Width="200" DisplayMemberPath="Display" Header="{l:Tr Cli_ColProviderCountry}" ItemsSource="{x:Static l:Picklists.Countries}" SelectedValueBinding="{Binding ProviderCountry}" SelectedValuePath="Code" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </TabItem>
 
-                    <Border Style="{StaticResource Card}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MinWidth="150" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <ui:TextBlock Grid.ColumnSpan="2" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_Building}" />
-                            <ui:TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr Cli_Output}" />
-                            <Grid Grid.Row="1" Grid.Column="1" Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ui:TextBox Margin="0,0,8,0" PlaceholderText="{l:Tr Cli_OutputHint}" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" />
-                                <ui:Button Grid.Column="1" Command="{Binding BrowseOutputCommand}" Content="{l:Tr Common_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
-                            </Grid>
-                            <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_QuantityOne}" />
-                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,0,8">
-                                <ui:ToggleSwitch IsChecked="{Binding QuantityOne}" OffContent="{l:Tr Common_No}" OnContent="{l:Tr Common_Yes}" />
-                                <ui:TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="{l:Tr Cli_QuantityOneHint}" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_CustomerPrefixes}" />
-                            <ui:TextBox Grid.Row="3" Grid.Column="1" Margin="0,0,0,8" Text="{Binding CustomerPrefixes, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="{l:Tr Cli_SupplierPrefixes}" />
-                            <ui:TextBox Grid.Row="4" Grid.Column="1" Margin="0,0,0,8" Text="{Binding SupplierPrefixes, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Caption}" Text="{Binding LastFolder, StringFormat='↳ {0}'}" TextTrimming="CharacterEllipsis" Visibility="{Binding LastFolder, Converter={StaticResource HasValue}}" />
-                        </Grid>
-                    </Border>
+                    <!--  Group and owners  -->
+                    <TabItem Header="{l:Tr Cli_TabOwnership}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,10,0,0">
+                                <Border Style="{StaticResource Card}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" MinWidth="150" />
+                                            <ColumnDefinition Width="*" MaxWidth="460" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <ui:TextBlock Style="{StaticResource Label}" Text="{l:Tr Cli_PartOfGroup}" />
+                                        <ComboBox x:Name="GroupBox" Grid.Column="1" Margin="0,0,0,8" DisplayMemberPath="Display" ItemsSource="{Binding PartOfGroupList}" SelectedValue="{Binding PartOfGroup}" SelectedValuePath="Code" />
+                                        <ui:TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Caption}" Text="{l:Tr Cli_GroupHint}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
 
-                    <StackPanel Margin="0,4,12,10" Orientation="Horizontal">
-                        <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding SaveCommand}" Content="{l:Tr Cli_Save}" Icon="{ui:SymbolIcon Save24}" />
-                        <ui:Button Margin="0,0,8,0" Command="{Binding UndoCommand}" Content="{l:Tr Cli_Undo}" Icon="{ui:SymbolIcon ArrowUndo24}" IsEnabled="{Binding HasChanges}" />
-                        <ui:Button Margin="0,0,24,0" Appearance="Danger" Command="{Binding DeleteCommand}" Content="{l:Tr Cli_Delete}" Icon="{ui:SymbolIcon Delete24}" Visibility="{Binding IsNew, Converter={StaticResource BoolToCollapsed}}" />
-                        <ui:Button Command="{Binding GoImportCommand}" Content="{l:Tr Cli_GoImport}" Icon="{ui:SymbolIcon ArrowRight24}" Visibility="{Binding IsNew, Converter={StaticResource BoolToCollapsed}}" />
-                        <ui:TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{l:Tr Cli_Unsaved}" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <ui:Button Margin="0,0,8,0" Click="AddUltimate_Click" Content="{l:Tr Cli_AddRow}" Icon="{ui:SymbolIcon Add24}" />
+                                                <ui:Button Command="{Binding RemoveUltimateOwnersCommand}" CommandParameter="{Binding SelectedItems, ElementName=UltimateGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <ui:TextBlock Style="{StaticResource CardTitle}" Text="{l:Tr Cli_UltimateTitle}" />
+                                                <ui:TextBlock Margin="0,2,12,0" Style="{StaticResource Caption}" Text="{l:Tr Cli_UltimateHint}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <ui:TextBlock Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding OwnershipNote}" TextWrapping="Wrap" Visibility="{Binding OwnershipNote, Converter={StaticResource HasValue}}" />
+                                        <DataGrid x:Name="UltimateGrid" MaxHeight="260" CanUserAddRows="False" ItemsSource="{Binding UltimateOwners}" Style="{StaticResource Grid}">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Width="220" Binding="{Binding NameCyrillicBG}" Header="{l:Tr Cli_ColUltNameBg}" />
+                                                <DataGridTextColumn Width="120" Binding="{Binding UICBG}" Header="{l:Tr Cli_ColUltEik}" />
+                                                <DataGridTextColumn Width="200" Binding="{Binding NameCyrillicForeign}" Header="{l:Tr Cli_ColUltNameForeignCyr}" />
+                                                <DataGridTextColumn Width="200" Binding="{Binding NameLatinForeign}" Header="{l:Tr Cli_ColUltNameForeignLat}" />
+                                                <DataGridComboBoxColumn Width="170" DisplayMemberPath="Display" Header="{l:Tr Cli_ColUltCountry}" ItemsSource="{x:Static l:Picklists.Countries}" SelectedValueBinding="{Binding CountryForeign}" SelectedValuePath="Code" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <ui:Button Margin="0,0,8,0" Click="AddBeneficial_Click" Content="{l:Tr Cli_AddRow}" Icon="{ui:SymbolIcon Add24}" />
+                                                <ui:Button Command="{Binding RemoveBeneficialOwnersCommand}" CommandParameter="{Binding SelectedItems, ElementName=BeneficialGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <ui:TextBlock Style="{StaticResource CardTitle}" Text="{l:Tr Cli_BeneficialTitle}" />
+                                                <ui:TextBlock Margin="0,2,12,0" Style="{StaticResource Caption}" Text="{l:Tr Cli_BeneficialHint}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DataGrid x:Name="BeneficialGrid" MaxHeight="260" CanUserAddRows="False" ItemsSource="{Binding BeneficialOwners}" Style="{StaticResource Grid}">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Width="220" Binding="{Binding NameCyrillicBG}" Header="{l:Tr Cli_ColBoNameBg}" />
+                                                <DataGridTextColumn Width="120" Binding="{Binding EGN}" Header="{l:Tr Cli_ColBoEgn}" />
+                                                <DataGridTextColumn Width="220" Binding="{Binding NameLatinForeign}" Header="{l:Tr Cli_ColBoNameForeign}" />
+                                                <DataGridComboBoxColumn Width="170" DisplayMemberPath="Display" Header="{l:Tr Cli_ColBoCitizenship}" ItemsSource="{x:Static l:Picklists.Countries}" SelectedValueBinding="{Binding CountryForeign}" SelectedValuePath="Code" />
+                                                <DataGridComboBoxColumn Width="170" DisplayMemberPath="Display" Header="{l:Tr Cli_ColBoResidence}" ItemsSource="{x:Static l:Picklists.Countries}" SelectedValueBinding="{Binding CountryForeignCode}" SelectedValuePath="Code" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <ui:TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" Text="{l:Tr Cli_HeaderHint}" TextWrapping="Wrap" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:Button Margin="0,0,8,0" Command="{Binding ExportHeaderCommand}" Content="{l:Tr Cli_ExportHeader}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
+                                            <ui:Button Command="{Binding ImportHeaderCommand}" Content="{l:Tr Cli_ImportHeader}" Icon="{ui:SymbolIcon ArrowImport24}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!--  Settings for building  -->
+                    <TabItem Header="{l:Tr Cli_TabSettings}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <Border MaxWidth="980" Margin="0,10,0,0" HorizontalAlignment="Left" Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <ui:TextBlock Grid.ColumnSpan="2" Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="{l:Tr Cli_Building}" />
+                                    <ui:TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr Cli_Output}" />
+                                    <Grid Grid.Row="1" Grid.Column="1" Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:TextBox x:Name="OutputBox" Margin="0,0,8,0" PlaceholderText="{l:Tr Cli_OutputHint}" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ui:Button Grid.Column="1" Command="{Binding BrowseOutputCommand}" Content="{l:Tr Common_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                                    </Grid>
+                                    <ui:TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{l:Tr Cli_QuantityOne}" />
+                                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,0,8">
+                                        <ui:ToggleSwitch IsChecked="{Binding QuantityOne}" OffContent="{l:Tr Common_No}" OnContent="{l:Tr Common_Yes}" />
+                                        <ui:TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="{l:Tr Cli_QuantityOneHint}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ui:TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="{l:Tr Cli_CustomerPrefixes}" />
+                                    <ui:TextBox Grid.Row="3" Grid.Column="1" Margin="0,0,0,8" Text="{Binding CustomerPrefixes, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ui:TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="{l:Tr Cli_SupplierPrefixes}" />
+                                    <ui:TextBox Grid.Row="4" Grid.Column="1" Margin="0,0,0,8" Text="{Binding SupplierPrefixes, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ui:TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Caption}" Text="{Binding LastFolder, StringFormat='↳ {0}'}" TextTrimming="CharacterEllipsis" Visibility="{Binding LastFolder, Converter={StaticResource HasValue}}" />
+                                </Grid>
+                            </Border>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
+
+                <StackPanel Grid.Row="2" Margin="0,10,12,4" Orientation="Horizontal">
+                    <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding SaveCommand}" Content="{l:Tr Cli_Save}" Icon="{ui:SymbolIcon Save24}" />
+                    <ui:Button Margin="0,0,8,0" Command="{Binding UndoCommand}" Content="{l:Tr Cli_Undo}" Icon="{ui:SymbolIcon ArrowUndo24}" IsEnabled="{Binding HasChanges}" />
+                    <ui:Button Margin="0,0,24,0" Appearance="Danger" Command="{Binding DeleteCommand}" Content="{l:Tr Cli_Delete}" Icon="{ui:SymbolIcon Delete24}" Visibility="{Binding IsNew, Converter={StaticResource BoolToCollapsed}}" />
+                    <ui:Button Command="{Binding GoImportCommand}" Content="{l:Tr Cli_GoImport}" Icon="{ui:SymbolIcon ArrowRight24}" Visibility="{Binding IsNew, Converter={StaticResource BoolToCollapsed}}" />
+                    <ui:TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{l:Tr Cli_Unsaved}" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
-            </ScrollViewer>
+            </Grid>
 
             <!--  Empty state  -->
             <StackPanel Grid.Column="2" Margin="0,60,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding HasClient, Converter={StaticResource BoolToCollapsed}}">

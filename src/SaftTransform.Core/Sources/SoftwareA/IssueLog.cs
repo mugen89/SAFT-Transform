@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using SaftTransform.Core.Identifiers;
 using SaftTransform.Core.Lookup;
+using SaftTransform.Core.Reference;
 using SaftTransform.Core.Storage;
 using SaftTransform.Core.Updates;
 using SaftTransform.Core.Validation;
@@ -55,7 +56,7 @@ public static class IssueLog
         var issues = r.Issues.Select((issue, i) => (issue, i)).OrderBy(x => x.issue.Severity).ThenBy(x => x.i).Select(x => x.issue).ToList();
         // Parties with test values have no real address either: the log lists them with the missing ones.
         var unresolved = a.MissingAddress.Concat(a.TestAddress).DistinctBy(p => p.Id > 0 ? $"#{p.Id}" : p.Name).ToList();
-        var m = new LogMasker(client, data.Parties.Concat(unresolved.Where(p => p.Id == 0)), bg, o.Mask, data.Accounts);
+        var m = new LogMasker(client, data.Parties.Concat(unresolved.Where(p => p.Id == 0)), bg, o.Mask, data.Accounts, build.Sources);
         var md = new Markdown();
 
         // ------------------------------------------------------------------ header
@@ -408,9 +409,11 @@ public static class IssueLog
 /// Hides in a text what identifies the client and the firms and people it deals with, so that the text can be shared.
 /// First what the program knows, matched word by word (case, spacing and punctuation between the words do not matter):
 /// the company (name, EIK, VAT numbers, bank accounts, contacts, owners), every party (its name becomes P-&lt;record&gt;,
-/// the same in every log; its numbers #P-… and BG#P-…; a number several parties share names them all), and the
-/// sub-accounts of people and firms. Then by pattern: e-mail addresses, IBANs, VAT numbers, and valid EGN, LNC and EIK
-/// numbers. Amounts, account numbers, dates, document numbers and placeholders such as BG000000000 stay.
+/// the same in every log; its numbers #P-… and BG#P-…; a number several parties share names them all), and the names
+/// the reports give people and firms: the parties of the journal and the VAT ledgers, and the sub-accounts of the
+/// accounts kept by person or firm, also those the chart lists without a movement in the month. Then by pattern: e-mail
+/// addresses, IBANs, VAT numbers, and valid EGN, LNC and EIK numbers. Amounts, account numbers and names, dates,
+/// document numbers and placeholders such as BG000000000 stay.
 /// </summary>
 public sealed class LogMasker
 {
@@ -432,7 +435,8 @@ public sealed class LogMasker
     private readonly Dictionary<long, string> _byId = new();
     private readonly Dictionary<string, string> _byName = new(StringComparer.Ordinal);
 
-    public LogMasker(ClientRecord client, IEnumerable<PartyRecord> parties, bool bulgarian, bool on = true, IEnumerable<AccountMap>? accounts = null)
+    public LogMasker(ClientRecord client, IEnumerable<PartyRecord> parties, bool bulgarian, bool on = true, IEnumerable<AccountMap>? accounts = null,
+        SourceSet? sources = null)
     {
         _bg = bulgarian;
         On = on;
@@ -501,11 +505,39 @@ public sealed class LogMasker
             if (digits.Success) AddNumber(digits.Groups["n"].Value, who);
         }
 
-        // Sub-accounts of people and firms (employees, other debtors and creditors) are named after them.
-        foreach (var account in accounts ?? Array.Empty<AccountMap>())
-            if (account.Account.Contains('/') && account.NraAccount.Length >= 2 && account.NraAccount[..2] is "40" or "41" or "42" or "49"
-                && Word.Matches(account.Name).Count >= 2)
-                AddName(account.Name, T("[лице или фирма]", "[person or firm]"), 6);
+        // The names the reports give people and firms: the parties of the journal and the VAT ledgers, and the
+        // sub-accounts of the accounts kept by person or firm, which the chart lists also when they had no movement in
+        // the month. A name the chart cut at 20 characters takes the label of the party whose name it starts.
+        var maps = (accounts ?? Array.Empty<AccountMap>()).ToList();
+        var nra = maps.GroupBy(a => a.Account, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().NraAccount, StringComparer.Ordinal);
+        var stored = list.Select(p => (Compact: IssueLog.Compact(p.Name), Label: Label(p))).Where(x => x.Compact.Length >= 4).ToList();
+        string NameLabel(string name)
+        {
+            var c = IssueLog.Compact(name);
+            foreach (var (compact, label) in stored)
+                if (compact == c || (c.Length >= 12 && compact.StartsWith(c, StringComparison.Ordinal))) return label;
+            return T("[лице или фирма]", "[person or firm]");
+        }
+        void SubAccount(string account, string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !ByPersonOrFirm(account, nra)) return;
+            var words = Words(name);
+            // "Доставчици в USD", "2024": the account's own words name nobody; one short word could be the program's.
+            if (words.All(Generic) || (words.Length == 1 && words[0].Length < 5)) return;
+            AddName(name, NameLabel(name), 5);
+        }
+        foreach (var map in maps.Where(a => a.Account.Contains('/'))) SubAccount(map.Account, map.Name);
+        if (sources is not null)
+        {
+            var names = sources.JournalLines.Select(l => l.PartyName)
+                .Concat(sources.SalesLedgers.Concat(sources.PurchaseLedgers).SelectMany(x => x.Rows).Select(r => r.PartyName));
+            foreach (var name in names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.Ordinal))
+                AddName(name, NameLabel(name!), 4);
+            var subAccounts = sources.Charts.SelectMany(c => c.SubAccounts).Select(s => (s.Account, s.Name))
+                .Concat(sources.TrialBalances.SelectMany(t => t.Rows).Where(r => r.SubCode is not null).Select(r => (r.Account, Name: r.SubName ?? "")))
+                .Concat(sources.JournalLines.Where(l => l.SubCode is not null).Select(l => (l.Account, Name: l.SubName ?? "")));
+            foreach (var (account, name) in subAccounts.Distinct()) SubAccount(account, name);
+        }
 
         foreach (var candidates in _byFirst.Values) candidates.Sort((x, y) => y.Words.Length.CompareTo(x.Words.Length));
     }
@@ -609,6 +641,33 @@ public sealed class LogMasker
         var c = Iban.Normalize(value);
         return c.Length is >= 15 and <= 34 && (Iban.IsValid(c) || IbanStart.IsMatch(c));
     }
+
+    /// <summary>
+    /// The NRA account groups kept by person or firm: capital (10), loans (15), deposits (16), impairments and
+    /// provisions (25, 26), suppliers (40), customers (41), personnel and partners (42), correspondents (48), other
+    /// debtors and creditors (49).
+    /// </summary>
+    private static readonly HashSet<string> PersonGroups = new(StringComparer.Ordinal) { "10", "15", "16", "25", "26", "40", "41", "42", "48", "49" };
+
+    /// <summary>The account (or the one a sub-account belongs to) is in a group kept by person or firm; by its NRA account when mapped.</summary>
+    private static bool ByPersonOrFirm(string account, IReadOnlyDictionary<string, string> nra)
+    {
+        var slash = account.IndexOf('/');
+        var code = nra.TryGetValue(account, out var own) && own.Length >= 2 ? own
+            : slash > 0 && nra.TryGetValue(account[..slash], out var parent) && parent.Length >= 2 ? parent
+            : account;
+        return code.Length >= 2 && PersonGroups.Contains(code[..2]);
+    }
+
+    /// <summary>The words of the NRA's account names, and a few more: a sub-account named only with them names nobody.</summary>
+    private static readonly Lazy<HashSet<string>> GenericWords = new(() =>
+    {
+        var words = ReferenceData.Current.Accounts.SelectMany(a => Words(a.Name)).ToHashSet(StringComparer.Ordinal);
+        words.UnionWith(new[] { "РАЗНИ", "ОБЩО", "КЛИЕНТ", "ДОСТАВЧИК", "АВАНС", "АВАНСИ", "ЛВ", "ЛЕВА", "ЕВРО", "EUR", "USD", "BGN" });
+        return words;
+    });
+
+    private static bool Generic(string word) => word.All(char.IsDigit) || GenericWords.Value.Contains(word);
 
     private static string VatPrefix(string number)
     {

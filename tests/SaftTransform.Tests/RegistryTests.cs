@@ -526,6 +526,8 @@ public sealed class RegistryTests : IDisposable
     [InlineData("Wellness Spa")]
     [InlineData("SL Logistics")]
     [InlineData("Mu Trading Inc.")]
+    [InlineData("Nu Trading A.S.")]
+    [InlineData("Xi Logistika a. s.")]
     public void Forms_that_many_countries_use_suggest_nothing(string name) =>
         Assert.Null(Core.Identifiers.CountryHints.Suggest(name, "", ""));
 

@@ -151,6 +151,11 @@ public static class ReportPreparer
                 Note("PRE-EIK", $"ЕИК на фирмата е подаден без префикс BG: {eik}.", $"Company EIK is reported without the BG prefix: {eik}.");
             co.RegistrationNumber = eik ?? co.RegistrationNumber;
             foreach (var a in co.Addresses) DefaultCountry(a, "Фирма");
+            // A contact person with no name at all is none (ContactPerson is optional since 1.0.3); older versions of the
+            // program stored an empty one with the telephone, and the file then asked for both names.
+            foreach (var c in co.Contacts)
+                if (c.ContactPerson is { } person && IsEmpty(person))
+                    c.ContactPerson = null;
             if (co.Contacts.Count == 0)
             {
                 co.Contacts.Add(new Contact());
@@ -166,6 +171,10 @@ public static class ReportPreparer
 
             Ownership(h.Ownership);
         }
+
+        private static bool IsEmpty(PersonName p) =>
+            new[] { p.Title, p.FirstName, p.Initials, p.LastNamePrefix, p.LastName, p.BirthName, p.Salutation }.All(string.IsNullOrWhiteSpace) &&
+            p.OtherTitles.All(string.IsNullOrWhiteSpace);
 
         private static string Coalesce(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? "";
 
@@ -509,13 +518,15 @@ public static class ReportPreparer
                 {
                     var cs = t.Lines.Select(l => l.CustomerID).Where(IsRealParty).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                     var ss = t.Lines.Select(l => l.SupplierID).Where(IsRealParty).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    // NRA notes on GL.19/GL.20: a party's ID and "0" in the other field, or the filer's own ID in both.
+                    // Several customers or suppliers: the own ID in both too, never in one field only.
                     string c, s;
-                    if (cs.Count == 0 && ss.Count == 0) { c = _own; s = _own; }
-                    else
+                    if (cs.Count <= 1 && ss.Count <= 1 && cs.Count + ss.Count > 0)
                     {
-                        c = cs.Count == 1 ? cs[0]! : cs.Count == 0 ? "0" : _own;
-                        s = ss.Count == 1 ? ss[0]! : ss.Count == 0 ? "0" : _own;
+                        c = cs.Count == 1 ? cs[0]! : "0";
+                        s = ss.Count == 1 ? ss[0]! : "0";
                     }
+                    else { c = _own; s = _own; }
                     if (string.IsNullOrWhiteSpace(t.CustomerID)) t.CustomerID = c;
                     if (string.IsNullOrWhiteSpace(t.SupplierID)) t.SupplierID = s;
                     Note("PRE-GL-TXPARTY", "Клиент/доставчик на ниво статия — изчислени от редовете (един контрагент → неговият идентификатор; няколко или никакви → Вашата фирма).",

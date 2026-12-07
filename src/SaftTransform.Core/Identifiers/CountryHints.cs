@@ -141,6 +141,8 @@ public static class CountryHints
         {
             if (!Has(words, form, where)) continue;
             if (country == "BG" && name.Any(NotBulgarian.Contains)) continue;
+            // Danish "A/S" only: "A.S." and "a. s." are the Turkish, Czech and Slovak forms.
+            if (form == "A S" && !name.Contains('/')) continue;
             return new CountryHint(country, $"правна форма „{form}“", $"legal form '{form}'");
         }
         return null;

@@ -183,6 +183,7 @@ public static partial class ReportValidator
                         At(s, "SystemEntryDate"), "SystemEntryDate");
                 Party(t.CustomerID, s, S, "TransactionCustomerID", _customers, "Customers");
                 Party(t.SupplierID, s, S, "TransactionSupplierID", _suppliers, "Suppliers");
+                PartyPair(t.CustomerID, t.SupplierID, s, "TransactionSupplierID");
 
                 if (t.Lines.Count == 0)
                 {
@@ -231,6 +232,7 @@ public static partial class ReportValidator
                     }
                     Party(l.CustomerID, ls, S, "CustomerID", _customers, "Customers");
                     Party(l.SupplierID, ls, S, "SupplierID", _suppliers, "Suppliers");
+                    PartyPair(l.CustomerID, l.SupplierID, ls, "SupplierID");
                     if (IsReal(l.CustomerID) && IsReal(l.SupplierID))
                         Warn("GL-2PARTIES", "В реда са посочени и клиент, и доставчик — посочва се контрагентът по сметката на реда, а в другото поле „0“.",
                             "The line gives both a customer and a supplier — give the party of the line's account and \"0\" in the other field.", At(ls, "SupplierID"), "SupplierID");

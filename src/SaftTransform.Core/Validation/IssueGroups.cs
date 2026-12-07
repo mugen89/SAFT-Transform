@@ -29,7 +29,8 @@ public static class IssueGroups
     public static readonly IReadOnlyList<string> All = new[] { PartyAddress, NraAccount, Header, PartyId, Products, Quantities, TaxCodes };
 
     private static readonly HashSet<string> AddressFields = new(StringComparer.Ordinal) { "City", "Country", "BillingCity", "BillingCountry" };
-    private static readonly HashSet<string> HeaderSheets = new(StringComparer.Ordinal) { "Header", "Owners", "UltimateOwners" };
+    private static readonly HashSet<string> HeaderSheets = new(StringComparer.Ordinal) { "Header", "BankAccounts", "BeneficialOwners", "UltimateOwners" };
+    private static readonly HashSet<string> BankFields = new(StringComparer.Ordinal) { "IBANNumber", "AccountNumber", "BankRegistrationNumber" };
     private static readonly HashSet<string> PartySheets = new(StringComparer.Ordinal) { "Customers", "Suppliers" };
     private static readonly HashSet<string> ProductFields = new(StringComparer.Ordinal) { "ProductCode", "ProductCommodityCode", "UOMBase", "UOMStandard", "UnitOfMeasure" };
     private static readonly HashSet<string> QuantityFields = new(StringComparer.Ordinal) { "Quantity", "UnitPrice" };
@@ -55,7 +56,7 @@ public static class IssueGroups
         Header => ("Клиенти — данни на фирмата", "Clients — company data"),
         PartyId => ("Съпоставяне › Контрагенти", "Mapping › Parties"),
         Products => ("Съпоставяне › Продукти", "Mapping › Products"),
-        Quantities => ("Файлове за попълване (редовете на фактурите)", "Workbooks to fill in (the invoice lines)"),
+        Quantities => ("Месечен файл › Редове на фактурите", "Monthly file › Invoice lines"),
         TaxCodes => ("Решение по всеки документ", "A decision per document"),
         _ => ("По бележката", "Per finding"),
     };
@@ -68,8 +69,10 @@ public static class IssueGroups
         if (code is "SA-B-PARTY-ADDR" or "WB-PTY-ADDR") return PartyAddress;
         if (code is ("REQ" or "XSD" or "ADDR-COUNTRY") && i.Field is { } f && AddressFields.Contains(f) && IsParty(i.Sheet, sheet)) return PartyAddress;
         if (code is "SA-B-NRA" or "SA-B-ACC-AUTO" or "ACC-NOM" or "GLA-MAP" or "GL-ACC-MAP" || (code == "REQ" && i.Field == "AccountID")) return NraAccount;
-        if (code.StartsWith("HDR-", StringComparison.Ordinal) || code is "SA-B-HDR" or "PRE-CONTACT" or "PRE-ULT" ||
-            (code is ("REQ" or "XSD") && sheet is not null && HeaderSheets.Contains(sheet))) return Header;
+        if (code.StartsWith("HDR-", StringComparison.Ordinal) || code is "SA-B-HDR" or "PRE-CONTACT" or "PRE-ULT" or "BANK-IBAN" or "BANK-SORT" ||
+            (code is ("REQ" or "XSD") && sheet is not null && HeaderSheets.Contains(sheet)) ||
+            // The company's bank accounts have no sheet in the monthly file of a client.
+            (code is ("REQ" or "XSD") && i.Sheet is null && i.Field is { } bf && BankFields.Contains(bf))) return Header;
         if (code is "SA-B-PARTY-INT" or "SA-B-PARTY-LINK" or "SA-B-INV-PARTY" or "PARTY-ID" or "PARTY-CHK" or "PARTY-MF" or "PARTY-REG" or "VAT-PREFIX" or "VAT-BG" or "VAT-EIK" or "VAT-EL")
             return PartyId;
         if (code is "SA-B-PRODUCT" or "SA-B-PRODUCT-CODE" or "INVL-PRD" or "UOM-MISSING" or "UOM-NOM" || code.StartsWith("PRD-", StringComparison.Ordinal) ||

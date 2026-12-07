@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SaftTransform.App.ViewModels;
+using SaftTransform.App.ViewModels.SoftwareA;
 using SaftTransform.App.Views;
 using SaftTransform.App.Views.SoftwareA;
 using SaftTransform.Core.Excel;
@@ -118,6 +119,14 @@ public static class Screenshots
         await Shot(w, typeof(SaImportPage), folder, $"{lang}_10_sa_import");
         await import.ViewModel.ImportCommand.ExecuteAsync(null);
         await Shot(w, typeof(ClientsPage), folder, $"{lang}_11_clients");
+        var clients = (ClientsPage)w.Pages.GetService(typeof(ClientsPage))!;
+        clients.ViewModel.SelectedTab = ClientsViewModel.TabAddress;
+        await Shot(w, typeof(ClientsPage), folder, $"{lang}_11a_clients_address");
+        clients.ViewModel.SelectedTab = ClientsViewModel.TabBank;
+        await Shot(w, typeof(ClientsPage), folder, $"{lang}_11b_clients_bank");
+        clients.ViewModel.SelectedTab = ClientsViewModel.TabOwnership;
+        await Shot(w, typeof(ClientsPage), folder, $"{lang}_11c_clients_owners");
+        clients.ViewModel.SelectedTab = ClientsViewModel.TabCompany;
 
         var mapping = (SaMappingsPage)w.Pages.GetService(typeof(SaMappingsPage))!;
         mapping.ViewModel.SelectedTab = 0;
@@ -138,6 +147,40 @@ public static class Screenshots
         month.ViewModel.IssueList.Selected = rows.FirstOrDefault(r => r.Issue.Key is not null && r.Severity == Severity.Warning)
                                              ?? rows.FirstOrDefault(r => r.Issue.Key is not null);
         await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14_sa_month");
+        month.ViewModel.SelectedTab = SaMonthViewModel.TabLines;
+        await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14a_sa_month_lines");
+        month.ViewModel.SelectedTab = SaMonthViewModel.TabFindings;
+
+        // A double click on a finding: the form where it is fixed, at its row and field.
+        var party = rows.FirstOrDefault(r => r.Code == "REQ" && r.Issue.Field == "City" && r.Issue.Row is null);
+        if (party is not null && month.ViewModel.IssueList.Activate(party))
+            await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_14b_open_party");
+        var line = rows.FirstOrDefault(r => r.Code == "REQ" && r.Issue.Field == "Quantity");
+        if (line is not null && month.ViewModel.IssueList.Activate(line))
+            await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14c_open_line");
+        var company = rows.FirstOrDefault(r => IssueGroups.Of(r.Issue) == IssueGroups.Header && r.Severity != Severity.Info);
+        if (company is not null && month.ViewModel.IssueList.Activate(company))
+            await Shot(w, typeof(ClientsPage), folder, $"{lang}_14d_open_company");
+        clients.ViewModel.SelectedTab = ClientsViewModel.TabCompany;
+        month.ViewModel.SelectedTab = SaMonthViewModel.TabFindings;
+
+        // A line filled in in the program: stored with its document and used by the next build (last pass only, so
+        // both languages show the same lines before it).
+        var lines = month.ViewModel.Lines;
+        if (lang == "en" && lines.Rows.FirstOrDefault(r => r.Quantity is null) is { } first)
+        {
+            var before = lines.MissingCount;
+            month.ViewModel.SelectedTab = SaMonthViewModel.TabLines;
+            first.QuantityText = "4";
+            first.Uom = "H87";
+            await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14e_lines_edited");
+            await lines.SaveCommand.ExecuteAsync(null);
+            await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14f_lines_saved");
+            var saved = month.ViewModel.Lines.Rows.FirstOrDefault(r => r.DocNumber == first.DocNumber && r.LineNo == first.LineNo);
+            File.WriteAllText(Path.Combine(folder, "lines_check.txt"),
+                $"missing before {before}, after {month.ViewModel.Lines.MissingCount}; line {first.DocNumber}/{first.LineNo}: quantity {saved?.Quantity}, unit {saved?.Uom}, price {saved?.UnitPrice}, stored {saved?.Source.Stored is not null}");
+            month.ViewModel.SelectedTab = SaMonthViewModel.TabFindings;
+        }
 
         // The counterparty register: the client's parties without an address, then the register shared by all clients.
         var register = (CounterpartiesPage)w.Pages.GetService(typeof(CounterpartiesPage))!;

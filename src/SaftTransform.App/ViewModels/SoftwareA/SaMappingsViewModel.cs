@@ -382,6 +382,103 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         Load();
     }
 
+    // ------------------------------------------------------------------ findings of the monthly file
+
+    /// <summary>
+    /// The accounts tab showing an account of a finding (or its base account, for a sub-account the client's chart does
+    /// not have); null when the chart has neither. No account: the accounts without an NRA account, from the first.
+    /// </summary>
+    public AccountMap? RevealAccount(string? account, bool all)
+    {
+        SelectedTab = 0;
+        AccountSearch = "";
+        if (all || string.IsNullOrWhiteSpace(account))
+        {
+            AccountsToReview = true;
+            var shown = AccountsView.Cast<AccountMap>().ToList();
+            return shown.FirstOrDefault(a => a.NraAccount.Length == 0) ?? shown.FirstOrDefault();
+        }
+        var key = account.Trim();
+        var slash = key.IndexOf('/');
+        var row = Accounts.FirstOrDefault(a => a.Account == key) ?? (slash > 0 ? Accounts.FirstOrDefault(a => a.Account == key[..slash]) : null);
+        if (row is null)
+        {
+            AccountSearch = slash > 0 ? key[..slash] : key;
+            return null;
+        }
+        if (!AccountsView.Contains(row)) AccountsToReview = false;
+        return row;
+    }
+
+    /// <summary>
+    /// The parties tab showing a party of a finding (the first, when several share a name, which the search then shows);
+    /// no party: the parties without a SAF-T ID of their own, from the first.
+    /// </summary>
+    public PartyRow? RevealParty(IReadOnlyCollection<long> ids, string? name, bool all)
+    {
+        SelectedTab = 1;
+        PartiesIncomplete = false;
+        PartySearch = "";
+        if (all || ids.Count == 0)
+        {
+            if (!all && !string.IsNullOrWhiteSpace(name)) PartySearch = name.Trim();
+            var shown = PartiesView.Cast<PartyRow>().ToList();
+            return all ? shown.FirstOrDefault(r => ClientMaps.SaftId(r.P) is null) ?? shown.FirstOrDefault() : shown.FirstOrDefault();
+        }
+        var rows = Parties.Where(r => ids.Contains(r.P.Id)).ToList();
+        if (rows.Count > 1 && !string.IsNullOrWhiteSpace(name)) PartySearch = name.Trim();
+        if (rows.Count > 0 && !PartiesView.Contains(rows[0])) PartySearch = "";
+        return rows.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The products tab showing the product of a finding: by its code, else the account's default product. A code or an
+    /// account without a product gets a new row with defaults (the account's name, goods or services by the account),
+    /// to be checked and saved. No product (all of them): a default product for every account of the month without one.
+    /// </summary>
+    public ProductMap? RevealProduct(string? code, string? account, bool all)
+    {
+        SelectedTab = 2;
+        var build = SaState.Current.Build;
+        var monthAccounts = build is not null && SaState.Current.ClientId == ClientState.Current.Client?.Id
+            ? build.Assembled.MissingProducts.Keys.ToList()
+            : new List<string>();
+        if (!string.IsNullOrWhiteSpace(code))
+        {
+            var key = code.Trim();
+            var row = Products.FirstOrDefault(p => string.Equals(p.ProductCode.Trim(), key, StringComparison.OrdinalIgnoreCase));
+            if (row is not null) return row;
+            // A line names a code the products do not have: the code is added, with the line's account's defaults.
+            var made = account is null ? null : ClientWorkbooks.NewProducts(new[] { account }, Array.Empty<ProductMap>(), Accounts).FirstOrDefault();
+            row = new ProductMap
+            {
+                ProductCode = key, Account = account ?? "", Description = made?.Description ?? "", GoodsServices = made?.GoodsServices ?? "",
+            };
+            return Added(new List<ProductMap> { row });
+        }
+        if (!string.IsNullOrWhiteSpace(account))
+        {
+            var key = account.Trim();
+            var row = Products.FirstOrDefault(p => p.Account.Trim() == key);
+            if (row is not null) return row;
+            return Added(ClientWorkbooks.NewProducts(new[] { key }, Products, Accounts)) ?? Products.FirstOrDefault(p => p.ProductCode == key);
+        }
+        if (all && monthAccounts.Count > 0)
+            return Added(ClientWorkbooks.NewProducts(monthAccounts, Products, Accounts)) ?? Products.FirstOrDefault();
+        return Products.FirstOrDefault(p => p.CnCode.Length == 0 || p.Uom.Length == 0) ?? Products.FirstOrDefault();
+    }
+
+    /// <summary>Puts proposed products at the top of the list, unsaved; returns the first (null for none).</summary>
+    private ProductMap? Added(List<ProductMap> rows)
+    {
+        if (rows.Count == 0) return null;
+        for (var i = rows.Count - 1; i >= 0; i--) Products.Insert(0, rows[i]);
+        HasChanges = true;
+        UpdateSummaries();
+        Notifier.Info(Loc.Get("SaMap_ProductsProposed"), Loc.Format("SaMap_ProductsProposedText", rows.Count));
+        return rows[0];
+    }
+
     // ------------------------------------------------------------------ Excel
 
     [RelayCommand]

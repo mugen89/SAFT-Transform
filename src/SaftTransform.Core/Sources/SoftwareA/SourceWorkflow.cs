@@ -24,6 +24,8 @@ public sealed class MonthBuildResult
     public required AssembleResult Assembled { get; init; }
     public required BuildResult Build { get; init; }
     public required ClientData Data { get; init; }
+    /// <summary>The reports the month was built from (the issue log hides the names they give people and firms).</summary>
+    public SourceSet? Sources { get; init; }
 }
 
 /// <summary>
@@ -105,7 +107,7 @@ public static class SourceWorkflow
         var maps = new ClientMaps(data);
         var earlier = Resolutions.Apply(set.Issues, maps).Concat(assembled.Issues).ToList();
         var build = ReportBuilder.Build(assembled.File, options ?? new BuildOptions { AllowErrors = true }, r, earlier);
-        return new MonthBuildResult { Assembled = assembled, Build = build, Data = data };
+        return new MonthBuildResult { Assembled = assembled, Build = build, Data = data, Sources = set };
     }
 
     /// <summary>The months the reports cover (journal postings and VAT ledgers), newest first.</summary>

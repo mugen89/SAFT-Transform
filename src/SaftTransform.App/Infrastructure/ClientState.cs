@@ -142,6 +142,17 @@ public static class Picklists
 
     public static IReadOnlyList<CodeName> Units { get; } = From(ReferenceData.Current.UnitsOfMeasure);
 
+    public static IReadOnlyList<CodeName> Regions { get; } = From(ReferenceData.Current.Regions);
+
+    /// <summary>The company's VAT status (S.TID.2).</summary>
+    public static IReadOnlyList<CodeName> VatTaxTypes { get; } = new CodeName[]
+    {
+        new("", ""),
+        new("100010", "регистрирано по ЗДДС", "VAT-registered"),
+        new("100020", "друго данъчно задължено лице", "other taxable person"),
+        new("100030", "данъчно незадължено лице", "non-taxable person"),
+    };
+
     public static IReadOnlyList<CodeName> VatCodes { get; } =
         From(ReferenceData.Current.TaxCodes.Where(t => t.Code.StartsWith("100", StringComparison.Ordinal)));
 

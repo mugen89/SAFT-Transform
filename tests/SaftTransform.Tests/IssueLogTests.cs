@@ -93,7 +93,7 @@ public sealed class IssueLogTests
         Assert.Equal("SAF-T-log_2026-01_20260203-1030.md", IssueLog.FileName(built, true, Created));
     }
 
-    private static LogMasker Masker(bool on = true)
+    private static LogMasker Masker(bool on = true, IEnumerable<AccountMap>? accounts = null, SourceSet? sources = null)
     {
         var client = new ClientRecord { Id = 1, Name = DemoData.CompanyName, Eik = DemoData.CompanyEik };
         client.Header.Company.BankAccounts.Add(new BankAccount { IBANNumber = SoftwareADemo.Iban });
@@ -107,7 +107,41 @@ public sealed class IssueLogTests
             new PartyRecord { Id = 14, Name = SoftwareADemo.PrivateCustomerName, Registration = SoftwareADemo.PrivateCustomerId, Vat = "BG000000000" },
             new PartyRecord { Id = 15, Name = SoftwareADemo.AccountantName },
         };
-        return new LogMasker(client, parties, bulgarian: false, on);
+        return new LogMasker(client, parties, bulgarian: false, on, accounts, sources);
+    }
+
+    [Fact]
+    public void The_masker_hides_the_names_the_reports_give_people_and_firms_also_without_a_party()
+    {
+        var set = new SourceSet();
+        var chart = new ChartReport { Kind = ReportKind.ChartList, FileName = "chart.xls" };
+        void Sub(string account, string code, string name) =>
+            chart.SubAccounts.Add(new ChartSubAccount { Account = account, Code = code, Name = name, SourceRef = $"chart.xls!{chart.SubAccounts.Count + 1}" });
+        Sub("4012", "34", "Примерна Фирма Ексклузив");       // in the chart only: no movement, no party
+        Sub("4012", "2", SoftwareADemo.AccountantName[..20]); // a stored party's name, cut at 20 characters
+        Sub("4981", "1", "Примерия");                          // one word
+        Sub("4011", "9", "Доставчици в USD");                  // the account's own words
+        Sub("6021", "1", "Транспортни разходи");               // an expense: no person or firm
+        set.Charts.Add(chart);
+        var tb = new TrialBalanceReport { Kind = ReportKind.TrialBalance, FileName = "tb.xls" };
+        tb.Rows.Add(new TrialBalanceRow { Account = "4112", SubCode = "40", SubName = "Друга Примерна Фирма ООД", SourceRef = "tb.xls!1" });
+        set.TrialBalances.Add(tb);
+        var article = new JournalArticle { DocId = 1, Article = 1 };
+        article.Lines.Add(new JournalLine { DocId = 1, Article = 1, Side = 'D', Account = "602", PartyName = "Трета Примерна Фирма ЕООД", Amount = 10m, Row = 1, SourceRef = "j.xls!1" });
+        set.Articles.Add(article);
+        var ledger = new VatLedgerReport { Kind = ReportKind.PurchaseLedger, FileName = "p.xls" };
+        ledger.Rows.Add(new VatLedgerRow { PartyName = "Четвърта Примерна Фирма АД", SourceRef = "p.xls!1" });
+        set.PurchaseLedgers.Add(ledger);
+        var accounts = new[] { new AccountMap { Account = "498/1", NraAccount = "498", Name = "Петър Примеров" } };
+
+        var m = Masker(accounts: accounts, sources: set);
+        Assert.Equal("Сметка 4012: подсметки 34, 35 са с едно и също име „[person or firm]“", m.Mask("Сметка 4012: подсметки 34, 35 са с едно и също име „Примерна Фирма Ексклузив“"));
+        Assert.Equal("4012/2 „P-15“, 4981/1 „[person or firm]“", m.Mask($"4012/2 „{SoftwareADemo.AccountantName[..20]}“, 4981/1 „Примерия“"));
+        Assert.Equal("[person or firm], [person or firm], [person or firm]; 498/1 [person or firm]",
+            m.Mask("Друга Примерна Фирма ООД, Трета Примерна Фирма ЕООД, Четвърта Примерна Фирма АД; 498/1 Петър Примеров"));
+        // What names nobody stays: the account's own words, an expense, the program's words.
+        foreach (var kept in new[] { "4011/9 „Доставчици в USD“", "6021/1 „Транспортни разходи“", "Клиенти и доставчици" })
+            Assert.Equal(kept, m.Mask(kept));
     }
 
     [Theory]

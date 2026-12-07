@@ -113,16 +113,54 @@ public sealed partial class SaMonthViewModel : ObservableObject
         {
             UpdateTexts();
             foreach (var g in Groups) g.Relocalize();
+            IssueList.ActivateHint = Loc.Get("SaMonth_OpenHint");
         };
         IssueList.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(IssueListModel.Selected)) UpdateDecision();
         };
+        IssueList.ActivateHint = Loc.Get("SaMonth_OpenHint");
+        IssueList.Activated += async (_, row) =>
+        {
+            try
+            {
+                await OpenFindingAsync(row);
+            }
+            catch (Exception ex)
+            {
+                App.Log(ex);
+                await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex.Message);
+            }
+        };
+        Lines.Rebuild = BuildAsync;
         UpdateSet();
         ShowBuild();
     }
 
     public IssueListModel IssueList { get; } = new();
+
+    /// <summary>The month's invoice lines, to fill in quantities, units and prices (the second tab under the summary).</summary>
+    public InvoiceLinesModel Lines { get; } = new();
+
+    public const int TabFindings = 0, TabLines = 1;
+
+    [ObservableProperty]
+    private int _selectedTab;
+
+    /// <summary>The summary tiles, the file buttons and the "fix all" strip: on the findings tab (the lines tab needs the room).</summary>
+    public bool ShowSummary => HasBuild && SelectedTab == TabFindings;
+
+    public bool ShowGroups => HasGroups && SelectedTab == TabFindings;
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        OnPropertyChanged(nameof(ShowSummary));
+        OnPropertyChanged(nameof(ShowGroups));
+    }
+
+    partial void OnHasBuildChanged(bool value) => OnPropertyChanged(nameof(ShowSummary));
+
+    partial void OnHasGroupsChanged(bool value) => OnPropertyChanged(nameof(ShowGroups));
 
     /// <summary>The kinds of findings with a place to fix them, most errors first.</summary>
     public ObservableCollection<IssueGroupItem> Groups { get; } = new();
@@ -192,6 +230,7 @@ public sealed partial class SaMonthViewModel : ObservableObject
         if (!HasBuild)
         {
             IssueList.Clear();
+            Lines.Load(null);
             UpdateGroups(null);
             XmlPath = null;
             UpdateTexts();
@@ -199,6 +238,7 @@ public sealed partial class SaMonthViewModel : ObservableObject
         }
         LoadDecisions();
         IssueList.Set(b!.Build.Issues);
+        Lines.Load(b);
         UpdateGroups(b);
         XsdValid = b.Build.Xml is null ? null : b.Build.XsdValid;
         CanSave = b.Build.Xml is not null;
@@ -239,50 +279,93 @@ public sealed partial class SaMonthViewModel : ObservableObject
 
     /// <summary>Opens the place where a kind of finding is fixed (all of them at once).</summary>
     [RelayCommand]
-    private async Task FixGroupAsync(IssueGroupItem? item)
+    private Task FixGroupAsync(IssueGroupItem? item)
     {
-        if (item is null) return;
-        var w = System.Windows.Application.Current.MainWindow as MainWindow;
+        if (item is null) return Task.CompletedTask;
         switch (item.Group)
         {
             case IssueGroups.PartyAddress:
-                if (w?.Pages.GetService(typeof(CounterpartiesPage)) is CounterpartiesPage register)
-                {
-                    register.ViewModel.SelectedTab = 0;
-                    register.ViewModel.OnlyThisMonth = register.ViewModel.HasMonth;
-                }
-                Navigator.Go(typeof(CounterpartiesPage));
-                break;
+                return OpenAsync(new FixTarget(FixPlace.PartyAddress) { All = true, Field = "City" }, null);
             case IssueGroups.NraAccount:
-                GoMapping(w, 0, m => m.AccountsToReview = true);
-                break;
+                return OpenAsync(new FixTarget(FixPlace.Account) { All = true, Field = "NraAccount" }, null);
             case IssueGroups.PartyId:
-                GoMapping(w, 1, null);
-                break;
+                return OpenAsync(new FixTarget(FixPlace.Party) { All = true, Field = "SaftId" }, null);
             case IssueGroups.Products:
-                GoMapping(w, 2, null);
-                break;
+                return OpenAsync(new FixTarget(FixPlace.Product) { All = true, Field = "ProductCode" }, null);
             case IssueGroups.Header:
-                Navigator.Go(typeof(ClientsPage));
-                break;
+                return OpenAsync(new FixTarget(FixPlace.Client), null);
             case IssueGroups.Quantities:
-                await ExportWorkbooksAsync();
-                break;
+                return OpenAsync(new FixTarget(FixPlace.InvoiceLine) { All = true, Field = "Quantity" }, null);
             default:
                 // Tax codes: decided per document in the panel next to the list.
+                SelectedTab = TabFindings;
                 item.IsFiltered = true;
                 IssueList.Selected = IssueList.View.Cast<IssueRow>().FirstOrDefault();
-                break;
+                return Task.CompletedTask;
         }
     }
 
-    private static void GoMapping(MainWindow? w, int tab, Action<SaMappingsViewModel>? set)
+    /// <summary>Opens the form where a finding is fixed, at its record and field (a double click or Enter on the finding).</summary>
+    private Task OpenFindingAsync(IssueRow row)
     {
-        if (w?.Pages.GetService(typeof(SaMappingsPage)) is SaMappingsPage page)
+        var b = SaState.Current.Build;
+        if (b is null || !SetIsForClient) return Task.CompletedTask;
+        return OpenAsync(FixTargets.Of(row.Issue, b), row);
+    }
+
+    private async Task OpenAsync(FixTarget target, IssueRow? row)
+    {
+        var w = System.Windows.Application.Current.MainWindow as MainWindow;
+        T? Page<T>() where T : class => w?.Pages.GetService(typeof(T)) as T;
+        switch (target.Place)
         {
-            page.ViewModel.SelectedTab = tab;
-            set?.Invoke(page.ViewModel);
+            case FixPlace.PartyAddress:
+                // The register's list to fill in; a party that is not in it (it has an address) is in the mapping.
+                if (Page<CounterpartiesPage>() is { } register && register.ShowParties(target.PartyIds, target.PartyName, target.Field, target.All))
+                    Navigator.Go(typeof(CounterpartiesPage));
+                else OpenParty(Page<SaMappingsPage>(), target);
+                return;
+            case FixPlace.Party:
+                OpenParty(Page<SaMappingsPage>(), target);
+                return;
+            case FixPlace.Account:
+                if (Page<SaMappingsPage>() is { } accounts)
+                {
+                    if (accounts.ViewModel.RevealAccount(target.Account, target.All) is { } account) accounts.ShowAccount(account, target.Field);
+                    else if (target.Account is not null) Notifier.Info(Loc.Get("SaMonth_NotInChart"), Loc.Format("SaMonth_NotInChartText", target.Account));
+                }
+                Navigator.Go(typeof(SaMappingsPage));
+                return;
+            case FixPlace.Product:
+                if (Page<SaMappingsPage>() is { } products && products.ViewModel.RevealProduct(target.ProductCode, target.Account, target.All) is { } product)
+                    products.ShowProduct(product, target.Field);
+                Navigator.Go(typeof(SaMappingsPage));
+                return;
+            case FixPlace.InvoiceLine:
+                SelectedTab = TabLines;
+                if (Lines.Reveal(target.Line, target.All) is { } line && Page<SaMonthPage>() is { } month) month.ShowLine(line, target.Field ?? "Quantity");
+                return;
+            case FixPlace.Client:
+                if (Page<ClientsPage>() is { } clients) clients.ShowField(target.Field);
+                Navigator.Go(typeof(ClientsPage));
+                return;
+            case FixPlace.Decision when CanDecide:
+                if (Page<SaMonthPage>() is { } decide) decide.ShowDecision(NeedsValue);
+                return;
+            case FixPlace.Report when target.File is not null:
+                var file = Path.GetFileName(target.File);
+                var text = target.Row is { } r ? Loc.Format("SaMonth_InReportRow", file, r) : Loc.Format("SaMonth_InReport", file);
+                if (await SaMappingsViewModel.ConfirmAsync(Loc.Get("SaMonth_InReportTitle"), text, Loc.Get("SaMonth_OpenReport"))) Shell.Open(target.File);
+                return;
+            default:
+                if (row is not null) Notifier.Info(Loc.Get("SaMonth_NoForm"), row.Message);
+                return;
         }
+    }
+
+    private static void OpenParty(SaMappingsPage? page, FixTarget target)
+    {
+        if (page?.ViewModel.RevealParty(target.PartyIds, target.PartyName, target.All) is { } party) page.ShowParty(party, target.Field);
         Navigator.Go(typeof(SaMappingsPage));
     }
 
@@ -396,6 +479,8 @@ public sealed partial class SaMonthViewModel : ObservableObject
         var client = Client;
         var set = SaState.Current.Set;
         if (client is null || set is null || SelectedMonth is not { } month || IsBusy || !SetIsForClient) return;
+        // Lines edited and not saved yet go into this build.
+        if (Lines.HasChanges && !await Lines.SaveChangesAsync(rebuild: false)) return;
         IsBusy = true;
         try
         {

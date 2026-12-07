@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using SaftTransform.App.Infrastructure;
 using SaftTransform.App.ViewModels.SoftwareA;
+using SaftTransform.Core.Storage;
 
 namespace SaftTransform.App.Views.SoftwareA;
 
@@ -28,6 +29,13 @@ public partial class SaMappingsPage : Page
     }
 
     public SaMappingsViewModel ViewModel { get; }
+
+    /// <summary>Puts the cursor in a row of the accounts, parties or products tab (the tab is already chosen).</summary>
+    public void ShowAccount(AccountMap row, string? field) => FocusHelper.ShowRow(AccountsGrid, row, field ?? "NraAccount");
+
+    public void ShowParty(PartyRow row, string? field) => FocusHelper.ShowRow(PartiesGrid, row, field);
+
+    public void ShowProduct(ProductMap row, string? field) => FocusHelper.ShowRow(ProductsGrid, row, field ?? "ProductCode");
 
     private static T? FindParent<T>(DependencyObject child) where T : DependencyObject
     {

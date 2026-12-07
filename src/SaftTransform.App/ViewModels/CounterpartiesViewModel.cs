@@ -149,6 +149,34 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     /// <summary>Called by the page when a cell was edited.</summary>
     public void MarkChanged() => HasChanges = true;
 
+    /// <summary>
+    /// The list to fill in, made to show a party of the monthly file: the first of the parties (several share a name), or
+    /// null when none of them is in the list (they have an address). The search shows all of them when there are several.
+    /// </summary>
+    public FillRow? Reveal(IReadOnlyCollection<long> ids, string? name)
+    {
+        SelectedTab = 0;
+        if (HasMonth && !OnlyThisMonth) OnlyThisMonth = true;
+        var rows = ToFill.Where(r => ids.Contains(r.P.Id)).ToList();
+        if (rows.Count == 0) return null;
+        FillSearch = rows.Count > 1 && !string.IsNullOrWhiteSpace(name) ? name.Trim() : "";
+        if (!FillView.Contains(rows[0]))
+        {
+            OnlyThisMonth = false;
+            FillSearch = "";
+        }
+        return rows[0];
+    }
+
+    /// <summary>The list to fill in, for the month's parties without an address.</summary>
+    public FillRow? RevealAll()
+    {
+        SelectedTab = 0;
+        FillSearch = "";
+        OnlyThisMonth = HasMonth;
+        return FillView.Cast<FillRow>().FirstOrDefault();
+    }
+
     private bool FillFilter(object o)
     {
         var r = (FillRow)o;

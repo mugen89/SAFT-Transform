@@ -28,6 +28,8 @@ group in the app, so the programs stay apart.
 | Monthly SAF-T file | `Assembler.cs`, `ClientMaps.cs`, then `Core/Building/ReportBuilder.Build` |
 | Workflow shared by the app and the CLI | `SourceWorkflow.cs` |
 | Excel workbooks for the missing data | `Core/Storage/ClientWorkbooks.cs` |
+| Invoice lines saved in the program | `InvoiceLineEdits.cs` |
+| Where a finding is fixed (double click in the app) | `FixTargets.cs` |
 | App pages | `App/Views/ClientsPage`, `App/Views/SoftwareA/SaImportPage`, `SaMappingsPage`, `SaMonthPage` |
 | CLI | `saft source-build`, `saft client-import` (`Cli/Commands.cs`) |
 
@@ -47,7 +49,11 @@ group in the app, so the programs stay apart.
    and the stored data (`SA-B-`). Then the client's decisions are applied, and `ReportBuilder.Build` prepares,
    validates (the rules of steps 1–2), writes the XML and checks it against the XSD.
    - A finding can be acknowledged, or answered with a value (section 8).
-   - Missing data goes in through the workbooks.
+   - A double click (or Enter) on a finding opens the place where it is fixed, at its row and field
+     (`FixTargets`): the counterparty register, *Mapping* (accounts, parties, products), *Invoice lines*, *Clients*,
+     the decision panel, or the report itself when only the accounting program can correct it.
+   - Missing data goes in through those pages or the workbooks; the invoice lines' quantities and prices also
+     under *Monthly file › Invoice lines* (section 9.1).
    - The XML is written to the client's output folder (else the general setting, else the reports' folder) and
      handed to *Build & sign* for signing.
    - *Log for analysis* (`IssueLog.cs`) writes the findings to a Markdown file for working out how to resolve them:
@@ -355,7 +361,8 @@ posted in another month.
 - **Header account / party:** the settlement lines of the article are the customer (or supplier) account, else
   cash, else the other side. The party comes from the sub-account, else from the article's ID or name.
 - **Lines**, in order of preference:
-  1. **imported invoice lines** (workbook, section 9). Each line goes to one of the document's ledger columns:
+  1. **stored invoice lines**: imported with the workbook (section 9) or saved under *Monthly file › Invoice
+     lines* (section 9.1). Each line goes to one of the document's ledger columns:
      - to the column with the line's tax code, or else to the document's only column;
      - if the line names a different code, the ledger's code replaces it (`SA-B-INV-IMPCODE`);
      - the column's VAT is then spread over its lines, and each column's lines must add up to its base
@@ -390,7 +397,7 @@ posted in another month.
 
   Otherwise `SA-B-PRODUCT`. Unknown imported codes give `SA-B-PRODUCT-CODE`.
 - **Quantity / unit price:** the reports have none.
-  - The imported invoice lines bring them.
+  - The stored invoice lines bring them (the workbook, or *Monthly file › Invoice lines*).
   - Otherwise the client option *Quantity 1 when unknown* sets quantity 1 and price = amount.
   - Otherwise `SA-B-QTY`, and the validator's required-field errors.
 - A ledger row with no amounts in the base columns is not reported as an invoice (`SA-B-INV-EMPTY`).
@@ -489,6 +496,24 @@ them out to Excel and back (*Mapping › Export/Import*, *Monthly file › Workb
 | Parties ("Контрагенти") | ID · Name · Registration · VAT · Country · City · Street · Postal code · SAF-T ID override · SAF-T ID used · Related · Program code · Currency · In the reports as · Confirmed | An empty ID adds a party. The country must be ISO 3166 (else not stored) and is derived from the VAT prefix when empty. A new or renamed party also gets a name key. |
 | Products ("Продукти") | Product code · Default account · Account name · Description · Goods/Services · CN code · Unit · Group · Delete (Y) | Keyed by code (case ignored); "0" is not a product. The export suggests one row per account that needs a product: code = account, description = account name, 01 for 702/30x, else 02. |
 | Invoice lines ("Редове") | Ledger (S/P) · Number · Date · Type · Party · Line · Account · Product code · Description · Quantity · Unit · Unit price · Amount · Tax code | Exported from the month's build (one row per line). Amount = quantity × price when it is empty. Each imported document replaces the stored lines of that document. Lines are renumbered when numbers are missing or repeated. A tax code missing from the nomenclature is not taken (`WB-INV-TAX`): the line keeps its other data and gets its ledger column's code. Quantity × price is compared with the amount in absolute values (`WB-INV-QxP`), so a credit note may be written as −1 × 200 = −200 or 1 × 200 = −200. |
+
+### 9.1 Invoice lines in the program (`InvoiceLineEdits`)
+
+*Monthly file › Invoice lines* is the program's counterpart of the invoice lines workbook. It lists the month's lines
+as built: document, date, party, amount and account to read; quantity, unit, unit price, product code and
+description to fill in.
+
+- Numbers are typed with "," or "." for the decimals. A new quantity works out the unit price from the amount
+  (two decimals), unless a price was typed.
+- *Save the lines* stores every line of each changed document, as a workbook import does (the document's stored
+  lines are replaced), and builds the month again. *Build* saves unsaved edits first.
+- Account, amount and tax code stay as built, so the lines still fit the VAT ledger's columns.
+- A product code or unit is stored when it was changed or was stored before; otherwise the account's default
+  product (and its unit) keeps applying.
+- Stored lines are found by side, number and date. A document whose number and date another document of the same
+  side shares is not saved: the lines of the two could not be told apart.
+- Findings: `INV-EDIT-UOM` (a unit that is not in the nomenclature is not taken) and `INV-EDIT-QxP` (quantity × price
+  differs from the amount, in absolute values, by more than 0.05 and 1 %).
 
 ## 10. Issue codes
 
@@ -635,17 +660,19 @@ are fixed with data.
 | `SA-B-NOTB` | Warning | yes | There is no trial balance up to the start of … — the opening balances are the sum of the journal postings from …. That is right only if the journal starts with the opening entries. Import a trial balance. |
 | `SA-B-NOVAT` | Warning | yes | … no. … : base … in column … (code …) but no VAT in column …. Choose the right tax code as the decision on this finding. |
 | `SA-B-NRA` | Error | yes | … accounts have no NRA account: …. Set it under 'Mapping' › 'Accounts'. |
-| `SA-B-PARTY-ADDR` | Warning |  | … parties have no city or country (required in SAF-T): …. Fill them in under 'Mapping' › 'Parties' or with the parties workbook. |
+| `SA-B-PARTY-ADDR` | Warning |  | … parties have no city or country (required in SAF-T): …. Fill them in under 'Counterparty register' — once for all clients — or under 'Mapping' › 'Parties'. |
 | `SA-B-PARTY-INT` | Info |  | … parties have no EIK, EGN or VAT number and are reported with an internal code (15…/14…): …. |
 | `SA-B-PARTY-LINK` | Warning |  | … customer/supplier sub-accounts are not linked to a party: …. Import the reports again ('Import reports') — the import creates the missing parties. |
+| `SA-B-PARTY-REG` | Info |  | … parties took their address from the counterparty register (by EIK, VAT or registration number): …. |
 | `SA-B-PAY-MIXED` | Info |  | … articles have both cash and bank lines — reported as non-cash payments (03): …. |
 | `SA-B-PRODUCT` | Warning | yes | Invoice lines without a product, by account: …. Set a product for the account under 'Mapping' › 'Products'. |
-| `SA-B-PRODUCT-CODE` | Warning | yes | Product codes of the imported invoice lines that are not in the client's products: …. Add them with the products workbook (description, type, unit, CN code). |
+| `SA-B-PRODUCT-CODE` | Warning | yes | Product codes of the imported invoice lines that are not in the client's products: …. Add them under 'Mapping' › 'Products' or with the products workbook (description, type, unit, CN code). |
 | `SA-B-PROTOCOL` | Info | yes | … documents of the … have only VAT postings (protocols, customs declarations): the invoice account is the party's settlement account, the line account comes from the party's invoice with the same base or the account it uses most. Please review: …. |
-| `SA-B-QTY` | Warning | yes | … invoice lines have no quantity and unit price (the reports do not contain them). Import the invoice lines or turn on 'Quantity 1 when unknown' under 'Clients'. |
+| `SA-B-QTY` | Warning | yes | … invoice lines have no quantity and unit price (the reports do not contain them). Fill them in under 'Monthly file' › 'Invoice lines' (or with the invoice lines workbook), or turn on 'Quantity 1 when unknown' under 'Clients' › 'Settings'. |
 | `SA-B-TB` | Info |  | The balances come from the trial balance '…' for … |
 | `SA-B-TBDIFF` | Warning | yes | For … accounts the opening balance + the journal turnover does not give the closing balance of the trial balance: …. |
 | `SA-B-TBJ` | Info |  | The opening balances are the trial balance '…' as of … plus the journal postings until …. |
+| `SA-B-TEST` | Warning |  | … parties have a test country or city (the red TEST buttons): …. The file is for trying out only — replace them with the real ones or remove them under 'Counterparty register'. |
 | `SA-B-ZERO` | Info |  | … lines with a zero amount are left out…. |
 | `SA-B-ZERO-KEPT` | Info |  | … articles have only zero amounts but are reported, because a VAT ledger document points to them. |
 
@@ -679,7 +706,14 @@ are fixed with data.
 | `WB-PTY-REG` | Warning |  | …: '…' is not a valid EIK or EGN. |
 | `WB-PTY-SAFTID` | Error |  | …: SAF-T ID '…' — … |
 
-<!-- 143 codes -->
+### Invoice lines saved in the program (`INV-EDIT-`)
+
+| Code | Severity | Decision | Message (EN) |
+|---|---|---|---|
+| `INV-EDIT-QxP` | Warning |  | No. …, line …: quantity × price = …, but the amount is …. |
+| `INV-EDIT-UOM` | Error |  | No. …, line …: unit '…' is not in the nomenclature — not taken. |
+
+<!-- 147 codes -->
 
 ### Not confirmed (`SA-Q…`)
 

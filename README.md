@@ -25,6 +25,7 @@ A desktop tool for the Bulgarian NRA SAF-T file: Excel templates, validation, XM
 2. „Клиенти“ → попълнете данните за фирмата, които отчетите нямат.
 3. „Съпоставяне“ → прегледайте сметките, контрагентите, продуктите и колоните на дневниците.
 4. „Месечен файл“ → „Създай“.
+   - Двоен клик върху бележка отваря мястото, където се поправя.
    - Липсващото се допълва в програмата или чрез „Файлове за попълване“ (Excel).
    - Всяка бележка може да се приеме, а някои — да получат стойност. Решенията се пазят при клиента.
 5. Запишете XML и го подпишете.
@@ -70,6 +71,7 @@ The "Guide" page in the application explains who files what and when, how the se
 2. "Clients" → fill in the company details the reports lack.
 3. "Mapping" → review the accounts, parties, products and ledger columns.
 4. "Monthly file" → "Build".
+   - A double click on a finding opens the place where it is fixed.
    - Missing data is completed in the program or through "Workbooks to fill in" (Excel).
    - Any finding can be acknowledged, and some can be given a value. Decisions are stored with the client.
 5. Save the XML and sign it.

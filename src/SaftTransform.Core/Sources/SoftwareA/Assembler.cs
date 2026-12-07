@@ -49,6 +49,9 @@ public sealed class AssembleResult
 /// </summary>
 public static class Assembler
 {
+    /// <summary>How a party is named in the findings of the monthly file: the location of its customer or supplier record.</summary>
+    public static string PartyRef(PartyRecord p) => p.Name.Replace('!', ' ').Trim();
+
     public static AssembleResult Assemble(SourceSet set, ClientData data, int year, int month, ReferenceData? reference = null) =>
         new Run(set, data, year, month, reference ?? ReferenceData.Current).Execute();
 
@@ -424,7 +427,6 @@ public static class Assembler
         /// Where the validator's findings on a party point: its name (the party comes from the client's data, not from
         /// a sheet row), so "Fill in 'City'" says whose city is missing. "!" would be read as a sheet!row separator.
         /// </summary>
-        private static string PartyRef(PartyRecord p) => p.Name.Replace('!', ' ').Trim();
 
         private string CustomerId(PartyRecord p, string? nra)
         {
@@ -617,6 +619,8 @@ public static class Assembler
                     AccountID = Nra(key),
                     AccountDescription = Short(NameOf(key), 256),
                     TaxpayerAccountID = key,
+                    // The account in the findings: the program opens its row in the mapping.
+                    SourceRef = key,
                     AccountType = map?.AccountType is { Length: > 0 } t ? t : MappingSuggester.AccountType(account, _usage.Definitions.GetValueOrDefault(account)),
                     OpeningDebitBalance = od,
                     OpeningCreditBalance = oc,
@@ -1050,7 +1054,13 @@ public static class Assembler
                             UnitPrice = price,
                             Amount = d.Amount,
                             TaxCode = d.Part?.TaxCode ?? "",
-                        }, row.PartyName ?? party.Name, row.DocTypeName ?? ""));
+                        }, row.PartyName ?? party.Name, row.DocTypeName ?? "")
+                        {
+                            SourceRef = line.SourceRef,
+                            DocumentRef = row.SourceRef,
+                            PartyId = ownParty ? 0 : party.Id,
+                            Stored = d.Imported,
+                        });
                 }
                 var net = invoice.Lines.Sum(l => l.InvoiceLineAmount?.Value ?? 0m);
                 var tax = invoice.Lines.SelectMany(l => l.TaxInformation).Sum(t => t.TaxAmount?.Value ?? 0m);
@@ -1189,6 +1199,7 @@ public static class Assembler
                 _f.MasterFiles.Products.Add(new Product
                 {
                     ProductCode = code,
+                    SourceRef = code,
                     GoodsServicesID = Null(p.GoodsServices),
                     ProductGroup = Null(p.ProductGroup),
                     Description = Short(p.Description, 256),
@@ -1248,13 +1259,13 @@ public static class Assembler
                     key: $"SA-B-PRODUCT|{period}");
             if (_unknownProducts.Count > 0)
                 Issues.Warning("SA-B-PRODUCT-CODE",
-                    $"Кодове на продукти от импортираните редове, които не са в продуктите на клиента: {ReportReader.Examples(_unknownProducts, 15)}. Добавете ги чрез файла за продукти (описание, вид, мярка, код по КН).",
-                    $"Product codes of the imported invoice lines that are not in the client's products: {ReportReader.Examples(_unknownProducts, 15)}. Add them with the products workbook (description, type, unit, CN code).",
+                    $"Кодове на продукти от импортираните редове, които не са в продуктите на клиента: {ReportReader.Examples(_unknownProducts, 15)}. Добавете ги в „Съпоставяне“ › „Продукти“ или с файла за продукти (описание, вид, мярка, код по КН).",
+                    $"Product codes of the imported invoice lines that are not in the client's products: {ReportReader.Examples(_unknownProducts, 15)}. Add them under 'Mapping' › 'Products' or with the products workbook (description, type, unit, CN code).",
                     key: $"SA-B-PRODUCT-CODE|{period}");
             if (_missingQuantity > 0)
                 Issues.Warning("SA-B-QTY",
-                    $"{_missingQuantity} реда на фактури са без количество и единична цена (отчетите ги нямат). Импортирайте редовете на фактурите или включете „Количество 1, когато липсва“ в „Клиенти“.",
-                    $"{_missingQuantity} invoice lines have no quantity and unit price (the reports do not contain them). Import the invoice lines or turn on 'Quantity 1 when unknown' under 'Clients'.",
+                    $"{_missingQuantity} реда на фактури са без количество и единична цена (отчетите ги нямат). Попълнете ги в „Месечен файл“ › „Редове на фактурите“ (или с файла за редовете на фактурите) или включете „Количество 1, когато липсва“ в „Клиенти“ › „Настройки“.",
+                    $"{_missingQuantity} invoice lines have no quantity and unit price (the reports do not contain them). Fill them in under 'Monthly file' › 'Invoice lines' (or with the invoice lines workbook), or turn on 'Quantity 1 when unknown' under 'Clients' › 'Settings'.",
                     key: $"SA-B-QTY|{period}");
             if (_noCurrency.Count > 0)
                 Issues.Warning("SA-B-CURRENCY",

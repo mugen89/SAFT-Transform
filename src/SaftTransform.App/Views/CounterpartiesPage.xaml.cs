@@ -29,6 +29,18 @@ public partial class CounterpartiesPage : Page
 
     public CounterpartiesViewModel ViewModel { get; }
 
+    /// <summary>
+    /// Opens a party of the monthly file in the list to fill in, its city or country cell ready for typing; false when the
+    /// party is not in the list (it has an address). No party: the month's list, from the first row.
+    /// </summary>
+    public bool ShowParties(IReadOnlyCollection<long> ids, string? name, string? field, bool all)
+    {
+        var row = all || ids.Count == 0 ? ViewModel.RevealAll() : ViewModel.Reveal(ids, name);
+        if (row is null) return all || ids.Count == 0;
+        FocusHelper.ShowRow(FillGrid, row, field ?? "City");
+        return true;
+    }
+
     private static T? FindParent<T>(DependencyObject child) where T : DependencyObject
     {
         var d = VisualTreeHelper.GetParent(child);
