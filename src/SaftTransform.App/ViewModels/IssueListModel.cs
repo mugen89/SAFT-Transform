@@ -54,10 +54,6 @@ public sealed partial class IssueListModel : ObservableObject
     [ObservableProperty]
     private string? _groupFilter;
 
-    /// <summary>Shown next to the filters when a finding can be opened where it is fixed (null = it cannot).</summary>
-    [ObservableProperty]
-    private string? _activateHint;
-
     /// <summary>A double click or Enter on a finding: the page opens the place where it is fixed.</summary>
     public event EventHandler<IssueRow>? Activated;
 

@@ -739,11 +739,11 @@ public static class Strings
             "Фактури: {0} продажби / {1} покупки · {2} плащания · {3} клиенти / {4} доставчици · {5} продукта · {6} сметки",
             "Invoices: {0} sales / {1} purchases · {2} payments · {3} customers / {4} suppliers · {5} products · {6} accounts"),
         ["SaMonth_ErrorsText"] = (
-            "Двоен клик върху бележка отваря мястото, където се поправя — на нейния ред и поле. По въпросите вземете решение в панела вдясно.",
-            "Double-click a finding to open where it is fixed — at its row and field. Decide on the questions in the panel on the right."),
+            "Двоен клик (или Enter) върху бележка отваря мястото, където се поправя — на нейния ред и поле. По въпросите вземете решение в панела вдясно.",
+            "Double-click a finding (or press Enter) to open where it is fixed — at its row and field. Decide on the questions in the panel on the right."),
         ["SaMonth_WarningsText"] = (
-            "Файлът може да бъде записан. Прегледайте предупрежденията и приемете тези, които са наред.",
-            "The file can be saved. Review the warnings and acknowledge the ones that are fine."),
+            "Файлът може да бъде записан. Прегледайте предупрежденията и приемете тези, които са наред. Двоен клик върху бележка отваря мястото, където се поправя.",
+            "The file can be saved. Review the warnings and acknowledge the ones that are fine. Double-click a finding to open where it is fixed."),
         ["SaMonth_OkText"] = ("Файлът отговаря на схемата и проверките. Запишете XML и го подпишете.", "The file meets the schema and the checks. Save the XML and sign it."),
         ["SaMonth_SaveXml"] = ("Запиши XML", "Save XML"),
         ["SaMonth_Saved"] = ("XML е записан", "XML saved"),
@@ -788,7 +788,6 @@ public static class Strings
         ["SaMonth_DecisionIgnore"] = ("Прието ({0:dd.MM.yyyy HH:mm})", "Acknowledged ({0:dd.MM.yyyy HH:mm})"),
         ["SaMonth_TabFindings"] = ("Бележки", "Findings"),
         ["SaMonth_TabLines"] = ("Редове на фактурите", "Invoice lines"),
-        ["SaMonth_OpenHint"] = ("Двоен клик или Enter върху бележка отваря мястото, където се поправя", "Double-click or Enter on a finding opens where it is fixed"),
         ["SaMonth_NoForm"] = ("По тази бележка няма какво да се попълни", "This finding has nothing to fill in"),
         ["SaMonth_NotInChart"] = ("Сметката я няма в сметкоплана на клиента", "The account is not in the client's chart"),
         ["SaMonth_NotInChartText"] = (

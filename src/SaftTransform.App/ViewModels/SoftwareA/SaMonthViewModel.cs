@@ -113,13 +113,12 @@ public sealed partial class SaMonthViewModel : ObservableObject
         {
             UpdateTexts();
             foreach (var g in Groups) g.Relocalize();
-            IssueList.ActivateHint = Loc.Get("SaMonth_OpenHint");
         };
         IssueList.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(IssueListModel.Selected)) UpdateDecision();
         };
-        IssueList.ActivateHint = Loc.Get("SaMonth_OpenHint");
+        // The status above the list says that a double click opens the place where a finding is fixed.
         IssueList.Activated += async (_, row) =>
         {
             try
