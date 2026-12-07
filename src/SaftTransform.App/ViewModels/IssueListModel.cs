@@ -50,6 +50,10 @@ public sealed partial class IssueListModel : ObservableObject
     [ObservableProperty]
     private int _visibleCount;
 
+    /// <summary>Only the findings of this group (<see cref="IssueGroups"/>); null = all.</summary>
+    [ObservableProperty]
+    private string? _groupFilter;
+
     public IReadOnlyList<Issue> Issues => _rows.Select(r => r.Issue).ToList();
 
     partial void OnSearchTextChanged(string value) => Refresh();
@@ -59,6 +63,8 @@ public sealed partial class IssueListModel : ObservableObject
     partial void OnShowWarningsChanged(bool value) => Refresh();
 
     partial void OnShowInfoChanged(bool value) => Refresh();
+
+    partial void OnGroupFilterChanged(string? value) => Refresh();
 
     /// <summary>Shows a new list (errors first, then warnings, then information; the original order within each).</summary>
     public void Set(IEnumerable<Issue> issues)
@@ -85,6 +91,7 @@ public sealed partial class IssueListModel : ObservableObject
             _ => ShowInfo,
         };
         if (!shown) return false;
+        if (GroupFilter is not null && IssueGroups.Of(r.Issue) != GroupFilter) return false;
         var q = SearchText?.Trim();
         if (string.IsNullOrEmpty(q)) return true;
         return Has(r.Code, q) || Has(r.Location, q) || Has(r.Issue.MessageBg, q) || Has(r.Issue.MessageEn, q) || Has(r.Value, q);

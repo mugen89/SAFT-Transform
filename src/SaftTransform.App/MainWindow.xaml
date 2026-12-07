@@ -58,6 +58,7 @@
                 <ui:NavigationViewItem Content="{l:Tr Nav_BuildSign}" Icon="{ui:SymbolIcon Signature24}" TargetPageType="{x:Type views:BuildSignPage}" />
                 <ui:NavigationViewItemSeparator />
                 <ui:NavigationViewItem Content="{l:Tr Nav_Clients}" Icon="{ui:SymbolIcon People24}" TargetPageType="{x:Type views:ClientsPage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Register}" Icon="{ui:SymbolIcon BookGlobe24}" TargetPageType="{x:Type views:CounterpartiesPage}" />
                 <!--  One group per accounting program whose exports are read; each keeps its pages and state apart.  -->
                 <ui:NavigationViewItem x:Name="SoftwareAGroup" Content="{l:Tr Nav_SoftwareA}" Icon="{ui:SymbolIcon AppFolder24}" IsExpanded="True">
                     <ui:NavigationViewItem.MenuItems>

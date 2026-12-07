@@ -507,7 +507,7 @@ public static class MappingSuggester
             if (nameKey.Length > 0) Link(PartyKinds.Name, nameKey, party);
         }
 
-        foreach (var p in newParties) p.Id = db.SaveParty(clientId, p);
+        db.SaveParties(clientId, newParties);
         if (changed.Count > 0) db.SaveParties(clientId, changed);
         db.SetPartyKeys(clientId, pendingKeys.Select(k => new PartyKey(k.Kind, k.Key, k.Party.Id)));
         result.NewParties = newParties.Count;

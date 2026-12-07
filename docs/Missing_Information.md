@@ -1,7 +1,7 @@
 # SAF-T: липсваща информация / Missing information
 
-Работен документ, 03.12.2026. Какво не дават шестте отчета на счетоводната програма за месечния файл (M), откъде да го вземем и къде се въвежда в SAF-T Transform 1.1. Списъкът е по образеца за януари 2026. Предишният списък, писан преди образците: [requirements.md](requirements.md). Въпросите за потвърждение: [For_Confirmation.md](For_Confirmation.md).
-A working document, 3 December 2026. [English version below](#english).
+Работен документ, 07.12.2026. Какво не дават шестте отчета на счетоводната програма за месечния файл (M), откъде да го вземем и къде се въвежда в SAF-T Transform 1.1. Списъкът е по образеца за януари 2026. Предишният списък, писан преди образците: [requirements.md](requirements.md). Въпросите за потвърждение: [For_Confirmation.md](For_Confirmation.md).
+A working document, 7 December 2026. [English version below](#english).
 
 ## Български
 
@@ -30,7 +30,7 @@ A working document, 3 December 2026. [English version below](#english).
 | 3 | **„Част от група“** (1–5) и при 3 или 4 — крайното предприятие майка | Да | „Клиенти“; крайното предприятие майка — чрез „Заглавна част в Excel“ | Веднъж | Клиентът |
 | 4 | **Банкови сметки на фирмата (IBAN)** | Да, поне една | „Клиенти“. IBAN-ите в имената на сметките 503/504 се добавят при импорта. | Веднъж | Клиентът |
 | 5 | **Действителни собственици** по ЗМИП | Ако има | „Клиенти“ › „Заглавна част в Excel“: попълнете листа и „Зареди заглавна част от Excel“ | Веднъж | Клиентът |
-| 6 | **Адрес на всеки клиент и доставчик:** населено място и държава (улицата по желание) | Да | „Съпоставяне“ › „Контрагенти“ или файл „Контрагенти“ | Веднъж за контрагент; новите всеки месец | Списък на контрагентите от програмата, ако може да се експортира |
+| 6 | **Адрес на всеки клиент и доставчик:** населено място и държава (улицата по желание) | Да | „Регистър на контрагенти“ (общ за всички клиенти, раздел 4), „Съпоставяне“ › „Контрагенти“ или файл „Контрагенти“ | Веднъж за контрагент — регистърът го дава и на другите клиенти; новите всеки месец | Регистърът; проверка във VIES за ДДС номерата от ЕС; списък на контрагентите от програмата, ако може да се експортира |
 | 7 | **ЕИК, ЕГН или ДДС номер** на контрагентите със заместител (999…, „1111111111“) | Желателно; иначе вътрешен код (Q4) | „Контрагенти“ | При поява | Счетоводителят |
 | 8 | **Продукти:** код, описание, стока или услуга, код по КН (за услуги 00000000), мерна единица | Да за всеки ред на фактура. Продукт „0“ е допустим само за разходи и ДМА, които не са стоки. | „Съпоставяне“ › „Продукти“ или файл „Продукти“. Програмата предлага по един продукт за сметка на прихода. | Веднъж; новите при поява | Номенклатурата на стоките в програмата за фактуриране |
 | 9 | **Редове на фактурите:** продукт, количество, мярка, единична цена, разбивка при няколко реда | Да | Файл „Редове на фактурите“ за месеца; или опцията „Количество 1, когато липсва“ (Q3) | Всеки месец | Програмата за фактуриране или касовият апарат |
@@ -50,12 +50,32 @@ A working document, 3 December 2026. [English version below](#english).
 ### 3. Как се попълва в програмата
 1. „Счетоводен софтуер А“ › „Импорт на отчети“: заредете папката с шестте отчета. Клиентът се създава или се разпознава по ЕИК.
 2. „Клиенти“: попълнете данните за фирмата (редове 1–5 по-горе).
-3. „Месечен файл“ › „Създай“: списъкът показва какво липсва (грешки) и какво не е потвърдено (`SA-Q…`).
-4. „Файлове за попълване“: четири Excel файла (Сметки, Контрагенти, Продукти, Редове на фактурите) само с това, което липсва. Попълнете жълтите колони.
-5. „Импорт на попълнени файлове“, после отново „Създай“, докато грешките станат 0.
-6. Прегледайте предупрежденията, запишете XML и го подпишете.
+3. „Месечен файл“ › „Създай“: списъкът показва какво липсва (грешки) и какво не е потвърдено (`SA-Q…`). Лентата „Поправи наведнъж“ над него групира бележките по вид: бутонът на вида показва само тях, а стрелката отваря мястото, където се поправят всички наведнъж.
+4. „Регистър на контрагенти“: държавата и населеното място на контрагентите без адрес (ред 6, раздел 4).
+5. „Файлове за попълване“: четири Excel файла (Сметки, Контрагенти, Продукти, Редове на фактурите) само с това, което липсва. Попълнете жълтите колони.
+6. „Импорт на попълнени файлове“, после отново „Създай“, докато грешките станат 0.
+7. Прегледайте предупрежденията, запишете XML и го подпишете.
 
-### 4. Въпроси за източниците
+### 4. Регистър на контрагенти
+Най-честата грешка в месечния файл е контрагент без населено място или държава. Регистърът пази адреса на всеки контрагент веднъж, за всички клиенти.
+- **Как се пълни:**
+  - от контрагентите на клиентите при всеки запис (регистърът попълва само своите празни полета);
+  - от въведеното във формата „Регистър на контрагенти“;
+  - от проверката във VIES.
+- **Как се ползва:** при импорта, при „Създай“ и при отваряне на формата празните полета на контрагента се попълват от регистъра. Това става, когато съвпада ЕИК, ДДС номер или регистрационен номер (за регистрационния номер — при същата държава или същото име). Съвпадение само по име е предложение и се приема с бутон.
+- **Физическите лица** (с ЕГН или ЛНЧ) не влизат в регистъра.
+- **Поправка в регистъра** се пренася при всички клиенти, чийто контрагент няма собствена стойност.
+- **VIES** (регистърът на ЕС за ДДС номерата):
+  - проверява се само с бутон и само за ДДС номерата от ЕС;
+  - Германия и Испания не дават адрес;
+  - всеки номер се проверява най-много веднъж на 24 часа.
+- **Подсказки за държавата:** по ДДС префикса, по азбуката или по правната форма в името (например ЕООД → BG, Kft → HU). Неясните форми (LLC, Ltd, GmbH, SRL) не дават подсказка.
+- **Червените бутони „ТЕСТ“** (само в тестовите версии): попълват избраните контрагенти с тестова държава и населено място, за да се изпробва месечният файл.
+  - Тестовите стойности не влизат в регистъра.
+  - Месечният файл предупреждава за тях (`SA-B-TEST`).
+  - „ТЕСТ: премахни тестовите“ ги маха.
+
+### 5. Въпроси за източниците
 - [ ] Може ли програмата да експортира списъка на контрагентите с адресите им?
 - [ ] Има ли номенклатура на стоките и услугите с код по КН и мерна единица? В коя програма е?
 - [ ] Откъде могат да дойдат редовете на фактурите (стока, количество, цена)?
@@ -90,7 +110,7 @@ A working document, 3 December 2026. [English version below](#english).
 | 3 | **"Part of a group"** (1–5) and, for 3 or 4, the ultimate parent | Yes | "Clients"; the ultimate parent through "Header to Excel" | Once | The client |
 | 4 | **The company's bank accounts (IBAN)** | Yes, at least one | "Clients". IBANs that appear in the names of accounts 503/504 are added on import. | Once | The client |
 | 5 | **Beneficial owners** under the AML Act | If any | "Clients" › "Header to Excel": fill in the sheet, then "Load header from Excel" | Once | The client |
-| 6 | **The address of every customer and supplier:** city and country (street optional) | Yes | "Mapping" › "Parties" or the parties workbook | Once per party; new ones each month | A party list from the program, if it can export one |
+| 6 | **The address of every customer and supplier:** city and country (street optional) | Yes | "Counterparty register" (shared by all clients, section 4), "Mapping" › "Parties" or the parties workbook | Once per party — the register gives it to the other clients too; new ones each month | The register; a VIES look-up for EU VAT numbers; a party list from the program, if it can export one |
 | 7 | **EIK, EGN or VAT number** of parties with a placeholder (999…, "1111111111") | Recommended; otherwise an internal ID (Q4) | "Parties" | When they appear | The accountant |
 | 8 | **Products:** code, description, goods or service, CN code (00000000 for services), unit of measure | Yes, for every invoice line. Product "0" is allowed only for expenses and for fixed assets that are not goods. | "Mapping" › "Products" or the products workbook. The program suggests one product per revenue account. | Once; new ones when they appear | The goods list of the invoicing program |
 | 9 | **Invoice lines:** product, quantity, unit, unit price, the split when there are several lines | Yes | The month's invoice lines workbook, or the option "Quantity 1 when unknown" (Q3) | Every month | The invoicing program or the till |
@@ -110,12 +130,32 @@ It comes from the reports, with no manual work:
 ### 3. How to fill it in with the program
 1. "Accounting software A" › "Import reports": load the folder with the six reports. The client is created, or recognised by its EIK.
 2. "Clients": fill in the company details (rows 1–5 above).
-3. "Monthly file" › "Build": the list shows what is missing (errors) and what is not confirmed (`SA-Q…`).
-4. "Workbooks to fill in": four Excel workbooks (accounts, parties, products, invoice lines) with only what is missing. Fill in the yellow columns.
-5. "Import filled workbooks", then "Build" again until there are no errors.
-6. Review the warnings, save the XML and sign it.
+3. "Monthly file" › "Build": the list shows what is missing (errors) and what is not confirmed (`SA-Q…`). The "Fix all at once" strip above it groups the findings by kind: a kind's button shows only those, and the arrow opens the place where all of them are fixed at once.
+4. "Counterparty register": the country and city of the parties without an address (row 6, section 4).
+5. "Workbooks to fill in": four Excel workbooks (accounts, parties, products, invoice lines) with only what is missing. Fill in the yellow columns.
+6. "Import filled workbooks", then "Build" again until there are no errors.
+7. Review the warnings, save the XML and sign it.
 
-### 4. Questions about the sources
+### 4. The counterparty register
+The most common error in the monthly file is a party without a city or country. The register keeps each party's address once, for all clients.
+- **How it is filled:**
+  - from the clients' parties on every save (the register only fills its own empty fields);
+  - from what is entered in the "Counterparty register" form;
+  - from the VIES look-up.
+- **How it is used:** on import, on "Build" and when the form opens, a party's empty fields are filled from the register. This happens when the EIK, the VAT number or the registration number matches (for the registration number, with the same country or the same name). A match by name only is a suggestion, accepted with a button.
+- **Natural persons** (with an EGN or LNC) are not added to the register.
+- **A correction in the register** reaches every client whose party has no value of its own.
+- **VIES** (the EU register of VAT numbers):
+  - it is queried only on a click, and only for EU VAT numbers;
+  - Germany and Spain give no address;
+  - each number is checked at most once in 24 hours.
+- **Country hints:** from the VAT prefix, the script, or the legal form in the name (for example ЕООД → BG, Kft → HU). Ambiguous forms (LLC, Ltd, GmbH, SRL) give no hint.
+- **The red "TEST" buttons** (test versions only): they fill the selected parties with a test country and city, to try out the monthly file.
+  - Test values never reach the register.
+  - The monthly file warns about them (`SA-B-TEST`).
+  - "TEST: remove test values" takes them out.
+
+### 5. Questions about the sources
 - [ ] Can the program export the list of parties with their addresses?
 - [ ] Is there a goods and services list with CN codes and units? In which program?
 - [ ] Where can the invoice lines (item, quantity, price) come from?

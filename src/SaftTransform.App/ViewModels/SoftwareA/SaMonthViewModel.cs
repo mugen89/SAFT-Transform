@@ -23,6 +23,75 @@ public sealed record MonthItem(int Year, int Month)
     public override string ToString() => Display;
 }
 
+/// <summary>A kind of finding of the monthly file (<see cref="IssueGroups"/>): its counts and the place it is fixed.</summary>
+public sealed partial class IssueGroupItem : ObservableObject
+{
+    public IssueGroupItem(string group, int errors, int warnings, int parties)
+    {
+        Group = group;
+        Errors = errors;
+        Warnings = warnings;
+        Parties = parties;
+    }
+
+    public string Group { get; }
+
+    public int Errors { get; }
+
+    public int Warnings { get; }
+
+    /// <summary>Parties without an address (the address findings are capped per rule; this is the real number).</summary>
+    public int Parties { get; }
+
+    public string Title => Loc.Get("Grp_" + Group);
+
+    /// <summary>Where the kind is fixed, in full (the tooltip) and short (the button).</summary>
+    public string FixText => Loc.Get("Grp_" + Group + "_Fix");
+
+    public string FixShort => Loc.Get("Grp_" + Group + "_Short");
+
+    /// <summary>The errors (else the warnings) on the chip; the colour says which.</summary>
+    public string Badge => (Errors > 0 ? Errors : Warnings).ToString(System.Globalization.CultureInfo.CurrentCulture);
+
+    public System.Windows.Media.Brush BadgeBrush => Shell.ThemeBrush(Errors > 0 ? "SystemFillColorCriticalBrush" : "SystemFillColorCautionBrush");
+
+    public string Counts
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Errors > 0) parts.Add(Loc.Format(Errors == 1 ? "Grp_Error1" : "Grp_Errors", Errors));
+            if (Warnings > 0) parts.Add(Loc.Format(Warnings == 1 ? "Grp_Warning1" : "Grp_Warnings", Warnings));
+            if (Parties > 0) parts.Add(Loc.Format(Parties == 1 ? "Grp_Party1" : "Grp_Parties", Parties));
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public SymbolRegular Icon => Group switch
+    {
+        IssueGroups.PartyAddress => SymbolRegular.GlobeLocation24,
+        IssueGroups.NraAccount => SymbolRegular.BookNumber24,
+        IssueGroups.Header => SymbolRegular.Building24,
+        IssueGroups.PartyId => SymbolRegular.PersonTag24,
+        IssueGroups.Products => SymbolRegular.BoxMultiple24,
+        IssueGroups.Quantities => SymbolRegular.NumberSymbol24,
+        _ => SymbolRegular.ReceiptMoney24,
+    };
+
+    /// <summary>The findings list shows only this kind.</summary>
+    [ObservableProperty]
+    private bool _isFiltered;
+
+    public void Relocalize()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(FixText));
+        OnPropertyChanged(nameof(FixShort));
+        OnPropertyChanged(nameof(Counts));
+        OnPropertyChanged(nameof(BadgeBrush));
+    }
+}
+
 /// <summary>
 /// Software A, step 3: build the monthly SAF-T file from the reports and the client's data, review the findings,
 /// decide on them (acknowledge, or give the value to use), bring in missing data with the Excel workbooks, and save the XML.
@@ -40,7 +109,11 @@ public sealed partial class SaMonthViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(ClientState.Client)) UpdateSet();
         };
-        Loc.Instance.LanguageChanged += (_, _) => UpdateTexts();
+        Loc.Instance.LanguageChanged += (_, _) =>
+        {
+            UpdateTexts();
+            foreach (var g in Groups) g.Relocalize();
+        };
         IssueList.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(IssueListModel.Selected)) UpdateDecision();
@@ -51,6 +124,9 @@ public sealed partial class SaMonthViewModel : ObservableObject
 
     public IssueListModel IssueList { get; } = new();
 
+    /// <summary>The kinds of findings with a place to fix them, most errors first.</summary>
+    public ObservableCollection<IssueGroupItem> Groups { get; } = new();
+
     public ObservableCollection<MonthItem> Months { get; } = new();
 
     public IReadOnlyList<CodeName> VatCodes => Picklists.VatCodes;
@@ -60,6 +136,7 @@ public sealed partial class SaMonthViewModel : ObservableObject
     [ObservableProperty] private bool _ready;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _hasBuild;
+    [ObservableProperty] private bool _hasGroups;
     [ObservableProperty] private string? _clientText;
     [ObservableProperty] private string? _sourceText;
     [ObservableProperty] private string? _setTitle;
@@ -115,16 +192,98 @@ public sealed partial class SaMonthViewModel : ObservableObject
         if (!HasBuild)
         {
             IssueList.Clear();
+            UpdateGroups(null);
             XmlPath = null;
             UpdateTexts();
             return;
         }
         LoadDecisions();
         IssueList.Set(b!.Build.Issues);
+        UpdateGroups(b);
         XsdValid = b.Build.Xml is null ? null : b.Build.XsdValid;
         CanSave = b.Build.Xml is not null;
         UpdateTexts();
         UpdateDecision();
+    }
+
+    private void UpdateGroups(MonthBuildResult? b)
+    {
+        var filter = IssueList.GroupFilter;
+        foreach (var g in Groups) g.PropertyChanged -= OnGroupChanged;
+        Groups.Clear();
+        if (b is not null)
+            foreach (var (group, issues) in IssueGroups.Split(b.Build.Issues))
+            {
+                var item = new IssueGroupItem(group, issues.Count(i => i.Severity == Severity.Error), issues.Count(i => i.Severity == Severity.Warning),
+                    group == IssueGroups.PartyAddress ? b.Assembled.MissingAddress.Count : 0);
+                // Information only: nothing to fix.
+                if (item.Errors + item.Warnings == 0) continue;
+                item.IsFiltered = group == filter;
+                item.PropertyChanged += OnGroupChanged;
+                Groups.Add(item);
+            }
+        if (filter is not null && Groups.All(g => g.Group != filter)) IssueList.GroupFilter = null;
+        HasGroups = Groups.Count > 0;
+    }
+
+    private void OnGroupChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(IssueGroupItem.IsFiltered) || sender is not IssueGroupItem item) return;
+        if (item.IsFiltered)
+        {
+            foreach (var other in Groups.Where(g => g != item)) other.IsFiltered = false;
+            IssueList.GroupFilter = item.Group;
+        }
+        else if (IssueList.GroupFilter == item.Group) IssueList.GroupFilter = null;
+    }
+
+    /// <summary>Opens the place where a kind of finding is fixed (all of them at once).</summary>
+    [RelayCommand]
+    private async Task FixGroupAsync(IssueGroupItem? item)
+    {
+        if (item is null) return;
+        var w = System.Windows.Application.Current.MainWindow as MainWindow;
+        switch (item.Group)
+        {
+            case IssueGroups.PartyAddress:
+                if (w?.Pages.GetService(typeof(CounterpartiesPage)) is CounterpartiesPage register)
+                {
+                    register.ViewModel.SelectedTab = 0;
+                    register.ViewModel.OnlyThisMonth = register.ViewModel.HasMonth;
+                }
+                Navigator.Go(typeof(CounterpartiesPage));
+                break;
+            case IssueGroups.NraAccount:
+                GoMapping(w, 0, m => m.AccountsToReview = true);
+                break;
+            case IssueGroups.PartyId:
+                GoMapping(w, 1, null);
+                break;
+            case IssueGroups.Products:
+                GoMapping(w, 2, null);
+                break;
+            case IssueGroups.Header:
+                Navigator.Go(typeof(ClientsPage));
+                break;
+            case IssueGroups.Quantities:
+                await ExportWorkbooksAsync();
+                break;
+            default:
+                // Tax codes: decided per document in the panel next to the list.
+                item.IsFiltered = true;
+                IssueList.Selected = IssueList.View.Cast<IssueRow>().FirstOrDefault();
+                break;
+        }
+    }
+
+    private static void GoMapping(MainWindow? w, int tab, Action<SaMappingsViewModel>? set)
+    {
+        if (w?.Pages.GetService(typeof(SaMappingsPage)) is SaMappingsPage page)
+        {
+            page.ViewModel.SelectedTab = tab;
+            set?.Invoke(page.ViewModel);
+        }
+        Navigator.Go(typeof(SaMappingsPage));
     }
 
     private void LoadDecisions()

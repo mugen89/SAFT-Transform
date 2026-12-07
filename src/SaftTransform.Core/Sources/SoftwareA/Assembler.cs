@@ -29,6 +29,10 @@ public sealed class AssembleResult
     public List<InvoiceLineExport> InvoiceLines { get; } = new();
     /// <summary>Accounts whose invoice lines have no product (and may not use "0"), with the number of lines.</summary>
     public Dictionary<string, int> MissingProducts { get; } = new(StringComparer.Ordinal);
+    /// <summary>The parties of the file without a city or country (stored ones have an ID; parties not stored have Id 0).</summary>
+    public List<PartyRecord> MissingAddress { get; } = new();
+    /// <summary>Parties of the month with a country or city put in by the red test buttons (see <see cref="TestValues"/>).</summary>
+    public List<PartyRecord> TestAddress { get; } = new();
 }
 
 /// <summary>
@@ -90,6 +94,7 @@ public static class Assembler
         /// <summary>Rules still in question (<see cref="OpenQuestions"/>) and what each one decided in this file.</summary>
         private readonly Dictionary<string, List<string>> _open = new(StringComparer.Ordinal);
         private readonly HashSet<string> _noAddress = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _testAddress = new(StringComparer.Ordinal);
         private readonly SortedSet<string> _unknownProducts = new(StringComparer.OrdinalIgnoreCase);
         private int _missingQuantity;
         private readonly Dictionary<string, List<JournalArticle>> _lots;
@@ -401,7 +406,8 @@ public static class Assembler
 
         private CompanyInfo CompanyOf(PartyRecord p, string id)
         {
-            if (string.IsNullOrWhiteSpace(p.City) || string.IsNullOrWhiteSpace(p.Country)) _noAddress.Add(p.Name);
+            if ((string.IsNullOrWhiteSpace(p.City) || string.IsNullOrWhiteSpace(p.Country)) && _noAddress.Add(p.Name)) _result.MissingAddress.Add(p);
+            if (TestValues.Has(p) && _testAddress.Add(p.Name)) _result.TestAddress.Add(p);
             var code = id.Length > 4 && id.StartsWith("14", StringComparison.Ordinal) ? id[4..] : id.Length > 2 ? id[2..] : id;
             var c = new CompanyInfo
             {
@@ -1225,8 +1231,12 @@ public static class Assembler
                     $"{ledgerParties.Count} parties of the VAT ledgers are not stored for the client: {ReportReader.Examples(ledgerParties, 10)}.");
             if (_noAddress.Count > 0)
                 Issues.Warning("SA-B-PARTY-ADDR",
-                    $"{_noAddress.Count} контрагенти са без населено място или държава (задължителни в SAF-T): {ReportReader.Examples(_noAddress, 10)}. Попълнете ги в „Съпоставяне“ › „Контрагенти“ или чрез файла за контрагенти.",
-                    $"{_noAddress.Count} parties have no city or country (required in SAF-T): {ReportReader.Examples(_noAddress, 10)}. Fill them in under 'Mapping' › 'Parties' or with the parties workbook.");
+                    $"{_noAddress.Count} контрагенти са без населено място или държава (задължителни в SAF-T): {ReportReader.Examples(_noAddress, 10)}. Попълнете ги в „Регистър на контрагенти“ — веднъж за всички клиенти — или в „Съпоставяне“ › „Контрагенти“.",
+                    $"{_noAddress.Count} parties have no city or country (required in SAF-T): {ReportReader.Examples(_noAddress, 10)}. Fill them in under 'Counterparty register' — once for all clients — or under 'Mapping' › 'Parties'.");
+            if (_testAddress.Count > 0)
+                Issues.Warning("SA-B-TEST",
+                    $"{_testAddress.Count} контрагенти са с тестови държава или населено място (червените бутони „ТЕСТ“): {ReportReader.Examples(_testAddress, 10)}. Файлът е само за проба — заменете ги с истинските или ги премахнете в „Регистър на контрагенти“.",
+                    $"{_testAddress.Count} parties have a test country or city (the red TEST buttons): {ReportReader.Examples(_testAddress, 10)}. The file is for trying out only — replace them with the real ones or remove them under 'Counterparty register'.");
             if (_internalIds.Count > 0)
                 Issues.Info("SA-B-PARTY-INT",
                     $"{_internalIds.Count} контрагенти нямат ЕИК, ЕГН или ДДС номер и се подават с вътрешен код (15…/14…): {ReportReader.Examples(_internalIds, 10)}.",

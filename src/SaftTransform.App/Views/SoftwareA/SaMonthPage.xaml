@@ -28,6 +28,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -142,8 +143,34 @@
             <ui:Button Command="{Binding ExportIssuesCommand}" Content="{l:Tr Val_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
         </WrapPanel>
 
+        <!--  The most common findings by kind, each with the place where all of them are fixed  -->
+        <DockPanel Grid.Row="5" Margin="0,0,10,4" Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}">
+            <ui:TextBlock Margin="0,7,12,0" VerticalAlignment="Top" DockPanel.Dock="Left" FontTypography="BodyStrong" Text="{l:Tr SaMonth_Groups}" ToolTip="{l:Tr SaMonth_GroupsTip}" />
+            <ItemsControl ItemsSource="{Binding Groups}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,14,6" Orientation="Horizontal">
+                            <ToggleButton Padding="10,5" IsChecked="{Binding IsFiltered}" ToolTip="{Binding Counts}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Margin="0,0,6,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="{Binding Icon}" />
+                                    <TextBlock Text="{Binding Title}" />
+                                    <TextBlock Margin="6,0,0,0" Foreground="{Binding BadgeBrush}" Text="{Binding Badge}" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ui:Button Margin="4,0,0,0" Padding="8,5" Appearance="Primary" Command="{Binding DataContext.FixGroupCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="{Binding FixShort}" Icon="{ui:SymbolIcon ArrowRight24}" ToolTip="{Binding FixText}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DockPanel>
+
         <!--  Findings and decisions  -->
-        <Grid Grid.Row="5" Margin="0,0,10,0" Visibility="{Binding HasBuild, Converter={StaticResource BoolToVisibility}}">
+        <Grid Grid.Row="6" Margin="0,0,10,0" Visibility="{Binding HasBuild, Converter={StaticResource BoolToVisibility}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -168,7 +195,7 @@
         </Grid>
 
         <!--  Empty state  -->
-        <StackPanel Grid.Row="5" Margin="0,40,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding HasBuild, Converter={StaticResource BoolToCollapsed}}">
+        <StackPanel Grid.Row="6" Margin="0,40,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding HasBuild, Converter={StaticResource BoolToCollapsed}}">
             <ui:SymbolIcon HorizontalAlignment="Center" FontSize="56" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="CalendarLtr24" />
             <ui:TextBlock Margin="0,12,0,4" HorizontalAlignment="Center" FontTypography="Subtitle" Text="{l:Tr SaMonth_EmptyTitle}" />
             <ui:TextBlock MaxWidth="600" HorizontalAlignment="Center" Style="{StaticResource Muted}" Text="{l:Tr SaMonth_EmptyText}" TextAlignment="Center" TextWrapping="Wrap" />

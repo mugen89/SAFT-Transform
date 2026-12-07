@@ -7,12 +7,14 @@ namespace SaftTransform.Core.Storage;
 
 /// <summary>
 /// The client database (SQLite): clients with their header data, and per client the account map, parties and how they
-/// appear in the reports, products, decisions about findings, imported invoice-line details and the import history.
+/// appear in the reports, products, decisions about findings, imported invoice-line details and the import history;
+/// and the counterparty register shared by all clients (ClientDb.Registry.cs).
 /// It lives in a "Data" folder next to the program, so the program and its data can be copied together.
 /// </summary>
-public sealed class ClientDb
+public sealed partial class ClientDb
 {
-    public const int SchemaVersion = 1;
+    /// <summary>1: clients and their data. 2: the shared counterparty register and the parties' link to it.</summary>
+    public const int SchemaVersion = 2;
     public const string FileName = "SaftTransform.db";
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
@@ -179,6 +181,7 @@ public sealed class ClientDb
                     PRIMARY KEY (client_id, side, doc_number, doc_date, line_no));
                 """, tx);
         }
+        if (version < 2) CreateRegistry(c, tx);
         Exec(c, $"PRAGMA user_version = {SchemaVersion}", tx);
         tx.Commit();
     }
@@ -315,40 +318,57 @@ public sealed class ClientDb
     public List<PartyRecord> Parties(long clientId)
     {
         using var c = Open();
-        using var cmd = Cmd(c, """
-            SELECT id, name, registration, vat, country, city, street, postal_code, saft_id, related, internal_code, confirmed, notes, currency
-            FROM parties WHERE client_id = $c ORDER BY name COLLATE NOCASE
-            """, ("$c", clientId));
+        return Parties(c, null, clientId);
+    }
+
+    private static string PartyColumns(string alias) => string.Join(", ",
+        new[] { "id", "name", "registration", "vat", "country", "city", "street", "postal_code", "saft_id", "related", "internal_code", "confirmed", "notes", "currency", "registry_id" }
+            .Select(col => alias + col));
+
+    private static List<PartyRecord> Parties(SqliteConnection c, SqliteTransaction? tx, long clientId)
+    {
+        using var cmd = Cmd(c, $"SELECT {PartyColumns("")} FROM parties WHERE client_id = $c ORDER BY name COLLATE NOCASE", ("$c", clientId));
+        cmd.Transaction = tx;
         using var r = cmd.ExecuteReader();
         var list = new List<PartyRecord>();
-        while (r.Read())
-            list.Add(new PartyRecord
-            {
-                Id = r.GetInt64(0), Name = r.GetString(1), Registration = r.GetString(2), Vat = r.GetString(3), Country = r.GetString(4), City = r.GetString(5),
-                Street = r.GetString(6), PostalCode = r.GetString(7), SaftId = r.GetString(8), Related = r.GetString(9), InternalCode = r.GetString(10),
-                Confirmed = r.GetInt64(11) != 0, Notes = r.GetString(12), Currency = r.GetString(13),
-            });
+        while (r.Read()) list.Add(ReadParty(r, 0));
         return list;
     }
 
-    /// <summary>Inserts (Id = 0) or updates the party and returns its ID.</summary>
+    /// <summary>A party from the columns of <see cref="PartyColumns"/>, starting at column <paramref name="at"/>.</summary>
+    private static PartyRecord ReadParty(SqliteDataReader r, int at) => new()
+    {
+        Id = r.GetInt64(at), Name = r.GetString(at + 1), Registration = r.GetString(at + 2), Vat = r.GetString(at + 3), Country = r.GetString(at + 4),
+        City = r.GetString(at + 5), Street = r.GetString(at + 6), PostalCode = r.GetString(at + 7), SaftId = r.GetString(at + 8), Related = r.GetString(at + 9),
+        InternalCode = r.GetString(at + 10), Confirmed = r.GetInt64(at + 11) != 0, Notes = r.GetString(at + 12), Currency = r.GetString(at + 13),
+        RegistryId = r.IsDBNull(at + 14) ? null : r.GetInt64(at + 14),
+    };
+
+    /// <summary>Inserts (Id = 0) or updates the party and returns its ID; the shared counterparty register learns from it.</summary>
     public long SaveParty(long clientId, PartyRecord p)
     {
         using var c = Open();
-        return SaveParty(c, null, clientId, p);
+        using var tx = c.BeginTransaction();
+        if (SaveParty(c, tx, clientId, p)) Learn(c, tx, LoadIndex(c, tx), clientId, p);
+        tx.Commit();
+        return p.Id;
     }
 
-    /// <summary>Saves several parties in one transaction.</summary>
+    /// <summary>Saves several parties in one transaction; the shared counterparty register learns from them.</summary>
     public void SaveParties(long clientId, IEnumerable<PartyRecord> parties)
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
-        foreach (var p in parties) SaveParty(c, tx, clientId, p);
+        var index = LoadIndex(c, tx);
+        foreach (var p in parties)
+            if (SaveParty(c, tx, clientId, p)) Learn(c, tx, index, clientId, p);
         tx.Commit();
     }
 
-    private static long SaveParty(SqliteConnection c, SqliteTransaction? tx, long clientId, PartyRecord p)
+    /// <summary>Inserts or updates the party; false when the party belongs to another client (nothing written).</summary>
+    private static bool SaveParty(SqliteConnection c, SqliteTransaction? tx, long clientId, PartyRecord p)
     {
+        TestValues.Tidy(p);
         var args = new (string, object?)[]
         {
             ("$c", clientId), ("$n", p.Name.Trim()), ("$reg", p.Registration.Trim()), ("$vat", p.Vat.Trim().ToUpperInvariant()), ("$cty", p.Country.Trim().ToUpperInvariant()),
@@ -365,6 +385,7 @@ public sealed class ClientDb
                 """, args);
             ins.Transaction = tx;
             p.Id = Convert.ToInt64(ins.ExecuteScalar(), CultureInfo.InvariantCulture);
+            return true;
         }
         else
         {
@@ -374,9 +395,8 @@ public sealed class ClientDb
                 WHERE id = $id AND client_id = $c
                 """, args);
             upd.Transaction = tx;
-            upd.ExecuteNonQuery();
+            return upd.ExecuteNonQuery() > 0;
         }
-        return p.Id;
     }
 
     public void DeleteParty(long clientId, long partyId)

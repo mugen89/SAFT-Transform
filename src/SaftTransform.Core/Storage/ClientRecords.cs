@@ -111,6 +111,12 @@ public sealed class PartyRecord
     public string Currency { get; set; } = "";
     public bool Confirmed { get; set; }
     public string Notes { get; set; } = "";
+    /// <summary>The entry of the shared counterparty register the party is linked to (set when the party is saved).</summary>
+    public long? RegistryId { get; set; }
+
+    public bool HasAddress => Country.Trim().Length > 0 && City.Trim().Length > 0;
+
+    public PartyRecord Copy() => (PartyRecord)MemberwiseClone();
 
     public override string ToString() => Name;
 }

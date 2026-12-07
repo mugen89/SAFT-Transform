@@ -65,7 +65,7 @@ public sealed class ClientDbTests : IDisposable
             using var r = cmd.ExecuteReader();
             while (r.Read()) tables.Add(r.GetString(0));
         }
-        Assert.Equal(new[] { "accounts", "clients", "imports", "invoice_lines", "parties", "party_keys", "products", "resolutions" }, tables);
+        Assert.Equal(new[] { "accounts", "clients", "imports", "invoice_lines", "parties", "party_keys", "products", "registry", "registry_keys", "resolutions" }, tables);
 
         var id = NewClient(db).Id;
         var reopened = new ClientDb(DbPath);
@@ -76,7 +76,7 @@ public sealed class ClientDbTests : IDisposable
     public void Database_of_a_newer_program_is_refused()
     {
         _ = new ClientDb(DbPath);
-        Scalar("PRAGMA user_version = 2");
+        Scalar($"PRAGMA user_version = {ClientDb.SchemaVersion + 1}");
 
         var ex = Assert.Throws<InvalidOperationException>(() => new ClientDb(DbPath));
         Assert.Contains("newer version", ex.Message);

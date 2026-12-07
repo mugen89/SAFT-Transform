@@ -93,6 +93,7 @@ public static class Screenshots
             await GuideShot(w, folder, "dark_guide");
             await Shot(w, typeof(SaMonthPage), folder, "dark_sa_month");
             await Shot(w, typeof(SaMappingsPage), folder, "dark_sa_mapping");
+            await Shot(w, typeof(CounterpartiesPage), folder, "dark_register");
             Themes.Apply(originalTheme, w, w.WindowBackdropType);
             Loc.Instance.SetLanguage(originalLanguage);
             AppSettings.Current.LastClientId = originalClient;
@@ -137,6 +138,14 @@ public static class Screenshots
         month.ViewModel.IssueList.Selected = rows.FirstOrDefault(r => r.Issue.Key is not null && r.Severity == Severity.Warning)
                                              ?? rows.FirstOrDefault(r => r.Issue.Key is not null);
         await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14_sa_month");
+
+        // The counterparty register: the client's parties without an address, then the register shared by all clients.
+        var register = (CounterpartiesPage)w.Pages.GetService(typeof(CounterpartiesPage))!;
+        register.ViewModel.SelectedTab = 0;
+        await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_15_register_fill");
+        register.ViewModel.SelectedTab = 1;
+        await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_16_register");
+        register.ViewModel.SelectedTab = 0;
     }
 
     /// <summary>A few typical mistakes, so the validation page has something to show.</summary>
