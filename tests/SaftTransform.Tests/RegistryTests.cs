@@ -545,5 +545,9 @@ public sealed class RegistryTests : IDisposable
         Assert.Equal(IssueGroups.NraAccount, IssueGroups.Of(I("REQ", "Alpha Trade LLC", "AccountID")));
         Assert.Equal(IssueGroups.TaxCodes, IssueGroups.Of(I("SA-B-INV-COLS", key: Assembler.TaxDecisionKey(true, "12", new DateOnly(2026, 1, 5)))));
         Assert.Equal(IssueGroups.Other, IssueGroups.Of(I("GL-BALANCE")));
+        // The invoice lines' required fields: the product with the products, quantity and price with the quantities.
+        Assert.Equal(IssueGroups.Products, IssueGroups.Of(I("REQ", SoftwareADemo.JournalFile, "ProductCode")));
+        Assert.Equal(IssueGroups.Quantities, IssueGroups.Of(I("REQ", SoftwareADemo.JournalFile, "Quantity")));
+        Assert.Equal(IssueGroups.Quantities, IssueGroups.Of(I("REQ", SoftwareADemo.SalesLedgerFile, "UnitPrice")));
     }
 }

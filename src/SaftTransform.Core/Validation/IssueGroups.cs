@@ -31,6 +31,34 @@ public static class IssueGroups
     private static readonly HashSet<string> AddressFields = new(StringComparer.Ordinal) { "City", "Country", "BillingCity", "BillingCountry" };
     private static readonly HashSet<string> HeaderSheets = new(StringComparer.Ordinal) { "Header", "Owners", "UltimateOwners" };
     private static readonly HashSet<string> PartySheets = new(StringComparer.Ordinal) { "Customers", "Suppliers" };
+    private static readonly HashSet<string> ProductFields = new(StringComparer.Ordinal) { "ProductCode", "ProductCommodityCode", "UOMBase", "UOMStandard", "UnitOfMeasure" };
+    private static readonly HashSet<string> QuantityFields = new(StringComparer.Ordinal) { "Quantity", "UnitPrice" };
+
+    /// <summary>The kind's name, as the monthly file shows it.</summary>
+    public static (string Bg, string En) Title(string group) => group switch
+    {
+        PartyAddress => ("Адреси на контрагенти", "Party addresses"),
+        NraAccount => ("Сметки по сметкоплана на НАП", "NRA chart accounts"),
+        Header => ("Данни на фирмата", "Company data"),
+        PartyId => ("Идентификация на контрагенти", "Party identification"),
+        Products => ("Продукти и мерни единици", "Products and units"),
+        Quantities => ("Количества във фактурите", "Invoice quantities"),
+        TaxCodes => ("Данъчни кодове на документи", "Document tax codes"),
+        _ => ("Други", "Other"),
+    };
+
+    /// <summary>Where all findings of the kind are fixed.</summary>
+    public static (string Bg, string En) FixedIn(string group) => group switch
+    {
+        PartyAddress => ("Регистър на контрагенти", "Counterparty register"),
+        NraAccount => ("Съпоставяне › Сметки", "Mapping › Accounts"),
+        Header => ("Клиенти — данни на фирмата", "Clients — company data"),
+        PartyId => ("Съпоставяне › Контрагенти", "Mapping › Parties"),
+        Products => ("Съпоставяне › Продукти", "Mapping › Products"),
+        Quantities => ("Файлове за попълване (редовете на фактурите)", "Workbooks to fill in (the invoice lines)"),
+        TaxCodes => ("Решение по всеки документ", "A decision per document"),
+        _ => ("По бележката", "Per finding"),
+    };
 
     /// <summary>The group of a finding, or <see cref="Other"/>.</summary>
     public static string Of(Issue i)
@@ -45,8 +73,9 @@ public static class IssueGroups
         if (code is "SA-B-PARTY-INT" or "SA-B-PARTY-LINK" or "SA-B-INV-PARTY" or "PARTY-ID" or "PARTY-CHK" or "PARTY-MF" or "PARTY-REG" or "VAT-PREFIX" or "VAT-BG" or "VAT-EIK" or "VAT-EL")
             return PartyId;
         if (code is "SA-B-PRODUCT" or "SA-B-PRODUCT-CODE" or "INVL-PRD" or "UOM-MISSING" or "UOM-NOM" || code.StartsWith("PRD-", StringComparison.Ordinal) ||
-            code.StartsWith("CN-", StringComparison.Ordinal)) return Products;
-        if (code is "SA-B-QTY" or "INVL-PRICE") return Quantities;
+            code.StartsWith("CN-", StringComparison.Ordinal) || (code is "REQ" or "XSD" && i.Field is { } pf && ProductFields.Contains(pf))) return Products;
+        // The invoice lines' quantity and price: the reports do not have them (imported lines, or "quantity 1 when unknown").
+        if (code is "SA-B-QTY" or "INVL-PRICE" || (code is "REQ" or "XSD" && i.Field is { } qf && QuantityFields.Contains(qf))) return Quantities;
         if (i.Key?.StartsWith("SA-B-TAX|", StringComparison.Ordinal) == true) return TaxCodes;
         return Other;
     }

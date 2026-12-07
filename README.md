@@ -129,7 +129,7 @@ saft certs | import | validate-xml | extract-reference
 
 # exports of the accounting software
 saft source-check <folder | report.xls ...>                     check the reports and the reports against each other
-saft source-build <folder> --month <yyyy-MM> [--db <file.db>] [--out <folder>] [--workbooks <folder>] [--allow-errors]
+saft source-build <folder> --month <yyyy-MM> [--db <file.db>] [--out <folder>] [--workbooks <folder>] [--log <file.md>] [--allow-errors]
                                                                  import into the client database, assemble the month, build the XML
 saft client-import <workbook.xlsx ...> --client <EIK>           import filled workbooks
 ```

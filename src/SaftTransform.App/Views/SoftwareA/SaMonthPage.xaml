@@ -140,7 +140,8 @@
             <ui:Button Margin="0,0,8,0" Command="{Binding ImportWorkbooksCommand}" Content="{l:Tr SaMonth_ImportWorkbooks}" Icon="{ui:SymbolIcon ArrowImport24}" />
             <ui:Button Margin="0,0,8,0" Command="{Binding GoMappingsCommand}" Content="{l:Tr Nav_SaMappings}" Icon="{ui:SymbolIcon ArrowSwap24}" />
             <ui:Button Margin="0,0,8,0" Command="{Binding ExportExcelCommand}" Content="{l:Tr SaMonth_ExportExcel}" Icon="{ui:SymbolIcon DocumentTable24}" ToolTip="{l:Tr SaMonth_ExportExcelTip}" />
-            <ui:Button Command="{Binding ExportIssuesCommand}" Content="{l:Tr Val_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
+            <ui:Button Margin="0,0,8,0" Command="{Binding ExportIssuesCommand}" Content="{l:Tr Val_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
+            <ui:Button Command="{Binding ExportLogCommand}" Content="{l:Tr SaMonth_Log}" Icon="{ui:SymbolIcon DocumentText24}" ToolTip="{l:Tr SaMonth_LogTip}" />
         </WrapPanel>
 
         <!--  The most common findings by kind, each with the place where all of them are fixed  -->

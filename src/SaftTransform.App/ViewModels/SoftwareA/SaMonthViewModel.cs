@@ -496,6 +496,60 @@ public sealed partial class SaMonthViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Writes the issue log for analysis (Markdown): the findings by kind and by code, the parties without an address, the
+    /// invoice lines and products, the decisions and every finding. Names and numbers are hidden unless the box is cleared.
+    /// The file's path goes to the clipboard, ready to be pasted where the log is shared.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportLogAsync()
+    {
+        var b = SaState.Current.Build;
+        if (b is null || Client is not { } client) return;
+        var mask = new System.Windows.Controls.CheckBox { Content = Loc.Get("SaMonth_LogMask"), IsChecked = true, Margin = new System.Windows.Thickness(0, 14, 0, 0) };
+        var box = new MessageBox
+        {
+            Title = Loc.Get("SaMonth_LogTitle"),
+            Content = new System.Windows.Controls.StackPanel
+            {
+                MaxWidth = 540,
+                Children =
+                {
+                    new System.Windows.Controls.TextBlock { Text = Loc.Get("SaMonth_LogText"), TextWrapping = System.Windows.TextWrapping.Wrap },
+                    mask,
+                    new System.Windows.Controls.TextBlock
+                    {
+                        Text = Loc.Get("SaMonth_LogMaskNote"), TextWrapping = System.Windows.TextWrapping.Wrap, Opacity = 0.75, Margin = new System.Windows.Thickness(28, 4, 0, 0),
+                    },
+                },
+            },
+            PrimaryButtonText = Loc.Get("SaMonth_LogSave"),
+            CloseButtonText = Loc.Get("Common_Cancel"),
+            IsSecondaryButtonEnabled = false,
+        };
+        if (await box.ShowDialogAsync() != MessageBoxResult.Primary) return;
+        var hide = mask.IsChecked == true;
+        var now = DateTime.Now;
+        var path = Shell.SaveFile(Shell.MarkdownFilter, IssueLog.FileName(b, hide, now), null, OutputFolder());
+        if (path is null) return;
+        try
+        {
+            var options = new IssueLogOptions
+            {
+                Mask = hide, Bulgarian = Loc.Instance.IsBulgarian, Created = now, Registry = ClientState.Current.Db.RegistryMatches(client.Id, allowWeak: true),
+            };
+            await File.WriteAllTextAsync(path, IssueLog.Write(b, options), new System.Text.UTF8Encoding(false));
+            try { System.Windows.Clipboard.SetText(path); }
+            catch (Exception ex) { App.Log(ex); }
+            Notifier.Success(Loc.Get("SaMonth_LogSaved"), Loc.Format("SaMonth_LogSavedText", Path.GetFileName(path)));
+            Shell.ShowInFolder(path);
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
     /// <summary>Writes the four mini workbooks (accounts, parties, products, the month's invoice lines) to a folder.</summary>
     [RelayCommand]
     private async Task ExportWorkbooksAsync()

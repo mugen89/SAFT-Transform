@@ -50,12 +50,19 @@ group in the app, so the programs stay apart.
    - Missing data goes in through the workbooks.
    - The XML is written to the client's output folder (else the general setting, else the reports' folder) and
      handed to *Build & sign* for signing.
+   - *Log for analysis* (`IssueLog.cs`) writes the findings to a Markdown file for working out how to resolve them:
+     counts by kind and by code, the parties without an address with what their own data says (kind of number,
+     VAT prefix, legal form, script, country hint, register match), the invoice lines by account and product, the
+     decisions and every finding. By default `LogMasker` hides names and numbers: parties become `P-<record>`, their
+     numbers `#P-…` and `BG#P-…`, and the company `[фирмата]`; IBANs, e-mail addresses, VAT numbers and valid EGN,
+     LNC and EIK numbers are hidden by pattern. Amounts, accounts, dates, document numbers and placeholders stay.
 
 CLI (same code path):
 
 ```
 saft source-build <folder | report.xls ...> --month <yyyy-MM> [--db <file.db>] [--client <EIK>] [--out <folder>]
-                  [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--allow-errors] [--summary] [--lang en]
+                  [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--log <file.md> [--no-mask]]
+                  [--allow-errors] [--summary] [--lang en]
 saft client-import <workbook.xlsx ...> --client <EIK> [--db <file.db>] [--lang en]
 ```
 

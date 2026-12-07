@@ -706,6 +706,21 @@ public static class Strings
             "Целият файл в Excel шаблона на програмата — за преглед или ръчни корекции",
             "The whole file in the program's Excel template — for review or manual corrections"),
         ["SaMonth_Exported"] = ("Записано в Excel", "Written to Excel"),
+        ["SaMonth_Log"] = ("Дневник за анализ", "Log for analysis"),
+        ["SaMonth_LogTip"] = (
+            "Бележките в текстов файл (Markdown): обобщение по вид и по код, контрагентите без адрес, продуктите — за обсъждане как да се решат",
+            "The findings in a text file (Markdown): a summary by kind and by code, the parties without an address, the products — to discuss how to resolve them"),
+        ["SaMonth_LogTitle"] = ("Дневник на бележките за анализ", "Issue log for analysis"),
+        ["SaMonth_LogText"] = (
+            "Файлът съдържа обобщение на бележките по вид и по код, контрагентите без населено място или държава (какво казват собствените им данни), редовете на фактурите по сметки и продукти, решенията и всички бележки.",
+            "The file has a summary of the findings by kind and by code, the parties without a city or country (what their own data says), the invoice lines by account and product, the decisions and every finding."),
+        ["SaMonth_LogMask"] = ("Скрий имената и номерата (ЕИК, ЕГН, ДДС номера, IBAN, e-mail)", "Hide the names and numbers (EIK, EGN, VAT numbers, IBAN, e-mail)"),
+        ["SaMonth_LogMaskNote"] = (
+            "Контрагентите се появяват като P-12 (номерът на записа им в базата). Сумите, сметките, датите и номерата на документите остават. Прегледайте файла, преди да го изпратите.",
+            "Parties appear as P-12 (the number of their record in the database). Amounts, accounts, dates and document numbers stay. Look through the file before sending it."),
+        ["SaMonth_LogSave"] = ("Запиши…", "Save…"),
+        ["SaMonth_LogSaved"] = ("Дневникът е записан", "The log is saved"),
+        ["SaMonth_LogSavedText"] = ("{0} — пътят до файла е копиран.", "{0} — the file's path is copied."),
         ["SaMonth_Decision"] = ("Решение", "Decision"),
         ["SaMonth_DecisionHint"] = (
             "„Прието“ запазва бележката като информация за следващите месеци. Решението се пази при клиента.",

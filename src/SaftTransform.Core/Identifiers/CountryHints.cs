@@ -122,6 +122,16 @@ public static class CountryHints
     /// <summary>Cyrillic letters Bulgarian does not have: a name with them is not Bulgarian (Serbian, Macedonian, Russian …).</summary>
     private const string NotBulgarian = "јЈљЉњЊџЏѓЃќЌѕЅћЋђЂїЇєЄґҐіІўЎыЫэЭёЁ";
 
+    /// <summary>Forms many countries use: they suggest no country, but <see cref="LegalForm"/> names them.</summary>
+    private static readonly (string Form, Where Where)[] SharedForms =
+    {
+        ("LLC", Where.End), ("LTD", Where.End), ("LIMITED", Where.End), ("INC", Where.End), ("CORP", Where.End), ("PLC", Where.End),
+        ("LLP", Where.End), ("GMBH", Where.End), ("AG", Where.End), ("KG", Where.End), ("SRL", Where.End), ("SARL", Where.End),
+        ("SAS", Where.End), ("SA", Where.End), ("SPA", Where.End), ("SRO", Where.End), ("DOO", Where.End), ("BV", Where.End),
+        ("NV", Where.End), ("AB", Where.End), ("AS", Where.End), ("JSC", Where.StartOrEnd), ("LTDA", Where.End),
+        ("OOO", Where.StartOrEnd), ("ООО", Where.StartOrEnd), ("ЗАО", Where.StartOrEnd), ("ОАО", Where.StartOrEnd), ("АО", Where.StartOrEnd),
+    };
+
     private static CountryHint? FromLegalForm(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
@@ -129,19 +139,39 @@ public static class CountryHints
         if (words.Count < 2) return null;
         foreach (var (form, country, where) in Forms)
         {
-            var f = form.Split(' ');
-            if (f.Length >= words.Count) continue;
-            var found = where switch
-            {
-                Where.Anywhere => Enumerable.Range(0, words.Count - f.Length + 1).Any(i => At(words, f, i)),
-                Where.StartOrEnd => At(words, f, 0) || At(words, f, words.Count - f.Length),
-                _ => At(words, f, words.Count - f.Length),
-            };
-            if (!found) continue;
+            if (!Has(words, form, where)) continue;
             if (country == "BG" && name.Any(NotBulgarian.Contains)) continue;
             return new CountryHint(country, $"правна форма „{form}“", $"legal form '{form}'");
         }
         return null;
+    }
+
+    /// <summary>
+    /// The legal form in a name, written as <see cref="Words"/> writes it ("ЕООД", "LLC", "GMBH", "SP Z OO"): one a single
+    /// country uses or one many do; null when the name shows none.
+    /// </summary>
+    public static string? LegalForm(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var words = Words(name);
+        if (words.Count < 2) return null;
+        foreach (var (form, _, where) in Forms)
+            if (Has(words, form, where)) return form;
+        foreach (var (form, where) in SharedForms)
+            if (Has(words, form, where)) return form;
+        return null;
+    }
+
+    private static bool Has(List<string> words, string form, Where where)
+    {
+        var f = form.Split(' ');
+        if (f.Length >= words.Count) return false;
+        return where switch
+        {
+            Where.Anywhere => Enumerable.Range(0, words.Count - f.Length + 1).Any(i => At(words, f, i)),
+            Where.StartOrEnd => At(words, f, 0) || At(words, f, words.Count - f.Length),
+            _ => At(words, f, words.Count - f.Length),
+        };
     }
 
     private static bool At(List<string> words, string[] form, int i) =>

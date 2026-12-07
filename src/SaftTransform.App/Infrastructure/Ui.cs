@@ -51,6 +51,7 @@ public static class Shell
     public const string SourceFilter = "SAF-T (*.xlsx;*.xlsm;*.xml)|*.xlsx;*.xlsm;*.xml|Excel (*.xlsx;*.xlsm)|*.xlsx;*.xlsm|XML (*.xml)|*.xml";
     public const string ExcelFilter = "Excel (*.xlsx)|*.xlsx";
     public const string XmlFilter = "XML (*.xml)|*.xml";
+    public const string MarkdownFilter = "Markdown (*.md)|*.md|Text (*.txt)|*.txt";
     public const string SignatureFilter = "CAdES (*.p7s;*.p7m)|*.p7s;*.p7m";
     public const string PfxFilter = "PKCS#12 (*.pfx;*.p12)|*.pfx;*.p12";
 

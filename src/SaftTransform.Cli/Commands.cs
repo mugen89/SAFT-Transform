@@ -81,10 +81,12 @@ internal static class Commands
                   Read exports of the accounting software (charts of accounts, trial balance, journal, VAT ledgers),
                   check each report and the reports against each other, and list what was found.
               saft source-build <folder | report.xls ...> --month <yyyy-MM> [--db <file.db>] [--client <EIK>] [--out <folder>]
-                               [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--allow-errors] [--summary] [--lang en]
+                               [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--log <file.md> [--no-mask]]
+                               [--allow-errors] [--summary] [--lang en]
                   Import the exports into the client database (the client is created from --client or the chart's EIK),
                   store the suggested account and party mapping, assemble the month and build the SAF-T XML.
                   --workbooks writes the mini workbooks (accounts, parties, products, the month's invoice lines) to fill in.
+                  --log writes the issue log for analysis (Markdown); names and numbers are hidden unless --no-mask.
               saft client-import <workbook.xlsx ...> --client <EIK> [--db <file.db>] [--lang en]
                   Import filled mini workbooks into the client database (the kind is recognised by the sheets).
               saft extract-reference <Structure_Definition.xlsx> [out.json.gz]
@@ -155,7 +157,7 @@ internal static class Commands
 
     private static bool Flag(string[] args, string name) => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-    private static readonly string[] ValueOptions = { "--issues", "--thumbprint", "--pfx", "--password", "--lang", "--xml", "--month", "--db", "--client", "--out", "--excel", "--workbooks" };
+    private static readonly string[] ValueOptions = { "--issues", "--thumbprint", "--pfx", "--password", "--lang", "--xml", "--month", "--db", "--client", "--out", "--excel", "--workbooks", "--log" };
 
     private static IEnumerable<string> Positional(string[] args)
     {
@@ -243,7 +245,7 @@ internal static class Commands
     private static int SourceBuild(string[] args)
     {
         var pos = Positional(args).ToList();
-        const string usage = "Usage: saft source-build <folder | report.xls ...> --month <yyyy-MM> [--db <file.db>] [--client <EIK>] [--out <folder>] [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--allow-errors] [--summary] [--lang en]";
+        const string usage = "Usage: saft source-build <folder | report.xls ...> --month <yyyy-MM> [--db <file.db>] [--client <EIK>] [--out <folder>] [--excel <out.xlsx>] [--issues <report.xlsx>] [--workbooks <folder>] [--log <file.md> [--no-mask]] [--allow-errors] [--summary] [--lang en]";
         if (pos.Count < 1 || Option(args, "--month") is not { } monthText ||
             !DateOnly.TryParseExact(monthText + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var month))
             throw new ArgumentException(usage);
@@ -285,6 +287,13 @@ internal static class Commands
         if (Option(args, "--workbooks") is { } workbooks)
             foreach (var path in SourceWorkflow.ExportWorkbooks(db, client.Id, built, workbooks))
                 Console.WriteLine($"Mini workbook -> {path}");
+        if (Option(args, "--log") is { } log)
+        {
+            var mask = !Flag(args, "--no-mask");
+            var text = IssueLog.Write(built, new IssueLogOptions { Mask = mask, Bulgarian = bg, Registry = db.RegistryMatches(client.Id, allowWeak: true) });
+            File.WriteAllText(log, text, new System.Text.UTF8Encoding(false));
+            Console.WriteLine($"Issue log -> {log}" + (mask ? " (names and numbers hidden)" : ""));
+        }
         if (result.Xml is null)
         {
             Console.WriteLine("No XML written: fix the errors (or use --allow-errors).");
