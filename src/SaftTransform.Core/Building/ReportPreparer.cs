@@ -632,15 +632,19 @@ public static class ReportPreparer
 
         public void Invoices(InvoiceSection section, bool sales)
         {
-            var parties = new Dictionary<string, CompanyInfo>(StringComparer.OrdinalIgnoreCase);
-            if (sales) foreach (var c in _f.MasterFiles.Customers) { if (c.CustomerID is not null) parties.TryAdd(c.CustomerID, c.Company); }
-            else foreach (var s in _f.MasterFiles.Suppliers) { if (s.SupplierID is not null) parties.TryAdd(s.SupplierID, s.Company); }
+            var customers = new Dictionary<string, CompanyInfo>(StringComparer.OrdinalIgnoreCase);
+            var suppliers = new Dictionary<string, CompanyInfo>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in _f.MasterFiles.Customers) { if (c.CustomerID is not null) customers.TryAdd(c.CustomerID, c.Company); }
+            foreach (var s in _f.MasterFiles.Suppliers) { if (s.SupplierID is not null) suppliers.TryAdd(s.SupplierID, s.Company); }
             var products = _f.MasterFiles.Products.Where(p => p.ProductCode is not null)
                 .GroupBy(p => p.ProductCode!, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
             foreach (var i in section.Invoices)
             {
-                var party = sales ? (i.CustomerInfo ??= new InvoiceParty()) : (i.SupplierInfo ??= new InvoiceParty());
+                // The block the invoice has (the XSD allows either): a sales protocol may name its supplier.
+                var supplierBlock = i.UsesSupplierInfo(sales);
+                var party = supplierBlock ? (i.SupplierInfo ??= new InvoiceParty()) : (i.CustomerInfo ??= new InvoiceParty());
+                var parties = supplierBlock ? suppliers : customers;
                 if (string.IsNullOrWhiteSpace(party.ID) && sales && SalesReportTypes.Contains(i.InvoiceType))
                 {
                     party.ID = _own;

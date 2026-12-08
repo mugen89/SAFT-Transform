@@ -752,9 +752,10 @@ public sealed class SaftXmlWriter
     {
         Start("Invoice");
         Req("InvoiceNo", i.InvoiceNo);
-        var party = sales ? (i.CustomerInfo ?? i.SupplierInfo) : (i.SupplierInfo ?? i.CustomerInfo);
-        Start(sales ? "CustomerInfo" : "SupplierInfo");
-        Req(sales ? "CustomerID" : "SupplierID", party?.ID);
+        var supplierBlock = i.UsesSupplierInfo(sales);
+        var party = i.PartyInfo(sales);
+        Start(supplierBlock ? "SupplierInfo" : "CustomerInfo");
+        Req(supplierBlock ? "SupplierID" : "CustomerID", party?.ID);
         Req("Name", party?.Name);
         WriteAddress("BillingAddress", party?.BillingAddress ?? new Address());
         End();

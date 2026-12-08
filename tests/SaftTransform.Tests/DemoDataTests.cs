@@ -77,6 +77,35 @@ public class DemoDataTests
         }
     }
 
+    /// <summary>
+    /// The XSD lets a sales invoice carry SupplierInfo instead of CustomerInfo (a protocol whose party is the supplier,
+    /// as another program may write it). Preparing and writing such a file keeps the block: no empty CustomerInfo.
+    /// </summary>
+    [Fact]
+    public void A_sales_invoice_with_SupplierInfo_keeps_it_through_preparation_and_the_xml()
+    {
+        var f = DemoData.Monthly();
+        var supplier = f.MasterFiles.Suppliers[0];
+        var a = supplier.Company.Addresses[0];
+        var invoice = f.SourceDocuments.SalesInvoices.Invoices[1];
+        invoice.CustomerInfo = null;
+        invoice.SupplierInfo = new InvoiceParty
+        {
+            ID = supplier.SupplierID, Name = supplier.Company.Name,
+            BillingAddress = new Address { StreetName = a.StreetName, Number = a.Number, City = a.City, PostalCode = a.PostalCode, Country = a.Country },
+        };
+
+        var r = ReportBuilder.Build(f);
+
+        Assert.True(r.XsdValid, string.Join("\n", r.SchemaErrors.Select(e => e.ToString())));
+        Assert.DoesNotContain(r.Issues, i => i.Code == "PARTY-MF" ||
+            (i.Code == "REQ" && i.Field is "CustomerID" or "CustomerName" or "BillingCity" or "BillingCountry"));
+        var back = SaftXmlReader.Read(new MemoryStream(r.Xml!)).SourceDocuments.SalesInvoices.Invoices[1];
+        Assert.Null(back.CustomerInfo);
+        Assert.Equal(supplier.SupplierID, back.SupplierInfo?.ID);
+        Assert.Equal(a.City, back.SupplierInfo?.BillingAddress.City);
+    }
+
     [Theory]
     [MemberData(nameof(Types))]
     public void Generated_xml_is_utf8_without_bom_and_uses_the_nsSAFT_prefix(ReportType type)

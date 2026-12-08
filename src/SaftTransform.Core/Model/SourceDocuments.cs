@@ -54,6 +54,16 @@ public sealed class Invoice
     public DocumentTotals? DocumentTotals { get; set; }
 
     public string? SourceRef { get; set; }
+
+    /// <summary>
+    /// The XSD lets any invoice carry either block (a choice). A section's own block is used (CustomerInfo for sales,
+    /// SupplierInfo for purchases) unless the invoice has only the other one, e.g. a protocol in the sales section whose
+    /// party is the supplier (NRA note S.I.3).
+    /// </summary>
+    public bool UsesSupplierInfo(bool sales) => sales ? CustomerInfo is null && SupplierInfo is not null : !(SupplierInfo is null && CustomerInfo is not null);
+
+    /// <summary>The party block the invoice is written with (<see cref="UsesSupplierInfo"/>); null when it has none.</summary>
+    public InvoiceParty? PartyInfo(bool sales) => UsesSupplierInfo(sales) ? SupplierInfo : CustomerInfo;
 }
 
 public sealed class OrderReference

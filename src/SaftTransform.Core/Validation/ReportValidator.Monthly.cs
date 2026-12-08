@@ -312,17 +312,17 @@ public static partial class ReportValidator
             var Ls = sales ? "SalesInvoiceLines" : "PurchaseInvoiceLines";
             var partyKey = sales ? "CustomerID" : "SupplierID";
             var nameKey = sales ? "CustomerName" : "SupplierName";
-            var master = sales ? _customers : _suppliers;
-            var masterSheet = sales ? "Customers" : "Suppliers";
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var real = section.Invoices.Where(i => !IsPlaceholder(i.SourceRef)).ToList();
 
             foreach (var i in real)
             {
                 var s = i.SourceRef;
-                var party = sales ? i.CustomerInfo ?? i.SupplierInfo : i.SupplierInfo ?? i.CustomerInfo;
+                var party = i.PartyInfo(sales);
+                var supplierBlock = i.UsesSupplierInfo(sales);
                 Required(i.InvoiceNo, s, H, "InvoiceNo");
-                Party(party?.ID, s, H, partyKey, master, masterSheet);
+                // The party is looked up by its block: a sales protocol that names its supplier is one of the suppliers.
+                Party(party?.ID, s, H, partyKey, supplierBlock ? _suppliers : _customers, supplierBlock ? "Suppliers" : "Customers");
                 Required(party?.Name, s, H, nameKey);
                 if (party is not null)
                 {
