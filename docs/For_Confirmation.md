@@ -1,7 +1,10 @@
 # SAF-T: въпроси за потвърждение / Questions for confirmation
 
-Работен документ за срещата със счетоводителите, 03.12.2026. Отнася се за отчетите от счетоводната програма (шест отчета, образец за януари 2026), от които SAF-T Transform 1.1 съставя месечния файл (M).
-A working document for the meeting with the accountants, 3 December 2026. [English version below](#english).
+Работен документ за срещата със счетоводителите, 03.12.2026, допълнен на 08.12.2026. Отнася се за отчетите от счетоводната програма (шест отчета, образец за януари 2026), от които SAF-T Transform 1.1 съставя месечния файл (M).
+A working document for the meeting with the accountants, 3 December 2026, updated 8 December 2026. [English version below](#english).
+
+Допълненията от 08.12.2026 (бележките „Още“ и въпроси Q11–Q12) идват от сравнение с по-ранно преобразуване на същия месец, направено от друг доставчик.
+The additions of 8 December 2026 (the "Also" notes and questions Q11–Q12) come from a comparison with an earlier conversion of the same month by another provider.
 
 ## Български
 
@@ -28,6 +31,8 @@ A working document for the meeting with the accountants, 3 December 2026. [Engli
 | Q8 | ДДС по сметка 4536 (отложен данъчен кредит) | Фактура се подава, когато документът е в дневника за покупки | `SA-Q8` |
 | Q9 | Сметка 489 | Няма такава сметка при НАП; съпоставя се ръчно | `SA-Q9` |
 | Q10 | Името на програмата и окончателният набор отчети | „Счетоводен софтуер А“; шестте отчета от образеца | — |
+| Q11 | Банкови сметки на фирмата | IBAN-ите от имената на сметките от група 50; грешните не се вземат | `SA-X-IBAN`, `SA-B-IBAN` |
+| Q12 | Данък върху разходите и данък при източника | 000 / 000000 на всеки ред на главната книга | — |
 
 ### Q1. Колона 23 и кодовете на колоните на дневниците
 **Защо е важно.** Дневниците по ДДС дават сумите по номерата на колоните на НАП. Във файла SAF-T всеки ред на фактура трябва да има данъчен код от номенклатурата на НАП. Програмата превежда всяка колона в код по таблицата по-долу. Таблицата е нашият прочит на формата и не е потвърдена.
@@ -56,6 +61,8 @@ A working document for the meeting with the accountants, 3 December 2026. [Engli
 | Покупки | 14 | Годишна корекция по чл. 73, ал. 8 (само ДДС) | 100242 | ☐ |
 | Покупки | 15 | ДО при придобиване от посредник в тристранна операция | 100344 | ☐ |
 
+**Още (08.12.2026).** По-ранното преобразуване подава колона 23 с код 100219 (освободени доставки), а не със 100218. Тестовата е-услуга на НАП не проверява данъчните кодове, така че това не доказва нито едното, нито другото. Моля, посочете кой код е верен.
+
 **Отговор:**
 
 ### Q2. Протоколи
@@ -69,6 +76,14 @@ A working document for the meeting with the accountants, 3 December 2026. [Engli
 **Нужно.**
 1. Кои сметки да показва фактурата за протокол?
 2. Кой данъчен код за протоколите без ДДС и защо са без ДДС?
+
+**Още (08.12.2026).** По-ранното преобразуване:
+- подава протоколите от дневника за продажби с блока на доставчика (SupplierInfo). Бележката на НАП S.I.3 казва, че фактура, свързана с покупка, е със SupplierInfo. Програмата сега подава доставчика в блока на клиента (CustomerInfo), със сметката му на доставчик (401);
+- осчетоводява редовете на протоколите по 4532 (от дневника за продажби) и по 4531 (от дневника за покупки), с продукт „0“;
+- подава протоколите без ДДС с кода на колоната и ДДС 0.
+
+3. С кой блок да е контрагентът на протокол от дневника за продажби: клиент (CustomerInfo) или доставчик (SupplierInfo)?
+4. По коя сметка да са редовете на протокола: 4531/4532 или сметката на разхода?
 
 **Отговор:**
 
@@ -88,6 +103,8 @@ A working document for the meeting with the accountants, 3 December 2026. [Engli
 
 За стоки НАП очаква реалните количества.
 
+**Още (08.12.2026).** По-ранното преобразуване слага количество 1 и мярка „бройка“ (H87) на всички редове, само за проба. За стоки се очакват истинските количества и мерни единици (литър, килограм, бройка). Кодът по КН на всяка стока трябва да идва от документите на доставчика или от митническата декларация.
+
 **Отговор:**
 
 ### Q4. Контрагенти без ЕИК, ЕГН или ДДС номер
@@ -104,6 +121,10 @@ A working document for the meeting with the accountants, 3 December 2026. [Engli
 1. Приемлив ли е вътрешният код?
 2. Има ли данни за тези лица (ЕГН на физическите лица, данъчен номер на чуждестранните), които да въведем?
 
+**Още (08.12.2026).** Когато контрагентът няма код в програмата, вътрешният код е по номера на записа в базата на SAF-T Transform (15P…). Друга база би дала друг код. По-ранното преобразуване ползва 15 + кода в програмата, допълнен с нули до 5 цифри, а без код — 15 + сметката и подсметката. Кодът на един контрагент трябва да е един и същ във всички месеци.
+
+3. Кой вид вътрешен код предпочитате: по кода в програмата или по сметка и подсметка?
+
 **Отговор:**
 
 ### Q5. Подсметки на 601, 602, 606 и 609
@@ -118,6 +139,8 @@ A working document for the meeting with the accountants, 3 December 2026. [Engli
 **Нужно.**
 1. Правилен ли е подходът?
 2. Или за всеки клиент да има твърдо съответствие по номер на подсметка?
+
+**Още (08.12.2026).** За един клиент счетоводителят е потвърдил за две подсметки друга сметка от предложената по ключова дума: комисионни → 60212 „Други“ вместо 60208, хотел → 60909 „Други“ вместо 60901 „Командировки“. Сметка, чийто номер го има в сметкоплана на НАП с друго значение, също се предлага по номер (напр. собствена 262 за дългосрочни заеми, а при НАП 262 са провизии). Затова всяко предложение се потвърждава за клиента.
 
 **Отговор:**
 
@@ -186,6 +209,29 @@ A working document for the meeting with the accountants, 3 December 2026. [Engli
 
 **Отговор:**
 
+### Q11. Банкови сметки на фирмата
+**Какво виждаме.** Банковите сметки в сметкоплана са наречени с IBAN-а си, често слепен с валутата („EURBG…“). В образеца има IBAN-и с грешни контролни цифри, един и същ IBAN в имената на две сметки и сметки само в сметкоплана, без движение.
+
+**Сега.**
+- IBAN-ите от имената на сметките от група 50 се добавят към данните на фирмата при първия импорт.
+- IBAN с грешни контролни цифри не се взема (бележка `SA-X-IBAN`).
+- IBAN от имената, който липсва в „Клиенти“ › „Банкови сметки“, е бележка `SA-B-IBAN`. За закрита сметка бележката се приема.
+
+**Нужно.**
+1. Кои сметки са открити към края на месеца? По-ранното преобразуване се позовава на ЧЗВ III.6: подават се всички открити платежни сметки, и тези без движение.
+2. Кои са верните IBAN-и на сметките с грешка?
+
+**Отговор:**
+
+### Q12. Данък върху разходите и данък при източника
+**Какво виждаме.** Всеки ред на главната книга има данъчен тип и код. Според ЧЗВ (с. 51–56, 95–96) истински кодове са нужни само за тип 600 (данък върху разходите) и 700 (данък при източника); иначе 000 / 000000.
+
+**Сега.** Програмата пише 000 / 000000 на всеки ред.
+
+**Нужно.** Има ли клиенти с данък върху разходите или с данък при източника? По кои сметки се водят, за да получат редовете им тип 600 или 700?
+
+**Отговор:**
+
 ---
 
 ## English
@@ -213,6 +259,8 @@ Until a question is confirmed, the program applies the rule described here and f
 | Q8 | VAT on account 4536 (deferred tax credit) | The invoice is reported when the document is in the purchase ledger | `SA-Q8` |
 | Q9 | Account 489 | No such NRA account; mapped by hand | `SA-Q9` |
 | Q10 | The program's name and the final export set | "Accounting software A"; the six reports of the sample | — |
+| Q11 | The company's bank accounts | IBANs from the names of the group 50 accounts; wrong ones are not taken | `SA-X-IBAN`, `SA-B-IBAN` |
+| Q12 | Tax on expenses and withholding tax | 000 / 000000 on every general ledger line | — |
 
 ### Q1. Column 23 and the tax codes of the ledger columns
 **Why it matters.** The VAT ledgers give amounts by NRA column number. In the SAF-T file every invoice line needs a tax code from the NRA nomenclature. The program translates each column into a code using the table below. The table is our reading of the format and is not confirmed.
@@ -241,6 +289,8 @@ Until a question is confirmed, the program applies the rule described here and f
 | Purchases | 14 | Annual adjustment under art. 73(8) (VAT only) | 100242 | ☐ |
 | Purchases | 15 | Acquisition from an intermediary in a triangular transaction | 100344 | ☐ |
 
+**Also (8 Dec 2026).** The earlier conversion reports column 23 with code 100219 (exempt supplies), not 100218. The NRA's test e-service does not check tax codes, so this proves neither. Please say which code is right.
+
 **Answer:**
 
 ### Q2. Protocols
@@ -254,6 +304,14 @@ Until a question is confirmed, the program applies the rule described here and f
 **Needed.**
 1. Which accounts should the invoice of a protocol show?
 2. Which tax code applies to protocols without VAT, and why do they have no VAT?
+
+**Also (8 Dec 2026).** The earlier conversion:
+- reports the protocols of the sales ledger with the supplier's block (SupplierInfo). The NRA note S.I.3 says an invoice related to a purchase takes SupplierInfo. The program now puts the supplier in the customer's block (CustomerInfo), with its supplier account (401);
+- posts the protocol lines to 4532 (sales ledger) and 4531 (purchase ledger), with product "0";
+- reports the protocols without VAT with the column's code and VAT 0.
+
+3. Which block should the party of a sales-ledger protocol have: the customer's (CustomerInfo) or the supplier's (SupplierInfo)?
+4. Which account should the protocol lines use: 4531/4532 or the expense account?
 
 **Answer:**
 
@@ -273,6 +331,8 @@ Until a question is confirmed, the program applies the rule described here and f
 
 For goods the NRA expects the real quantities.
 
+**Also (8 Dec 2026).** The earlier conversion puts quantity 1 and unit "piece" (H87) on every line, as a trial only. Goods need the real quantities and units (litre, kilogram, piece). The CN code of each item should come from the supplier's documents or the customs declaration.
+
 **Answer:**
 
 ### Q4. Parties without an EIK, EGN or VAT number
@@ -289,6 +349,10 @@ For goods the NRA expects the real quantities.
 1. Is the internal ID acceptable?
 2. Is there data on these parties (EGN of individuals, tax number of foreign parties) that we should enter?
 
+**Also (8 Dec 2026).** When a party has no code in the program, the internal ID uses its record number in the SAF-T Transform database (15P…). Another database would give another ID. The earlier conversion uses 15 + the program's code padded with zeros to 5 digits, and without a code 15 + the account and sub-account. A party's ID must stay the same in every month.
+
+3. Which kind of internal ID do you prefer: from the program's code, or from the account and sub-account?
+
 **Answer:**
 
 ### Q5. Sub-accounts of 601, 602, 606 and 609
@@ -303,6 +367,8 @@ For goods the NRA expects the real quantities.
 **Needed.**
 1. Is this approach right?
 2. Or should each client have a fixed mapping by sub-account number?
+
+**Also (8 Dec 2026).** For one client the accountant confirmed another account than the keyword suggestion for two sub-accounts: commissions → 60212 "Other" instead of 60208, hotel → 60909 "Other" instead of 60901 "Business trips". An account whose number exists in the NRA chart with another meaning is also suggested by its number (e.g. an own 262 for long-term loans, while the NRA's 262 is provisions). That is why every suggestion is confirmed per client.
 
 **Answer:**
 
@@ -368,5 +434,28 @@ For goods the NRA expects the real quantities.
    - the invoice lines?
 
    That would remove most of the manual filling (see [Missing_Information.md](Missing_Information.md)).
+
+**Answer:**
+
+### Q11. The company's bank accounts
+**What we see.** The bank accounts in the chart are named after their IBAN, often glued to the currency ("EURBG…"). The sample has IBANs with wrong check digits, the same IBAN in the names of two accounts, and accounts that are only in the chart, without movement.
+
+**Now.**
+- The IBANs in the names of the group 50 accounts are added to the company's data on the first import.
+- An IBAN with wrong check digits is not taken (finding `SA-X-IBAN`).
+- An IBAN from the names that "Clients" › "Bank accounts" lacks is finding `SA-B-IBAN`. For a closed account, acknowledge the finding.
+
+**Needed.**
+1. Which accounts are open at the end of the month? The earlier conversion cites FAQ III.6: every open payment account is reported, including those without movement.
+2. What are the right IBANs of the accounts with an error?
+
+**Answer:**
+
+### Q12. Tax on expenses and withholding tax
+**What we see.** Every general ledger line has a tax type and code. Per the FAQ (pp. 51–56, 95–96), real codes are needed only for type 600 (tax on expenses) and 700 (withholding tax); otherwise 000 / 000000.
+
+**Now.** The program writes 000 / 000000 on every line.
+
+**Needed.** Do any clients have tax on expenses or withholding tax? On which accounts are they kept, so that their lines get type 600 or 700?
 
 **Answer:**

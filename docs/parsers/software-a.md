@@ -754,6 +754,8 @@ They are asked in [For_Confirmation.md](../For_Confirmation.md), with what the p
 | Q8 | Deferred VAT on 4536 | `SA-Q8` |
 | Q9 | Account 489 (not in the NRA chart) | `SA-Q9` |
 | Q10 | The program's name and the final export set | — |
+| Q11 | The company's bank accounts: which are open, the right IBANs | `SA-X-IBAN`, `SA-B-IBAN` |
+| Q12 | Tax types 600/700 on general ledger lines (now 000 everywhere) | — |
 
 When a question is answered:
 1. change or keep the rule in the code;
