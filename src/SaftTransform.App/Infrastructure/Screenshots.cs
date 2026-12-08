@@ -234,7 +234,8 @@ public static class Screenshots
         var client = ClientState.Current.Client!;
         var b = SaState.Current.Build!;
         var db = ClientState.Current.Db;
-        var work = Path.GetDirectoryName(reports[0])!;
+        // Next to the demo reports, not among them: the release copies their folder into the examples.
+        var work = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(reports[0]))!, "files-shot");
         var xml = Core.Building.ReportBuilder.Save(b.Build, Path.Combine(work, "xml"));
         await ClientArchive.KeepXmlAsync(client, b, xml);
         var month = Core.Storage.ClientFiles.MonthKey(b.Assembled.Year, b.Assembled.Month);
