@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SaftTransform.Core.Identifiers;
 using SaftTransform.Core.Model;
 using SaftTransform.Core.Reference;
 using SaftTransform.Core.Storage;
@@ -262,6 +263,18 @@ public static class Assembler
             if (clientKey.Length > 0 && names.Count > 0 && !names.Any(n => SourceText.NameKey(n) is var k && (k.Contains(clientKey) || clientKey.Contains(k))))
                 Issues.Warning("SA-B-CLIENT", $"Отчетите са на „{names[0]}“, а избраният клиент е „{client.Name}“.",
                     $"The reports belong to '{names[0]}', but the selected client is '{client.Name}'.", key: $"SA-B-CLIENT|{SourceText.NameKey(names[0])}");
+
+            // An IBAN in a bank account's name that the company's bank accounts lack is asked about once per IBAN
+            // (acknowledged, it stays out: a closed account, say). Open accounts: For_Confirmation.md Q11.
+            var own = co.BankAccounts.Select(b => Iban.Normalize(b.IBANNumber ?? "")).Where(i => i.Length > 0).ToHashSet(StringComparer.Ordinal);
+            foreach (var g in MappingSuggester.IbansInNames(_set, _r).Where(x => x.Iban.IsValid && !own.Contains(x.Iban.Value)).GroupBy(x => x.Iban.Value, StringComparer.Ordinal))
+            {
+                var x = g.First();
+                Issues.Warning("SA-B-IBAN",
+                    $"IBAN {x.Iban.Value} (сметка {x.Account} „{x.Name}“) не е сред банковите сметки на фирмата. Ако сметката е открита, добавете я в „Клиенти“ › „Банкови сметки“; ако е закрита, приемете бележката.",
+                    $"IBAN {x.Iban.Value} (account {x.Account} '{x.Name}') is not one of the company's bank accounts. If the account is open, add it under 'Clients' › 'Bank accounts'; if it is closed, acknowledge this finding.",
+                    x.SourceRef, null, x.Iban.Value, key: $"SA-B-IBAN|{x.Iban.Value}");
+            }
         }
 
         // ------------------------------------------------------------------ balances

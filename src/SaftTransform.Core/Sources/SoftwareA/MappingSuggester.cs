@@ -513,32 +513,41 @@ public static class MappingSuggester
         result.NewParties = newParties.Count;
         result.UpdatedParties = changed.Count;
         result.NewKeys = pendingKeys.Count;
-        result.Ibans.AddRange(Ibans(set));
+        result.Ibans.AddRange(Ibans(set, r));
         return result;
     }
 
     // ------------------------------------------------------------------ bank accounts
 
-    private static readonly Regex IbanPattern = new(@"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?\b", RegexOptions.CultureInvariant);
+    /// <summary>Valid IBANs in the names of the cash and bank accounts (they are often named after their IBAN), each once.</summary>
+    public static List<string> Ibans(SourceSet set, ReferenceData? reference = null) =>
+        IbansInNames(set, reference).Where(x => x.Iban.IsValid).Select(x => x.Iban.Value).Distinct(StringComparer.Ordinal).ToList();
 
-    /// <summary>Valid IBANs in the account and sub-account names (the bank accounts are often named after their IBAN).</summary>
-    public static List<string> Ibans(SourceSet set)
+    /// <summary>
+    /// The IBANs in the names of the cash and bank accounts and sub-accounts (group 50: a supplier's IBAN in a party
+    /// sub-account is not the company's), from the chart, the trial balance and the journal; glued to a currency or
+    /// spaced irregularly too (<see cref="Iban.Find"/>). Those that fail the check are included, with IsValid false.
+    /// </summary>
+    public static List<(string Account, string Name, string SourceRef, IbanMatch Iban)> IbansInNames(SourceSet set, ReferenceData? reference = null)
     {
-        var names = new List<string>();
+        var r = reference ?? ReferenceData.Current;
+        int? Length(string country) => r.Find(ListNames.IbanFormats, country)?.Number is { } n and > 0 ? n : null;
+        static string Key(string account, string? sub) => sub is null ? account : $"{account}/{sub}";
+        var names = new List<(string Account, string Name, string SourceRef)>();
         foreach (var c in set.Charts)
         {
-            names.AddRange(c.Accounts.Select(a => a.Name));
-            names.AddRange(c.SubAccounts.Select(s => s.Name));
+            names.AddRange(c.Accounts.Select(a => (a.Account, a.Name, a.SourceRef)));
+            names.AddRange(c.SubAccounts.Select(s => (Key(s.Account, s.Code), s.Name, s.SourceRef)));
         }
-        names.AddRange(set.TrialBalances.SelectMany(t => t.Rows).Select(r => r.SubName ?? r.AccountName));
-        names.AddRange(set.JournalLines.Where(l => l.Account.StartsWith("50", StringComparison.Ordinal)).Select(l => l.SubName ?? l.AccountName ?? ""));
-        var result = new List<string>();
-        foreach (var n in names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct())
-            foreach (Match m in IbanPattern.Matches(n.ToUpperInvariant()))
-            {
-                var iban = Iban.Normalize(m.Value);
-                if (Iban.IsValid(iban) && !result.Contains(iban)) result.Add(iban);
-            }
+        names.AddRange(set.TrialBalances.SelectMany(t => t.Rows).Select(row => (Key(row.Account, row.SubCode), row.SubName ?? row.AccountName, row.SourceRef)));
+        names.AddRange(set.JournalLines.Select(l => (Key(l.Account, l.SubCode), l.SubName ?? l.AccountName ?? "", l.SourceRef)));
+        var result = new List<(string, string, string, IbanMatch)>();
+        var seen = new HashSet<(string, string)>();
+        foreach (var (account, name, at) in names)
+        {
+            if (!account.StartsWith("50", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(name) || !seen.Add((account, name))) continue;
+            foreach (var m in Iban.Find(name, Length)) result.Add((account, name, at, m));
+        }
         return result;
     }
 }

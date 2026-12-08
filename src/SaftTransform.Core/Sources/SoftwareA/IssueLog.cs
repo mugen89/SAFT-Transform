@@ -567,8 +567,7 @@ public sealed class LogMasker
     public string Mask(string? text)
     {
         if (string.IsNullOrEmpty(text) || !On) return text ?? "";
-        var s = EmailPattern.Replace(text, "[e-mail]");
-        s = IbanPattern.Replace(s, x => LooksLikeIban(x.Value) ? "[IBAN]" : x.Value);
+        var s = MaskIbans(EmailPattern.Replace(text, "[e-mail]"));
         if (_byFirst.Count > 0) s = Known(s);
         s = VatPattern.Replace(s, x => IssueLog.Placeholder(IssueLog.Compact(x.Value)) ? x.Value : x.Groups["p"].Value + "•••");
         return DigitsPattern.Replace(s, x => IssueLog.Placeholder(x.Value) ? x.Value : Number(x.Value) ?? x.Value);
@@ -634,6 +633,22 @@ public sealed class LogMasker
 
     /// <summary>Word <paramref name="j"/> follows the one before it closely: a space, a dash, quotes.</summary>
     private static bool Near(MatchCollection tokens, int j) => tokens[j].Index - (tokens[j - 1].Index + tokens[j - 1].Length) <= 4;
+
+    /// <summary>
+    /// IBANs, also glued to other letters ("EURBG80…") or spaced irregularly (<see cref="Iban.Find"/>, at the country's
+    /// length, valid or not), then what still looks like one standing alone (<see cref="LooksLikeIban"/>).
+    /// </summary>
+    private static string MaskIbans(string s)
+    {
+        var found = Iban.Find(s, c => ReferenceData.Current.Find(ListNames.IbanFormats, c)?.Number).ToList();
+        if (found.Count > 0)
+        {
+            var b = new StringBuilder(s);
+            foreach (var m in found.OrderByDescending(m => m.Index)) b.Remove(m.Index, m.Length).Insert(m.Index, "[IBAN]");
+            s = b.ToString();
+        }
+        return IbanPattern.Replace(s, x => LooksLikeIban(x.Value) ? "[IBAN]" : x.Value);
+    }
 
     /// <summary>A valid IBAN, or the start of one cut short: two letters, two digits, a bank code of four letters, digits.</summary>
     private static bool LooksLikeIban(string value)

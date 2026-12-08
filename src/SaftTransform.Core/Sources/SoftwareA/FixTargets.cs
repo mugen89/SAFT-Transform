@@ -214,7 +214,7 @@ public static class FixTargets
     {
         var byCode = issue.Code switch
         {
-            "HDR-BANK" or "BANK-IBAN" or "BANK-SORT" => "BankAccounts",
+            "HDR-BANK" or "BANK-IBAN" or "BANK-SORT" or "SA-B-IBAN" or "SA-X-IBAN" => "BankAccounts",
             "HDR-ULT" or "HDR-ULT-EIK" or "PRE-ULT" => "UltimateOwners",
             "HDR-BO-NONE" or "HDR-BO-EGN" => "BeneficialOwners",
             "HDR-GROUP" => "IsPartOfGroup",

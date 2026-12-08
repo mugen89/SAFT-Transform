@@ -99,7 +99,78 @@ public static class Iban
             digits.Append(char.IsAsciiDigit(c) ? (c - '0').ToString() : (c - 'A' + 10).ToString());
         return BigInteger.Parse(digits.ToString()) % 97 == 1;
     }
+
+    /// <summary>
+    /// The IBANs in a free text such as an account name, also when glued to other letters ("EURBG80…", "USDSK…") or
+    /// spaced irregularly ("BG80BNBG9661 1020 345678"). From each start of two letters and two digits the letters and
+    /// digits are read, spaces skipped, up to the country's IBAN length (<paramref name="lengthOf"/>, from the NRA's IBAN
+    /// formats; countries without a format are skipped). A run of that length that fails the check comes back with
+    /// <see cref="IbanMatch.IsValid"/> false. Without <paramref name="lengthOf"/>, the longest run that passes is taken.
+    /// At least half of an IBAN's characters after the country are digits, so words ("BG12 SOFIA OFFICE…") are not one.
+    /// </summary>
+    public static IEnumerable<IbanMatch> Find(string? text, Func<string, int?>? lengthOf = null)
+    {
+        if (string.IsNullOrEmpty(text)) yield break;
+        // Upper case maps character by character, so the positions stay those of the text.
+        var up = text.ToUpperInvariant();
+        var i = 0;
+        while (i + 4 <= up.Length)
+        {
+            if (!char.IsAsciiLetterUpper(up[i]) || !char.IsAsciiLetterUpper(up[i + 1]) || !char.IsAsciiDigit(up[i + 2]) || !char.IsAsciiDigit(up[i + 3]))
+            {
+                i++;
+                continue;
+            }
+            var want = lengthOf?.Invoke(up.Substring(i, 2));
+            if (lengthOf is not null && want is null)
+            {
+                i++;
+                continue;
+            }
+            var value = new System.Text.StringBuilder(34);
+            // The lengths of the words read so far (the one being read is not in it yet).
+            var words = new List<int>();
+            var word = 0;
+            IbanMatch? found = null;
+            for (var j = i; j < up.Length && value.Length < 34; j++)
+            {
+                var c = up[j];
+                if (c is ' ' or ' ')
+                {
+                    if (word > 0) words.Add(word);
+                    word = 0;
+                    continue;
+                }
+                if (!char.IsAsciiLetterOrDigit(c)) break;
+                value.Append(c);
+                word++;
+                if (want is { } n)
+                {
+                    if (value.Length < n) continue;
+                    var v = value.ToString();
+                    var valid = IsValid(v);
+                    // One that fails the check is an IBAN with a typing error only as one word or printed in groups of
+                    // four; otherwise the words after a shorter number (a VAT number, say) would be taken into it.
+                    if (MostlyDigits(v) && (valid || words.All(w => w == 4))) found = new IbanMatch(i, j + 1 - i, v, valid);
+                    break;
+                }
+                if (value.Length >= 15 && MostlyDigits(value.ToString()) && IsValid(value.ToString())) found = new IbanMatch(i, j + 1 - i, value.ToString(), true);
+            }
+            if (found is null)
+            {
+                i++;
+                continue;
+            }
+            yield return found;
+            i += found.Length;
+        }
+    }
+
+    private static bool MostlyDigits(string iban) => iban.Skip(2).Count(char.IsAsciiDigit) * 2 >= iban.Length - 2;
 }
+
+/// <summary>An IBAN in a text (<see cref="Iban.Find"/>): where it is, the IBAN without spaces, and whether its check digits are right.</summary>
+public sealed record IbanMatch(int Index, int Length, string Value, bool IsValid);
 
 /// <summary>Kind of party identifier, from the two-digit prefix defined by NRA.</summary>
 public enum PartyIdKind

@@ -40,7 +40,9 @@ group in the app, so the programs stay apart.
    reports are checked against each other (`SA-X-`). *Import into client* then:
    - finds the client by the EIK of the chart of accounts, or creates it (name and EIK from the chart);
    - stores the accounts, parties and report keys the import contains (`MappingSuggester.Learn`);
-   - adds the valid IBANs found in account names to an empty header;
+   - adds the valid IBANs found in the names of the bank accounts (group 50) to an empty header. An IBAN may be
+     glued to the currency ("EURBG…") or spaced irregularly; its length comes from the NRA list of IBAN formats.
+     One with wrong check digits is not taken (`SA-X-IBAN`); one the header lacks is `SA-B-IBAN` (section 10);
    - records the files (name, hash, period) in the import history and remembers the folder.
 2. **Mapping** (*Mapping*). Review what the import suggested: the NRA account, type, sub-account handling and
    currency of each account; the parties' identification and address; the products; the tax code of each
@@ -620,6 +622,7 @@ are fixed with data.
 | `SA-X-CHIND` | Info |  | … accounts with data are missing from the individual chart (type, analytics): …. Their type is taken from the NRA chart. |
 | `SA-X-CHSUB` | Warning |  | … sub-accounts are used but missing from the chart of accounts: …. The chart is probably older than the data. |
 | `SA-X-COMPANY` | Error |  | The reports belong to different companies: …. Import one client's reports together. |
+| `SA-X-IBAN` | Warning | yes | Account … '…': IBAN … fails the check (check digits) and is not taken. Correct the name in the accounting program or enter the right IBAN under 'Clients' › 'Bank accounts'. |
 | `SA-X-JDUP` | Warning |  | Article … is in more than one journal — it is taken once. |
 | `SA-X-JL` | Warning | yes | … no. … of … was posted in … but is not in the … for the period. |
 | `SA-X-LJ` | Warning | yes | … no. … of … is not in the journal — it will have no general ledger entry. |
@@ -645,6 +648,7 @@ are fixed with data.
 | `SA-B-CURRENCY` | Warning |  | Accounts where 'Колич.' is a currency amount but no currency is set: …. Set the currency under 'Mapping' › 'Accounts'. |
 | `SA-B-EIK` | Error | yes | The chart of accounts belongs to EIK …, but the client's EIK is … — are the reports of another company? |
 | `SA-B-HDR` | Warning |  | The data of client '…' is incomplete (address, bank account or 'part of a group') — fill it in under 'Clients'. |
+| `SA-B-IBAN` | Warning | yes | IBAN … (account … '…') is not one of the company's bank accounts. If the account is open, add it under 'Clients' › 'Bank accounts'; if it is closed, acknowledge this finding. |
 | `SA-B-INV-COLS` | Info |  | … documents of the …: the lines follow the ledger columns, because the article has no base lines or their amounts differ from the ledger (ledger ≠ article): …. |
 | `SA-B-INV-EMPTY` | Info |  | … no. … of …: no amounts in the tax base columns — not reported as an invoice. |
 | `SA-B-INV-IMPCODE` | Warning | yes | … documents of the …: an imported line has a tax code the document does not have in the ledger — the ledger's code is used (workbook → ledger): …. If the ledger is right, correct the code in the invoice lines workbook. |

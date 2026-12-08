@@ -161,6 +161,10 @@ public sealed class IssueLogTests
     // By pattern: e-mail, IBAN (also in groups of four), VAT numbers, valid EGN and EIK.
     [InlineData("paid to BG80BNBG96611020345678", "paid to [IBAN]")]
     [InlineData("IBAN BG80 BNBG 9661 1020 3456 78.", "IBAN [IBAN].")]
+    // Glued to the currency, or spaced irregularly, as bank accounts are named.
+    [InlineData("503/2 „EURBG80BNBG96611020345678“", "503/2 „EUR[IBAN]“")]
+    [InlineData("504/1 USDDE89370400440532013000 (USD)", "504/1 USD[IBAN] (USD)")]
+    [InlineData("BG80BNBG9661 1020 345678 евро", "[IBAN] евро")]
     [InlineData("write to office@example.com", "write to [e-mail]")]
     [InlineData("ATU12345678 and ESX1234567X", "AT••• and ES•••")]
     [InlineData("owner 9952310000", "owner [EGN]")]

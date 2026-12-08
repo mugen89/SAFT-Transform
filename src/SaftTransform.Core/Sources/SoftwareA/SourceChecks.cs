@@ -23,6 +23,20 @@ public static class SourceChecks
         foreach (var tb in set.TrialBalances) TrialBalance(set, tb);
         foreach (var l in set.SalesLedgers.Concat(set.PurchaseLedgers)) Ledger(set, l);
         Parties(set);
+        Ibans(set);
+    }
+
+    /// <summary>An IBAN in a bank account's name that fails the check (a typing error): it is not taken as the company's.</summary>
+    private static void Ibans(SourceSet set)
+    {
+        foreach (var g in MappingSuggester.IbansInNames(set).Where(x => !x.Iban.IsValid).GroupBy(x => x.Iban.Value, StringComparer.Ordinal))
+        {
+            var x = g.First();
+            set.Issues.Warning("SA-X-IBAN",
+                $"Сметка {x.Account} „{x.Name}“: IBAN {x.Iban.Value} не минава проверката (контролните цифри) и не се взема. Поправете името в счетоводната програма или въведете верния IBAN в „Клиенти“ › „Банкови сметки“.",
+                $"Account {x.Account} '{x.Name}': IBAN {x.Iban.Value} fails the check (check digits) and is not taken. Correct the name in the accounting program or enter the right IBAN under 'Clients' › 'Bank accounts'.",
+                x.SourceRef, null, x.Iban.Value, key: $"SA-X-IBAN|{x.Iban.Value}");
+        }
     }
 
     private static string F(decimal v) => ReportReader.F(v);

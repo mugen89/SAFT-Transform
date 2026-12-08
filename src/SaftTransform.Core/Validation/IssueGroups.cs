@@ -69,7 +69,7 @@ public static class IssueGroups
         if (code is "SA-B-PARTY-ADDR" or "WB-PTY-ADDR") return PartyAddress;
         if (code is ("REQ" or "XSD" or "ADDR-COUNTRY") && i.Field is { } f && AddressFields.Contains(f) && IsParty(i.Sheet, sheet)) return PartyAddress;
         if (code is "SA-B-NRA" or "SA-B-ACC-AUTO" or "ACC-NOM" or "GLA-MAP" or "GL-ACC-MAP" || (code == "REQ" && i.Field == "AccountID")) return NraAccount;
-        if (code.StartsWith("HDR-", StringComparison.Ordinal) || code is "SA-B-HDR" or "PRE-CONTACT" or "PRE-ULT" or "BANK-IBAN" or "BANK-SORT" ||
+        if (code.StartsWith("HDR-", StringComparison.Ordinal) || code is "SA-B-HDR" or "SA-B-IBAN" or "SA-X-IBAN" or "PRE-CONTACT" or "PRE-ULT" or "BANK-IBAN" or "BANK-SORT" ||
             (code is ("REQ" or "XSD") && sheet is not null && HeaderSheets.Contains(sheet)) ||
             // The company's bank accounts have no sheet in the monthly file of a client.
             (code is ("REQ" or "XSD") && i.Sheet is null && i.Field is { } bf && BankFields.Contains(bf))) return Header;
