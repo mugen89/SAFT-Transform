@@ -728,7 +728,7 @@ are fixed with data.
 | `INV-EDIT-QxP` | Warning |  | No. …, line …: quantity × price = …, but the amount is …. |
 | `INV-EDIT-UOM` | Error |  | No. …, line …: unit '…' is not in the nomenclature — not taken. |
 
-<!-- 147 codes -->
+<!-- 149 codes -->
 
 ### Not confirmed (`SA-Q…`)
 
