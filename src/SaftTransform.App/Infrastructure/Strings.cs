@@ -644,7 +644,7 @@ public static class Strings
             "{0} нови продукта; {1} за попълване (код по КН, мярка). Запишете: продуктите се пазят за клиента и важат за всеки следващ месец.",
             "{0} new products; {1} to fill in (CN code, unit). Save: the products are kept for the client and serve every following month."),
         ["SaMap_PulledNoMonth"] = (
-            "Месечният файл на клиента не е съставен, затова не са добавени нови продукти. Показани са продуктите за попълване ({0}).",
+            "Месечният файл на клиента не е създаден, затова не са добавени нови продукти. Показани са продуктите за попълване ({0}).",
             "The client's monthly file has not been built, so no new products were added. The products to fill in are shown ({0})."),
         ["SaMap_PickCn"] = ("Код по КН…", "CN code…"),
         ["SaMap_PickCnTip"] = (
@@ -760,10 +760,10 @@ public static class Strings
         ["SaMonth_BuildFailed"] = ("Файлът не може да бъде създаден", "The file cannot be built"),
         ["SaMonth_MappingUnsaved"] = ("Незаписани промени в „Съпоставяне“", "Unsaved changes in 'Mapping'"),
         ["SaMonth_MappingUnsavedText"] = (
-            "В „Съпоставяне“ има незаписани промени (напр. добавени продукти). Файлът се съставя от записаните данни: запишете промените, за да влязат в него.",
+            "В „Съпоставяне“ има незаписани промени (напр. добавени продукти). Файлът се създава от записаните данни: запишете промените, за да влязат в него.",
             "'Mapping' has unsaved changes (products added, say). The file is built from the saved data: save the changes to have them in it."),
-        ["SaMonth_SaveAndBuild"] = ("Запиши и състави", "Save and build"),
-        ["SaMonth_BuildWithout"] = ("Състави без тях", "Build without them"),
+        ["SaMonth_SaveAndBuild"] = ("Запиши и създай", "Save and build"),
+        ["SaMonth_BuildWithout"] = ("Създай без тях", "Build without them"),
         ["SaMonth_Reload"] = ("Отчети", "Reports"),
         ["SaMonth_ReloadTip"] = ("Чете отново отчетите и записва новите сметки и контрагенти", "Reads the reports again and stores new accounts and parties"),
         ["SaMonth_Prepare"] = ("Зареди отчетите", "Load the reports"),
