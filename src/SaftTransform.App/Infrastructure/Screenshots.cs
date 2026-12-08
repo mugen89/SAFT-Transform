@@ -43,6 +43,8 @@ public static class Screenshots
             var dbPath = Path.Combine(work, "clients.db");
             foreach (var f in new[] { dbPath, dbPath + "-wal", dbPath + "-shm" }) File.Delete(f);
             ClientState.Current.UseDatabase(dbPath);
+            // The demo client's files stay next to the demo database, whatever folder the settings name.
+            ClientArchive.RootOverride = Path.Combine(work, "Клиенти");
             var reportsFolder = Path.Combine(work, "software-a");
             if (Directory.Exists(reportsFolder)) Directory.Delete(reportsFolder, recursive: true);
             Directory.CreateDirectory(reportsFolder);
@@ -101,6 +103,7 @@ public static class Screenshots
             Loc.Instance.SetLanguage(originalLanguage);
             AppSettings.Current.LastClientId = originalClient;
             AppSettings.Current.Save();
+            ClientArchive.RootOverride = null;
         }
         catch (Exception ex)
         {
@@ -115,6 +118,8 @@ public static class Screenshots
     /// <summary>Accounting software A: the reports before and after the import, the client, the mapping and the monthly file.</summary>
     private static async Task SoftwareAAsync(MainWindow w, string folder, string lang, IReadOnlyList<string> reports)
     {
+        // Each language starts with an empty folder of client files (the last one ended with a report swapped in).
+        if (ClientArchive.RootOverride is { } kept && Directory.Exists(kept)) Directory.Delete(kept, recursive: true);
         var import = (SaImportPage)w.Pages.GetService(typeof(SaImportPage))!;
         Navigator.Go(typeof(SaImportPage));
         await import.ViewModel.LoadAsync(reports);
@@ -200,7 +205,8 @@ public static class Screenshots
             month.ViewModel.SelectedTab = SaMonthViewModel.TabFindings;
         }
 
-        // The counterparty register: the client's parties without an address, then the register shared by all clients.
+        // The counterparty register: the client's parties without an address, all its parties with where their numbers
+        // came from, then the register shared by all clients.
         var register = (CounterpartiesPage)w.Pages.GetService(typeof(CounterpartiesPage))!;
         register.ViewModel.SelectedTab = 0;
         await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_15_register_fill");
@@ -211,8 +217,49 @@ public static class Screenshots
         await PartyAiImportShot(w, register, folder, $"{lang}_15b_register_ai_import");
         register.ViewModel.ClearAi();
         register.ViewModel.SelectedTab = 1;
-        await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_16_register");
+        await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_16_register_client");
+        register.ViewModel.SelectedTab = 2;
+        await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_16a_register");
         register.ViewModel.SelectedTab = 0;
+
+        await FilesShotAsync(w, folder, $"{lang}_17_files", reports);
+    }
+
+    /// <summary>
+    /// The client's files: the month's reports kept at the build, the XML file saved, and a corrected export of the sales
+    /// ledger swapped in (the first one shown as replaced).
+    /// </summary>
+    private static async Task FilesShotAsync(MainWindow w, string folder, string name, IReadOnlyList<string> reports)
+    {
+        var client = ClientState.Current.Client!;
+        var b = SaState.Current.Build!;
+        var db = ClientState.Current.Db;
+        var work = Path.GetDirectoryName(reports[0])!;
+        var xml = Core.Building.ReportBuilder.Save(b.Build, Path.Combine(work, "xml"));
+        await ClientArchive.KeepXmlAsync(client, b, xml);
+        var month = Core.Storage.ClientFiles.MonthKey(b.Assembled.Year, b.Assembled.Month);
+        var files = ClientArchive.Files;
+        var sales = files.Groups(db, client).First(g => g.Key == month).Files.First(f => !f.Replaced && f.Name == SoftwareADemo.SalesLedgerFile);
+        var corrected = Corrected(reports.First(p => Path.GetFileName(p) == SoftwareADemo.SalesLedgerFile), Path.Combine(work, "corrected"));
+        files.Keep(db, client, month, Core.Storage.ClientFiles.ReportsFolder, corrected, sales.Kind, sales.Period, sales.Slot, f => f.Name == sales.Name);
+        var page = (FilesPage)w.Pages.GetService(typeof(FilesPage))!;
+        Navigator.Go(typeof(FilesPage));
+        page.ViewModel.Load();
+        page.ViewModel.SelectedGroup = page.ViewModel.Groups.FirstOrDefault(g => g.G.Key == month);
+        page.ViewModel.SelectedFile = page.ViewModel.Files.FirstOrDefault(f => f.F.Replaced);
+        await Shot(w, typeof(FilesPage), folder, name);
+    }
+
+    /// <summary>A corrected export of a report: the same file with its last amount changed.</summary>
+    private static string Corrected(string report, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, Path.GetFileName(report));
+        using var wb = new ClosedXML.Excel.XLWorkbook(report);
+        var cell = wb.Worksheet(1).CellsUsed(c => c.DataType == ClosedXML.Excel.XLDataType.Number).Last();
+        cell.Value = cell.GetDouble() + 100;
+        wb.SaveAs(path);
+        return path;
     }
 
     /// <summary>A few typical mistakes, so the validation page has something to show.</summary>

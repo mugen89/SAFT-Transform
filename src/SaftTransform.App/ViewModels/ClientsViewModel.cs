@@ -89,7 +89,22 @@ public sealed partial class ClientsViewModel : ObservableObject
     partial void OnSelectedChanged(ClientRecord? value)
     {
         if (_loading || value is null) return;
-        if (State.Client?.Id != value.Id) State.Client = value;
+        if (State.Client?.Id != value.Id) _ = SwitchAsync(value);
+    }
+
+    /// <summary>Another client chosen in the list: edits not saved are saved or dropped first; cancelled, the list shows the current client again.</summary>
+    private async Task SwitchAsync(ClientRecord value)
+    {
+        if (await ClientSwitch.ToAsync(value)) return;
+        _loading = true;
+        try
+        {
+            Selected = State.Client;
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     [ObservableProperty] private string? _dbPath;

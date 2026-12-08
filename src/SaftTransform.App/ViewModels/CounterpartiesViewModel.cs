@@ -113,6 +113,72 @@ public sealed class EntryRow
     public int Clients => E.ClientCount;
 }
 
+/// <summary>A party of the current client in the list of its counterparties: where its numbers and address came from, and what VIES said.</summary>
+public sealed class PartyRow
+{
+    public PartyRow(PartyRecord p, RegistryEntry? entry)
+    {
+        P = p;
+        Entry = entry;
+    }
+
+    public PartyRecord P { get; }
+
+    /// <summary>The register entry the party is linked to (its VIES check).</summary>
+    public RegistryEntry? Entry { get; }
+
+    /// <summary>Where the EIK and the VAT number came from: one word when both came the same way.</summary>
+    public string NumbersFrom
+    {
+        get
+        {
+            var reg = P.Registration.Trim().Length > 0 ? SourceWord(P.RegistrationSource) : null;
+            var vat = P.Vat.Trim().Length > 0 ? SourceWord(P.VatSource) : null;
+            if (reg is null) return vat ?? "";
+            if (vat is null || vat == reg) return reg;
+            return Loc.Format("RegCl_Both", reg, vat);
+        }
+    }
+
+    public string AddressFrom => P.Country.Trim().Length == 0 && P.City.Trim().Length == 0 ? "" : SourceWord(P.AddressSource);
+
+    /// <summary>The last VIES answer about the party's number, with its date.</summary>
+    public string ViesText
+    {
+        get
+        {
+            if (Entry is not { } e || e.ViesResult.Length == 0) return "";
+            var day = e.CheckedUtc == default ? "" : e.CheckedUtc.ToLocalTime().ToString("dd.MM.yyyy");
+            return e.ViesResult switch
+            {
+                ViesResults.Valid => Loc.Format("RegCl_ViesValid", day),
+                ViesResults.Invalid => Loc.Format("RegCl_ViesInvalid", day),
+                ViesResults.NotVatRegistered => Loc.Format("RegCl_ViesNotVat", day),
+                _ => "",
+            };
+        }
+    }
+
+    public bool HasNumber => P.Registration.Trim().Length > 0 || P.Vat.Trim().Length > 0;
+
+    /// <summary>The party's numbers came (at least one of them) this way; "" = not known.</summary>
+    public bool NumbersFromSource(string source) =>
+        (P.Registration.Trim().Length > 0 && P.RegistrationSource == source) || (P.Vat.Trim().Length > 0 && P.VatSource == source);
+
+    public bool CheckedInVies => Entry is { ViesResult.Length: > 0 };
+
+    public static string SourceWord(string source) => source switch
+    {
+        PartySources.Reports => Loc.Get("RegSrc_Reports"),
+        PartySources.Excel => Loc.Get("RegSrc_Excel"),
+        PartySources.User => Loc.Get("RegSrc_User"),
+        PartySources.Vies => Loc.Get("RegSrc_Vies"),
+        PartySources.Ai => Loc.Get("RegSrc_Ai"),
+        PartySources.Registry => Loc.Get("RegSrc_Registry"),
+        _ => Loc.Get("RegSrc_Unknown"),
+    };
+}
+
 /// <summary>
 /// The counterparty register, shared by all clients: the current client's parties without a country or city (with the
 /// register's suggestions, country hints, filling many rows at once, the VIES look-up and, for what VIES cannot fill, an
@@ -133,6 +199,7 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
         ClientState.Current.EnsureLoaded(out _);
         FillView = new ListCollectionView(ToFill) { Filter = FillFilter };
         EntriesView = new ListCollectionView(Entries) { Filter = EntryFilter };
+        PartiesView = new ListCollectionView(PartyRows) { Filter = PartyFilter };
         ClientState.Current.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(ClientState.Client)) return;
@@ -153,6 +220,7 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
                 return;
             }
             Refresh(FillView);
+            Refresh(PartiesView);
             Refresh(EntriesView);
         };
         Load();
@@ -163,8 +231,15 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     public ObservableCollection<FillRow> ToFill { get; } = new();
     public ObservableCollection<EntryRow> Entries { get; } = new();
 
+    /// <summary>Every party of the current client (the same records as <see cref="ToFill"/>).</summary>
+    public ObservableCollection<PartyRow> PartyRows { get; } = new();
+
     public ICollectionView FillView { get; }
     public ICollectionView EntriesView { get; }
+    public ICollectionView PartiesView { get; }
+
+    /// <summary>The register entries of the current client's parties.</summary>
+    private HashSet<long> _clientEntries = new();
 
     /// <summary>The red test buttons are offered in test versions (pre-releases) only.</summary>
     public bool ShowTestTools { get; } = SemVersion.Current.IsPrerelease;
@@ -197,8 +272,15 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     /// <summary>Only the parties of the last AI import are shown.</summary>
     [ObservableProperty] private bool _fillFromAi;
 
+    [ObservableProperty] private string _partySearch = "";
+    /// <summary>The filter of the client's counterparties: a <see cref="PartySources"/> value, "unknown", "none", "vies", "not-vies" or "" (all).</summary>
+    [ObservableProperty] private string _partySource = "";
+    [ObservableProperty] private string? _partySummary;
+
     [ObservableProperty] private string _registrySearch = "";
     [ObservableProperty] private bool _registryIncomplete;
+    /// <summary>The register shows only the entries of the selected client's parties.</summary>
+    [ObservableProperty] private bool _registryOnlyClient = true;
     [ObservableProperty] private string? _registrySummary;
     [ObservableProperty] private EntryRow? _selectedEntry;
     [ObservableProperty] private string? _usageText;
@@ -206,8 +288,11 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     partial void OnFillSearchChanged(string value) => Refresh(FillView);
     partial void OnOnlyThisMonthChanged(bool value) => Refresh(FillView);
     partial void OnFillFromAiChanged(bool value) => Refresh(FillView);
+    partial void OnPartySearchChanged(string value) => Refresh(PartiesView);
+    partial void OnPartySourceChanged(string value) => Refresh(PartiesView);
     partial void OnRegistrySearchChanged(string value) => Refresh(EntriesView);
     partial void OnRegistryIncompleteChanged(bool value) => Refresh(EntriesView);
+    partial void OnRegistryOnlyClientChanged(bool value) => Refresh(EntriesView);
     partial void OnSelectedEntryChanged(EntryRow? value) => UpdateUsage();
 
     /// <summary>Called by the page when a cell was edited.</summary>
@@ -261,7 +346,23 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     {
         var r = (EntryRow)o;
         if (RegistryIncomplete && r.E.HasAddress) return false;
+        if (RegistryOnlyClient && HasClient && !_clientEntries.Contains(r.E.Id)) return false;
         return Matches(RegistrySearch, r.E.Name, r.E.Registration, r.E.Vat, r.E.City);
+    }
+
+    private bool PartyFilter(object o)
+    {
+        var r = (PartyRow)o;
+        var keep = PartySource switch
+        {
+            "" => true,
+            "none" => !r.HasNumber,
+            "unknown" => r.NumbersFromSource(""),
+            "vies" => r.CheckedInVies,
+            "not-vies" => r.HasNumber && !r.CheckedInVies,
+            var s => r.NumbersFromSource(s),
+        };
+        return keep && Matches(PartySearch, r.P.Name, r.P.Registration, r.P.Vat, r.P.City);
     }
 
     private static bool Matches(string query, params string[] values)
@@ -292,6 +393,8 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
         try
         {
             ToFill.Clear();
+            PartyRows.Clear();
+            _clientEntries = new HashSet<long>();
             Entries.Clear();
             _partySnapshot.Clear();
             _entrySnapshot.Clear();
@@ -308,6 +411,7 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
                 return;
             }
             var db = ClientState.Current.Db;
+            List<RegistryEntry>? registry = null;
             if (client is not null)
             {
                 // What the register knows by EIK, VAT or registration number goes in first, as at import and build.
@@ -323,25 +427,34 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
                     _aiClient = null;
                 }
                 var matches = db.RegistryMatches(client.Id, allowWeak: true);
-                foreach (var p in db.Parties(client.Id).Where(p => !p.HasAddress || TestValues.Has(p)).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
+                registry = db.RegistryEntries();
+                var entryById = registry.ToDictionary(e => e.Id);
+                var all = db.Parties(client.Id).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+                foreach (var p in all)
+                {
+                    PartyRows.Add(new PartyRow(p, p.RegistryId is { } rid ? entryById.GetValueOrDefault(rid) : null));
+                    _partySnapshot[p.Id] = Snap(p);
+                }
+                _clientEntries = all.Select(p => p.RegistryId).OfType<long>().ToHashSet();
+                foreach (var p in all.Where(p => !p.HasAddress || TestValues.Has(p)))
                 {
                     var suggestion = matches.TryGetValue(p.Id, out var m) && m.Strength == MatchStrength.Weak && m.Entry.HasAddress ? m : null;
                     var hint = p.Country.Trim().Length == 0 || TestValues.IsTestCountry(p) ? CountryHints.Suggest(p.Name, p.Registration, p.Vat) : null;
                     var row = new FillRow(p, suggestion, hint);
                     if (_ai.TryGetValue(p.Id, out var ai)) row.SetAi(ai.Row, ai.Applied, ai.Vies);
                     ToFill.Add(row);
-                    _partySnapshot[p.Id] = Snap(p);
                 }
             }
             else _ai.Clear();
             HasAiNotes = ToFill.Any(r => r.HasAi);
             if (!HasAiNotes) FillFromAi = false;
-            foreach (var e in db.RegistryEntries())
+            foreach (var e in registry ?? db.RegistryEntries())
             {
                 Entries.Add(new EntryRow(e));
                 _entrySnapshot[e.Id] = Snap(e);
             }
             UpdateMonth();
+            Refresh(PartiesView);
             Refresh(EntriesView);
             HasChanges = false;
         }
@@ -371,7 +484,16 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     {
         var shown = FillView.Cast<FillRow>().ToList();
         FillSummary = Loc.Format("Reg_FillSummary", shown.Count, shown.Count(r => r.Suggestion is not null), shown.Count(r => r.Hint is not null));
-        RegistrySummary = Loc.Format("Reg_RegisterSummary", Entries.Count, Entries.Count(e => !e.E.HasAddress), Entries.Count(e => e.E.Verified));
+        var entries = EntriesView.Cast<EntryRow>().ToList();
+        RegistrySummary = Loc.Format("Reg_RegisterSummary", entries.Count, entries.Count(e => !e.E.HasAddress), entries.Count(e => e.E.Verified));
+        var parties = PartiesView.Cast<PartyRow>().ToList();
+        // "6 counterparties · Reports (import) 5 · no number 1 · in VIES 2": only what there is.
+        var parts = new List<string> { Loc.Format("RegCl_Summary", parties.Count) };
+        foreach (var source in new[] { PartySources.Reports, PartySources.User, PartySources.Excel, PartySources.Ai, PartySources.Vies, PartySources.Registry, "" })
+            if (parties.Count(r => r.NumbersFromSource(source)) is > 0 and var n) parts.Add($"{PartyRow.SourceWord(source)} {n}");
+        if (parties.Count(r => !r.HasNumber) is > 0 and var none) parts.Add(Loc.Format("RegCl_SummaryNone", none));
+        if (parties.Count(r => r.CheckedInVies) is > 0 and var checkedInVies) parts.Add(Loc.Format("RegCl_SummaryVies", checkedInVies));
+        PartySummary = string.Join(" · ", parts);
     }
 
     private void UpdateUsage()
@@ -416,6 +538,13 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
         return rows.Count > 0 ? rows : FillView.Cast<FillRow>().ToList();
     }
 
+    /// <summary>The selected rows of the client's counterparties, else every row shown.</summary>
+    private List<PartyRow> SelectedOrShownParties(IList? selected)
+    {
+        var rows = Selected<PartyRow>(selected);
+        return rows.Count > 0 ? rows : PartiesView.Cast<PartyRow>().ToList();
+    }
+
     private static bool Empty(string value, bool test) => value.Trim().Length == 0 || test;
 
     // ------------------------------------------------------------------ saving
@@ -435,7 +564,7 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
             _saving = true;
             if (client is not null)
             {
-                var changed = ToFill.Select(r => r.P).Where(p => _partySnapshot.TryGetValue(p.Id, out var old) && old != Snap(p)).ToList();
+                var changed = PartyRows.Select(r => r.P).Where(p => _partySnapshot.TryGetValue(p.Id, out var old) && old != Snap(p)).ToList();
                 foreach (var p in changed) p.Country = p.Country.Trim().ToUpperInvariant();
                 db.SaveParties(client.Id, changed);
                 parties = changed.Count;
@@ -580,16 +709,19 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     {
         if (IsBusy || !Guard()) return;
         // The register holds the parties of every client: there only the rows chosen are asked about.
-        if (SelectedTab != 0 && Selected<EntryRow>(selected).Count == 0)
+        if (SelectedTab == 2 && Selected<EntryRow>(selected).Count == 0)
         {
             Notifier.Info(Loc.Get("Reg_SelectRows"), Loc.Get("Reg_SelectRowsText"));
             return;
         }
         var index = ClientState.Current.Db.Registry();
         var now = DateTime.UtcNow;
-        var entries = SelectedTab == 0
-            ? EntriesOf(SelectedOrShown(selected).Select(r => r.P), index)
-            : Selected<EntryRow>(selected).Select(r => r.E.Id).Distinct().Select(index.Entry).OfType<RegistryEntry>().ToList();
+        var entries = SelectedTab switch
+        {
+            0 => EntriesOf(SelectedOrShown(selected).Select(r => r.P), index),
+            1 => EntriesOf(SelectedOrShownParties(selected).Select(r => r.P), index),
+            _ => Selected<EntryRow>(selected).Select(r => r.E.Id).Distinct().Select(index.Entry).OfType<RegistryEntry>().ToList(),
+        };
         var targets = entries.Where(e => ViesLookup.Target(e) is not null && !PartyIdentity.Of(e).IsPerson && !ViesLookup.CheckedRecently(e, now)).ToList();
         if (targets.Count == 0)
         {
@@ -720,8 +852,10 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
         if (path is null) return;
         try
         {
-            var written = await Task.Run(() => PartyAiWorkbook.Export(path, parties, keys, accounts, ReferenceData.Current));
+            var key = FileStamps.EnsureFileKey(ClientState.Current.Db, client);
+            var written = await Task.Run(() => PartyAiWorkbook.Export(path, parties, keys, accounts, ReferenceData.Current, key));
             Notifier.Success(Loc.Get("RegAi_Exported"), Loc.Format("RegAi_ExportedText", written.Parties.Count, written.Persons, Path.GetFileName(path)));
+            await ClientArchive.KeepWorkbooksAsync(client, new[] { path });
             Shell.ShowInFolder(path);
         }
         catch (Exception ex)
@@ -784,10 +918,14 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     {
         if (FillView is IEditableCollectionView edit && edit.IsEditingItem) edit.CommitEdit();
         var newVat = new List<FillRow>();
+        // Made for another client: its answers are about that client's counterparties.
+        if (ClientState.Current.Client is { } owner && !await FileGuard.AiFileAsync(path, owner))
+            return ($"{Path.GetFileName(path)}: {Loc.Get("Guard_NotImported")}", newVat);
         AiPartiesResult result;
         try
         {
             result = await Task.Run(() => PartyAiWorkbook.Read(path, ReferenceData.Current));
+            if (ClientState.Current.Client is { } keeper) await ClientArchive.KeepWorkbooksAsync(keeper, new[] { path });
         }
         catch (Exception ex)
         {

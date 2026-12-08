@@ -442,34 +442,62 @@ public sealed partial class SaMonthViewModel : ObservableObject
             Navigator.Go(typeof(SaImportPage));
             return;
         }
+        if (await LoadAsync(client, files, rememberFolder: true) && SelectedMonth is not null) await BuildAsync();
+    }
+
+    /// <summary>
+    /// Builds a month from the reports kept in the client's folder (the Files page, after a corrected export was swapped
+    /// in): they are read and stored like a new export, and the month is built from them. The client's export folder
+    /// stays the one it was.
+    /// </summary>
+    public async Task BuildFromAsync(IReadOnlyList<string> reports, int year, int month)
+    {
+        if (Client is not { } client || IsBusy) return;
+        if (!await LoadAsync(client, reports, rememberFolder: false)) return;
+        if (Months.FirstOrDefault(m => m.Year == year && m.Month == month) is not { } item)
+        {
+            Notifier.Warning(Loc.Get("Files_NoMonth"), Loc.Format("Files_NoMonthText", $"{month:00}.{year}"));
+            return;
+        }
+        SelectedMonth = item;
+        await BuildAsync();
+    }
+
+    /// <summary>Reads the reports and stores what is new in them for the client; false when they are not the client's or cannot be read.</summary>
+    private async Task<bool> LoadAsync(ClientRecord client, IReadOnlyList<string> files, bool rememberFolder)
+    {
         IsBusy = true;
-        var loadedOk = false;
         try
         {
             var set = await SaState.LoadAsync(files);
             if (set.CompanyEik is { } eik && eik.Trim() != client.Eik)
             {
                 await Shell.ShowErrorAsync(Loc.Get("SaMonth_OtherClient"), Loc.Format("SaMonth_OtherClientText", eik, client));
-                return;
+                return false;
             }
+            // Without a chart there is no EIK: the company name the reports print must be the client's.
+            if (string.IsNullOrWhiteSpace(set.CompanyEik) && !SourceWorkflow.NamesMatch(set, client) &&
+                !await SaMappingsViewModel.ConfirmAsync(Loc.Get("SaImp_OtherNameTitle"),
+                    Loc.Format("SaImp_OtherNameConfirm", string.Join(", ", set.CompanyNames), client), Loc.Get("SaImp_SameCompany")))
+                return false;
             var db = ClientState.Current.Db;
             var loaded = set;
-            await Task.Run(() => SourceWorkflow.Import(db, client, loaded, ReferenceData.Current));
-            state.PublishSet(loaded, files, client.Id);
+            await Task.Run(() => SourceWorkflow.Import(db, client, loaded, ReferenceData.Current, rememberFolder: rememberFolder));
+            SaState.Current.PublishSet(loaded, files, client.Id);
             ClientState.Current.Reload(client.Id);
             ClientState.Current.NotifyDataChanged();
-            loadedOk = true;
+            return true;
         }
         catch (Exception ex)
         {
             App.Log(ex);
             await Shell.ShowErrorAsync(Loc.Get("SaImp_LoadFailed"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+            return false;
         }
         finally
         {
             IsBusy = false;
         }
-        if (loadedOk && SelectedMonth is not null) await BuildAsync();
     }
 
     [RelayCommand]
@@ -490,6 +518,8 @@ public sealed partial class SaMonthViewModel : ObservableObject
             var built = await Task.Run(() => SourceWorkflow.BuildMonth(db, client.Id, set, month.Year, month.Month, options, ReferenceData.Current));
             XmlPath = null;
             SaState.Current.PublishBuild(built);
+            // The reports the month was built from, in the client's folder for the month.
+            await ClientArchive.KeepBuildAsync(client, built);
         }
         catch (Exception ex)
         {
@@ -548,6 +578,7 @@ public sealed partial class SaMonthViewModel : ObservableObject
             XmlPath = path;
             AppState.Current.XmlPath = path;
             Notifier.Success(Loc.Get("SaMonth_Saved"), path);
+            if (Client is { } client && SaState.Current.ClientId == client.Id) await ClientArchive.KeepXmlAsync(client, b, path);
         }
         catch (Exception ex)
         {
@@ -672,6 +703,7 @@ public sealed partial class SaMonthViewModel : ObservableObject
             var db = ClientState.Current.Db;
             var paths = await Task.Run(() => SourceWorkflow.ExportWorkbooks(db, client.Id, b, folder, ReferenceData.Current));
             Notifier.Success(Loc.Get("SaMonth_WorkbooksSaved"), string.Join(", ", paths.Select(Path.GetFileName)));
+            await ClientArchive.KeepWorkbooksAsync(client, paths);
             Shell.ShowInFolder(paths.LastOrDefault());
         }
         catch (Exception ex)

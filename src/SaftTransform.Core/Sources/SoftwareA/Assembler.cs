@@ -265,7 +265,9 @@ public static class Assembler
                     $"The chart of accounts belongs to EIK {eik}, but the client's EIK is {client.Eik} — are the reports of another company?", key: $"SA-B-EIK|{eik}");
             var clientKey = SourceText.NameKey(client.Name);
             var names = _set.CompanyNames.ToList();
-            if (clientKey.Length > 0 && names.Count > 0 && !names.Any(n => SourceText.NameKey(n) is var k && (k.Contains(clientKey) || clientKey.Contains(k))))
+            // A name the client's reports were imported with before (confirmed then) is the client's too.
+            if (clientKey.Length > 0 && names.Count > 0 &&
+                !names.Any(n => SourceText.NameKey(n) is var k && (k.Contains(clientKey) || clientKey.Contains(k)) || SourceWorkflow.IsClientName(client, n)))
                 Issues.Warning("SA-B-CLIENT", $"Отчетите са на „{names[0]}“, а избраният клиент е „{client.Name}“.",
                     $"The reports belong to '{names[0]}', but the selected client is '{client.Name}'.", key: $"SA-B-CLIENT|{SourceText.NameKey(names[0])}");
 

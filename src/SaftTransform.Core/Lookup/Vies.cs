@@ -324,11 +324,14 @@ public static class ViesLookup
             if (e.Vat.Trim().Length == 0 && r.CountryCode == "BG" && r.VatNumber == e.Registration.Trim())
             {
                 Note(e, $"VIES {day}: BG{r.VatNumber} — не е регистрирана по ДДС / not registered for VAT");
+                e.ViesResult = ViesResults.NotVatRegistered;
                 return ViesOutcome.NotVatRegistered;
             }
             Note(e, $"VIES {day}: невалиден ДДС номер / not a valid VAT number");
+            e.ViesResult = ViesResults.Invalid;
             return ViesOutcome.Invalid;
         }
+        e.ViesResult = ViesResults.Valid;
         if (e.Name.Trim().Length == 0 && r.Name.Length > 0) e.Name = r.Name;
         if (e.Country.Trim().Length == 0) e.Country = r.Country;
         if (r.Parsed is not { } a || a.City.Length == 0)

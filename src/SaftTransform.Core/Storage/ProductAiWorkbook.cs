@@ -112,7 +112,8 @@ public static class ProductAiWorkbook
     // ------------------------------------------------------------------ export
 
     /// <summary>Writes the workbook for <paramref name="products"/> (the ones to fill in, as the user chose them).</summary>
-    public static void Export(string path, IReadOnlyList<ProductMap> products, IReadOnlyCollection<AccountMap> accounts, ReferenceData r)
+    /// <param name="clientKey">The client's code (<see cref="ClientOptions.FileKey"/>): the file is stamped with it, not with the client's name or EIK.</param>
+    public static void Export(string path, IReadOnlyList<ProductMap> products, IReadOnlyCollection<AccountMap> accounts, ReferenceData r, string? clientKey = null)
     {
         using var wb = new XLWorkbook();
         var units = Units(r);
@@ -123,6 +124,7 @@ public static class ProductAiWorkbook
         var lists = AddLists(wb);
         Validate(products_, products.Count, lists, units.Count);
         products_.SetTabActive();
+        FileStamps.Write(wb, new FileStamp { Kind = FileKinds.ProductsAi, ClientKey = clientKey });
         wb.SaveAs(path);
     }
 

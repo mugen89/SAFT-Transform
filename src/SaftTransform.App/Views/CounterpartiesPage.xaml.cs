@@ -15,7 +15,7 @@ public partial class CounterpartiesPage : Page
         ViewModel = new CounterpartiesViewModel();
         DataContext = ViewModel;
         PageHost.OwnScrolling(this);
-        foreach (var grid in new[] { FillGrid, EntriesGrid })
+        foreach (var grid in new[] { FillGrid, PartiesGrid, EntriesGrid })
             grid.CellEditEnding += (_, e) =>
             {
                 if (e.EditAction == DataGridEditAction.Commit) ViewModel.MarkChanged();

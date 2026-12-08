@@ -118,7 +118,7 @@ public static class PartyAiWorkbook
     /// persons (<see cref="IsPerson"/>) are left out and counted.
     /// </summary>
     public static PartyAiSelection Export(string path, IEnumerable<PartyRecord> parties, IReadOnlyCollection<PartyKey> keys,
-        IReadOnlyCollection<AccountMap> accounts, ReferenceData r)
+        IReadOnlyCollection<AccountMap> accounts, ReferenceData r, string? clientKey = null)
     {
         var selection = Select(parties, keys, accounts);
         var subs = SubAccounts(keys);
@@ -130,6 +130,8 @@ public static class PartyAiWorkbook
         var certainty = AddLists(wb);
         Validate(sheet, selection.Parties.Count, countries, certainty);
         sheet.SetTabActive();
+        // The client's code only: the file goes to an outside service and must not tell who the client is.
+        FileStamps.Write(wb, new FileStamp { Kind = FileKinds.PartiesAi, ClientKey = clientKey });
         wb.SaveAs(path);
         return selection;
     }
@@ -700,8 +702,8 @@ public static class PartyAiWorkbook
             else if (!same(current, proposed)) result.Differs.Add((field, proposed, current.Trim()));
         }
 
-        Fill("registration", q.Registration, a.Registration, v => q.Registration = v, SameId);
-        Fill("vat", q.Vat, a.Vat, v => q.Vat = v, SameId);
+        Fill("registration", q.Registration, a.Registration, v => { q.Registration = v; q.RegistrationSource = PartySources.Ai; }, SameId);
+        Fill("vat", q.Vat, a.Vat, v => { q.Vat = v; q.VatSource = PartySources.Ai; }, SameId);
         var countryDiffers = q.Country.Trim().Length > 0 && a.Country.Length > 0 && !SameText(q.Country, a.Country);
         Fill("country", q.Country, a.Country, v => q.Country = v, SameText);
         if (!countryDiffers)
@@ -722,8 +724,11 @@ public static class PartyAiWorkbook
         result.Before = p.Copy();
         p.Registration = q.Registration;
         p.Vat = q.Vat;
+        p.RegistrationSource = q.RegistrationSource;
+        p.VatSource = q.VatSource;
         // Country, city, street and postal code, and the record of the test values that are left.
         TestValues.Merge(p, q);
+        if (result.Filled.Any(f => f is "country" or "city" or "street" or "postal")) p.AddressSource = PartySources.Ai;
         return result;
     }
 
@@ -738,6 +743,9 @@ public static class PartyAiWorkbook
         p.Street = b.Street;
         p.PostalCode = b.PostalCode;
         p.Notes = b.Notes;
+        p.RegistrationSource = b.RegistrationSource;
+        p.VatSource = b.VatSource;
+        p.AddressSource = b.AddressSource;
     }
 
     /// <summary>"ЕИК/рег. №", "ДДС номер" … for a field of <see cref="Fields"/>.</summary>

@@ -786,6 +786,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
                     return;
             }
             Notifier.Success(Loc.Get("SaMap_Exported"), Path.GetFileName(path));
+            await ClientArchive.KeepWorkbooksAsync(client, new[] { path });
             Shell.Open(path);
         }
         catch (Exception ex)
@@ -846,8 +847,10 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         {
             var products = rows.Select(r => r.P).ToList();
             var accounts = Accounts.ToList();
-            await Task.Run(() => ProductAiWorkbook.Export(path, products, accounts, ReferenceData.Current));
+            var key = FileStamps.EnsureFileKey(ClientState.Current.Db, client);
+            await Task.Run(() => ProductAiWorkbook.Export(path, products, accounts, ReferenceData.Current, key));
             Notifier.Success(Loc.Get("SaAi_Exported"), Loc.Format(check ? "SaAi_ExportedCheckText" : "SaAi_ExportedText", rows.Count, Path.GetFileName(path)));
+            await ClientArchive.KeepWorkbooksAsync(client, new[] { path });
             Shell.ShowInFolder(path);
         }
         catch (Exception ex)
@@ -888,10 +891,17 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         var changedAny = false;
         foreach (var path in paths)
         {
+            // Made for another client: its answers are about that client's products.
+            if (ClientState.Current.Client is { } owner && !await FileGuard.AiFileAsync(path, owner))
+            {
+                text.AppendLine($"{Path.GetFileName(path)}: {Loc.Get("Guard_NotImported")}");
+                continue;
+            }
             AiWorkbookResult result;
             try
             {
                 result = await Task.Run(() => ProductAiWorkbook.Read(path, ReferenceData.Current));
+                if (ClientState.Current.Client is { } keeper) await ClientArchive.KeepWorkbooksAsync(keeper, new[] { path });
             }
             catch (Exception ex)
             {
@@ -950,11 +960,23 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         var anyIssue = false;
         foreach (var path in paths)
         {
+            // Whose the file is (and for the invoice lines, which month): another client's is not mixed in.
+            var (target, force) = await FileGuard.WorkbookAsync(path, client, FileGuard.BuiltMonth(client));
+            if (target is null)
+            {
+                anyIssue = true;
+                text.AppendLine($"{Path.GetFileName(path)}: {Loc.Get("Guard_NotImported")}");
+                continue;
+            }
+            client = target;
             try
             {
                 var db = ClientState.Current.Db;
-                var (kind, result) = await Task.Run(() => ClientWorkbooks.Import(path, db, client.Id, ReferenceData.Current));
+                var into = client;
+                var (kind, result) = await Task.Run(() => ClientWorkbooks.Import(path, db, into.Id, ReferenceData.Current, force));
                 text.AppendLine($"{Path.GetFileName(path)} — {Loc.Get("SaWb_" + kind)}: {Loc.Format("SaMap_ImportCounts", result.Read, result.Added, result.Changed, result.Removed)}");
+                // A copy in the client's folder: what was read back, next to what was written.
+                await ClientArchive.KeepWorkbooksAsync(into, new[] { path });
                 foreach (var i in result.Issues.OrderBy(i => i.Severity).Take(40))
                 {
                     anyIssue = true;

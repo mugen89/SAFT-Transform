@@ -66,6 +66,7 @@ A working document, 7 December 2026. [English version below](#english).
   - от AI асистент — след преглед и запис (вижте по-долу).
 - **Как се ползва:** при импорта, при „Създай“ и при отваряне на формата празните полета на контрагента се попълват от регистъра. Това става, когато съвпада ЕИК, ДДС номер или регистрационен номер (за регистрационния номер — при същата държава или същото име). Съвпадение само по име е предложение и се приема с бутон.
 - **Физическите лица** (с ЕГН или ЛНЧ) не влизат в регистъра.
+- **Контрагенти на клиента** (отделен таб): контрагентите на избрания клиент и откъде са ЕИК, ДДС номерът и адресът — отчети (импорт), Excel (импорт), ръчно, VIES, AI или общ регистър — заедно с резултата от проверката във VIES. Таб „Общ регистър“ по подразбиране показва само контрагентите на избрания клиент.
 - **Поправка в регистъра** се пренася при всички клиенти, чийто контрагент няма собствена стойност.
 - **VIES** (регистърът на ЕС за ДДС номерата):
   - проверява се само с бутон: ДДС номерата от ЕС, а за българска фирма само с ЕИК — „BG“ + ЕИК;
@@ -154,6 +155,7 @@ The most common error in the monthly file is a party without a city or country. 
   - from an AI assistant — after review and save (see below).
 - **How it is used:** on import, on "Build" and when the form opens, a party's empty fields are filled from the register. This happens when the EIK, the VAT number or the registration number matches (for the registration number, with the same country or the same name). A match by name only is a suggestion, accepted with a button.
 - **Natural persons** (with an EGN or LNC) are not added to the register.
+- **The client's counterparties** (a tab of its own): the selected client's parties and where their EIK, VAT number and address came from — reports (import), Excel (import), by hand, VIES, AI or the shared register — with the VIES result. The "Shared register" tab shows only the selected client's parties by default.
 - **A correction in the register** reaches every client whose party has no value of its own.
 - **VIES** (the EU register of VAT numbers):
   - it is queried only on a click: the EU VAT numbers, and for a Bulgarian company with only an EIK, "BG" + the EIK;

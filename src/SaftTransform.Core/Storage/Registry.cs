@@ -27,6 +27,8 @@ public sealed class RegistryEntry
     public bool Verified { get; set; }
     /// <summary>Last look-up in an official source (UTC); default = never.</summary>
     public DateTime CheckedUtc { get; set; }
+    /// <summary>What VIES said at the last look-up: one of <see cref="ViesResults"/>; empty = never asked.</summary>
+    public string ViesResult { get; set; } = "";
     /// <summary>The client whose data first gave the address (source <see cref="RegistrySources.Client"/>).</summary>
     public long? OriginClientId { get; set; }
     public string Notes { get; set; } = "";
@@ -52,6 +54,17 @@ public static class RegistrySources
     public const string User = "user";
     /// <summary>The EU VAT information exchange system (VIES).</summary>
     public const string Vies = "vies";
+}
+
+/// <summary>Values of <see cref="RegistryEntry.ViesResult"/>.</summary>
+public static class ViesResults
+{
+    /// <summary>A valid VAT number.</summary>
+    public const string Valid = "valid";
+    /// <summary>Not a valid VAT number.</summary>
+    public const string Invalid = "invalid";
+    /// <summary>A Bulgarian company asked about by "BG" + its EIK: not registered for VAT.</summary>
+    public const string NotVatRegistered = "not-vat";
 }
 
 /// <summary>How a register entry is found: kinds of identity keys.</summary>

@@ -55,7 +55,9 @@ public static class SourceWorkflow
     /// Stores what the reports say about the client: accounts, parties and their keys (confirmed rows are never
     /// changed), the import history, the folder, and the IBANs when the header has no bank account yet.
     /// </summary>
-    public static SourceImportResult Import(ClientDb db, ClientRecord client, SourceSet set, ReferenceData? reference = null, bool created = false)
+    /// <param name="rememberFolder">False when the reports are the program's own copies (the client's folder of files): the client's export folder stays as it is.</param>
+    public static SourceImportResult Import(ClientDb db, ClientRecord client, SourceSet set, ReferenceData? reference = null, bool created = false,
+        bool rememberFolder = true)
     {
         var r = reference ?? ReferenceData.Current;
         var learned = MappingSuggester.Learn(db, client.Id, set, r);
@@ -76,9 +78,30 @@ public static class SourceWorkflow
             }
         }
         var folder = set.Files.Select(f => Path.GetDirectoryName(f.Path)).FirstOrDefault(d => !string.IsNullOrEmpty(d));
-        if (folder is not null) stored.Options.LastFolder = folder;
+        if (folder is not null && rememberFolder) stored.Options.LastFolder = folder;
+        RememberNames(stored, set);
         db.SaveClient(stored);
         return result;
+    }
+
+    /// <summary>A company name is the client's: its own name or one its reports printed before (the legal form, case and quotes aside).</summary>
+    public static bool IsClientName(ClientRecord client, string name) =>
+        FileOwner.SameName(client.Name, name) || client.Options.ReportNames.Any(n => FileOwner.SameName(n, name));
+
+    /// <summary>The reports name the client's company (or no company at all).</summary>
+    public static bool NamesMatch(SourceSet set, ClientRecord client) => set.CompanyNames.All(n => IsClientName(client, n));
+
+    /// <summary>The company names of the imported reports become the client's (a report without a chart is then known by its name).</summary>
+    public static bool RememberNames(ClientRecord client, SourceSet set)
+    {
+        var added = false;
+        foreach (var name in set.CompanyNames)
+        {
+            if (IsClientName(client, name)) continue;
+            client.Options.ReportNames.Add(name.Trim());
+            added = true;
+        }
+        return added;
     }
 
     /// <summary>
@@ -108,6 +131,22 @@ public static class SourceWorkflow
         var earlier = Resolutions.Apply(set.Issues, maps).Concat(assembled.Issues).ToList();
         var build = ReportBuilder.Build(assembled.File, options ?? new BuildOptions { AllowErrors = true }, r, earlier);
         return new MonthBuildResult { Assembled = assembled, Build = build, Data = data, Sources = set };
+    }
+
+    /// <summary>
+    /// The reports a month is built from: the charts of accounts, the month's trial balance and the one before it, the
+    /// journals with postings in the month and the month's VAT ledgers.
+    /// </summary>
+    public static List<SourceFileInfo> FilesForMonth(SourceSet set, int year, int month)
+    {
+        var used = new HashSet<SourceReport>(ReferenceEqualityComparer.Instance);
+        foreach (var c in set.Charts) used.Add(c);
+        if (set.TrialBalanceFor(year, month) is { } tb) used.Add(tb);
+        if (set.TrialBalanceBefore(year, month) is { } before) used.Add(before);
+        foreach (var j in set.Journals.Where(j => j.Articles.Any(a => a.Posted is { } p && p.Year == year && p.Month == month))) used.Add(j);
+        if (set.SalesLedgerFor(year, month) is { } sales) used.Add(sales);
+        if (set.PurchaseLedgerFor(year, month) is { } purchases) used.Add(purchases);
+        return set.Files.Where(f => f.Report is not null && used.Contains(f.Report)).ToList();
     }
 
     /// <summary>The months the reports cover (journal postings and VAT ledgers), newest first.</summary>

@@ -21,7 +21,60 @@ public sealed class RegistrySaveResult
 public sealed partial class ClientDb
 {
     private const string EntryColumns =
-        "id, name, registration, vat, country, city, street, postal_code, source, verified, checked_utc, origin_client_id, notes, created_utc, updated_utc";
+        "id, name, registration, vat, country, city, street, postal_code, source, verified, checked_utc, origin_client_id, notes, created_utc, updated_utc, vies_result";
+
+    /// <summary>
+    /// Schema 3: where each party's numbers and address came from, and what VIES said about each register entry. For the
+    /// data already there: a number printed as the party's ID in the reports came from the reports; an address taken
+    /// from an entry VIES filled came from VIES; the rest stays unknown.
+    /// </summary>
+    private static void AddSources(SqliteConnection c, SqliteTransaction tx)
+    {
+        Exec(c, """
+            ALTER TABLE parties ADD COLUMN reg_source TEXT NOT NULL DEFAULT '';
+            ALTER TABLE parties ADD COLUMN vat_source TEXT NOT NULL DEFAULT '';
+            ALTER TABLE parties ADD COLUMN address_source TEXT NOT NULL DEFAULT '';
+            ALTER TABLE registry ADD COLUMN vies_result TEXT NOT NULL DEFAULT '';
+            UPDATE registry SET vies_result = CASE
+                WHEN checked_utc = '' THEN ''
+                WHEN notes LIKE '%не е регистрирана по ДДС%' THEN 'not-vat'
+                WHEN notes LIKE '%невалиден ДДС номер%' THEN 'invalid'
+                ELSE 'valid' END;
+            UPDATE parties SET address_source = 'vies'
+                WHERE trim(city) <> '' AND EXISTS (SELECT 1 FROM registry r WHERE r.id = parties.registry_id AND r.source = 'vies' AND trim(r.city) = trim(parties.city));
+            """, tx);
+        var printed = new List<(long Party, string Key)>();
+        using (var cmd = Cmd(c, "SELECT party_id, key FROM party_keys WHERE kind = 'id'"))
+        {
+            cmd.Transaction = tx;
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) printed.Add((r.GetInt64(0), r.GetString(1)));
+        }
+        var byParty = printed.ToLookup(k => k.Party, k => k.Key);
+        var parties = new List<(long Id, string Registration, string Vat)>();
+        using (var cmd = Cmd(c, "SELECT id, registration, vat FROM parties WHERE registration <> '' OR vat <> ''"))
+        {
+            cmd.Transaction = tx;
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) parties.Add((r.GetInt64(0), r.GetString(1), r.GetString(2)));
+        }
+        foreach (var (id, registration, vat) in parties)
+        {
+            var keys = byParty[id].ToList();
+            if (keys.Count == 0) continue;
+            var reg = registration.Trim().Replace(" ", "").ToUpperInvariant();
+            var v = vat.Trim().Replace(" ", "").ToUpperInvariant();
+            var regFromReports = reg.Length > 0 && keys.Any(k => k == reg || (k.Length == reg.Length + 2 && k.EndsWith(reg, StringComparison.Ordinal)));
+            var vatFromReports = v.Length > 0 && keys.Any(k => k == v);
+            if (!regFromReports && !vatFromReports) continue;
+            using var upd = Cmd(c, """
+                UPDATE parties SET reg_source = CASE WHEN $r THEN 'reports' ELSE reg_source END, vat_source = CASE WHEN $v THEN 'reports' ELSE vat_source END
+                WHERE id = $id
+                """, ("$r", regFromReports ? 1 : 0), ("$v", vatFromReports ? 1 : 0), ("$id", id));
+            upd.Transaction = tx;
+            upd.ExecuteNonQuery();
+        }
+    }
 
     private static void CreateRegistry(SqliteConnection c, SqliteTransaction tx)
     {
@@ -51,7 +104,11 @@ public sealed partial class ClientDb
             ALTER TABLE parties ADD COLUMN registry_id INTEGER REFERENCES registry(id) ON DELETE SET NULL;
             CREATE INDEX ix_parties_registry ON parties(registry_id);
             """, tx);
-        // What the clients already know becomes the start of the register (entries and links; no client data changes).
+    }
+
+    /// <summary>What the clients already know becomes the start of the register (entries and links; no client data changes).</summary>
+    private static void StartRegistry(SqliteConnection c, SqliteTransaction tx)
+    {
         var index = LoadIndex(c, tx);
         var clientIds = new List<long>();
         using (var cmd = Cmd(c, "SELECT id FROM clients ORDER BY id"))
@@ -91,7 +148,7 @@ public sealed partial class ClientDb
         Id = r.GetInt64(0), Name = r.GetString(1), Registration = r.GetString(2), Vat = r.GetString(3), Country = r.GetString(4), City = r.GetString(5),
         Street = r.GetString(6), PostalCode = r.GetString(7), Source = r.GetString(8), Verified = r.GetInt64(9) != 0,
         CheckedUtc = r.GetString(10).Length == 0 ? default : ParseUtc(r.GetString(10)), OriginClientId = r.IsDBNull(11) ? null : r.GetInt64(11),
-        Notes = r.GetString(12), CreatedUtc = ParseUtc(r.GetString(13)), UpdatedUtc = ParseUtc(r.GetString(14)),
+        Notes = r.GetString(12), CreatedUtc = ParseUtc(r.GetString(13)), UpdatedUtc = ParseUtc(r.GetString(14)), ViesResult = r.GetString(15),
     };
 
     /// <summary>The whole register with its keys, for matching.</summary>
@@ -165,7 +222,7 @@ public sealed partial class ClientDb
             if (RegistryIndex.FillParty(real, m.Entry, out var conflict))
             {
                 TestValues.Merge(p, real);
-                UpdateAddress(c, tx, p);
+                UpdateAddress(c, tx, p, AddressSourceOf(m.Entry));
                 result.Filled.Add(p);
             }
             else if (conflict && !real.HasAddress) result.Conflicts.Add((p, m.Entry));
@@ -188,7 +245,7 @@ public sealed partial class ClientDb
             var real = TestValues.Real(p);
             if (!RegistryIndex.FillParty(real, e, out _) && p.RegistryId == e.Id) continue;
             TestValues.Merge(p, real);
-            UpdateAddress(c, tx, p);
+            UpdateAddress(c, tx, p, AddressSourceOf(e));
             Link(c, tx, p, e.Id);
             Learn(c, tx, index, clientId, p);
             count++;
@@ -197,11 +254,16 @@ public sealed partial class ClientDb
         return count;
     }
 
-    private static void UpdateAddress(SqliteConnection c, SqliteTransaction tx, PartyRecord p)
+    /// <summary>A party's address source when it takes the address of a register entry.</summary>
+    private static string AddressSourceOf(RegistryEntry e) => e.Source == RegistrySources.Vies ? PartySources.Vies : PartySources.Registry;
+
+    /// <summary>Writes the party's address and notes; <paramref name="source"/> (when given) becomes the address's source.</summary>
+    private static void UpdateAddress(SqliteConnection c, SqliteTransaction tx, PartyRecord p, string? source = null)
     {
-        using var cmd = Cmd(c, "UPDATE parties SET country = $cty, city = $city, street = $st, postal_code = $pc, notes = $notes WHERE id = $id",
+        if (source is not null) p.AddressSource = AddressKey(p).Length == 0 ? "" : source;
+        using var cmd = Cmd(c, "UPDATE parties SET country = $cty, city = $city, street = $st, postal_code = $pc, notes = $notes, address_source = $as WHERE id = $id",
             ("$cty", p.Country.Trim().ToUpperInvariant()), ("$city", p.City.Trim()), ("$st", p.Street.Trim()), ("$pc", p.PostalCode.Trim()), ("$notes", p.Notes),
-            ("$id", p.Id));
+            ("$as", p.AddressSource), ("$id", p.Id));
         cmd.Transaction = tx;
         cmd.ExecuteNonQuery();
     }
@@ -430,7 +492,7 @@ public sealed partial class ClientDb
             if (testCountry && p.Country.Trim().Length == 0) p.Country = party.Country;
             if (testCity && p.City.Trim().Length == 0) p.City = party.City;
             TestValues.Tidy(p);
-            UpdateAddress(c, tx, p);
+            UpdateAddress(c, tx, p, AddressSourceOf(e));
             count++;
         }
         return count;
@@ -470,14 +532,14 @@ public sealed partial class ClientDb
         ("$n", e.Name), ("$reg", e.Registration), ("$vat", e.Vat), ("$cty", e.Country), ("$city", e.City), ("$st", e.Street), ("$pc", e.PostalCode),
         ("$src", e.Source), ("$ver", e.Verified ? 1 : 0), ("$chk", e.CheckedUtc == default ? "" : FormatUtc(e.CheckedUtc)), ("$oc", e.OriginClientId),
         ("$notes", e.Notes), ("$cr", FormatUtc(e.CreatedUtc == default ? DateTime.UtcNow : e.CreatedUtc)), ("$up", FormatUtc(e.UpdatedUtc == default ? DateTime.UtcNow : e.UpdatedUtc)),
-        ("$id", e.Id),
+        ("$vr", e.ViesResult ?? ""), ("$id", e.Id),
     };
 
     private static void InsertEntry(SqliteConnection c, SqliteTransaction? tx, RegistryEntry e)
     {
         using var cmd = Cmd(c, """
-            INSERT INTO registry (name, registration, vat, country, city, street, postal_code, source, verified, checked_utc, origin_client_id, notes, created_utc, updated_utc)
-            VALUES ($n, $reg, $vat, $cty, $city, $st, $pc, $src, $ver, $chk, $oc, $notes, $cr, $up);
+            INSERT INTO registry (name, registration, vat, country, city, street, postal_code, source, verified, checked_utc, origin_client_id, notes, created_utc, updated_utc, vies_result)
+            VALUES ($n, $reg, $vat, $cty, $city, $st, $pc, $src, $ver, $chk, $oc, $notes, $cr, $up, $vr);
             SELECT last_insert_rowid();
             """, EntryParams(e));
         cmd.Transaction = tx;
@@ -488,7 +550,7 @@ public sealed partial class ClientDb
     {
         using var cmd = Cmd(c, """
             UPDATE registry SET name = $n, registration = $reg, vat = $vat, country = $cty, city = $city, street = $st, postal_code = $pc, source = $src,
-                verified = $ver, checked_utc = $chk, origin_client_id = $oc, notes = $notes, updated_utc = $up
+                verified = $ver, checked_utc = $chk, origin_client_id = $oc, notes = $notes, updated_utc = $up, vies_result = $vr
             WHERE id = $id
             """, EntryParams(e));
         cmd.Transaction = tx;

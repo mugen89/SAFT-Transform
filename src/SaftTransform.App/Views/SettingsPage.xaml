@@ -71,6 +71,27 @@
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Row}">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:SymbolIcon Style="{StaticResource RowIcon}" Symbol="FolderPeople24" />
+                        <StackPanel VerticalAlignment="Center">
+                            <ui:TextBlock FontTypography="BodyStrong" Text="{l:Tr Set_ClientFiles}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Set_ClientFilesHint}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid Margin="38,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:TextBox Margin="0,0,8,0" PlaceholderText="{l:Tr Set_ClientFilesPlaceholder}" Text="{Binding ClientFilesFolder, UpdateSourceTrigger=LostFocus}" />
+                        <ui:Button Grid.Column="1" Margin="0,0,8,0" Command="{Binding BrowseClientFilesCommand}" Content="{l:Tr Common_Browse}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        <ui:Button Grid.Column="2" Command="{Binding ClearClientFilesCommand}" Content="{l:Tr Set_Clear}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
                 <DockPanel>
                     <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Attached}" OffContent="{l:Tr Set_SigDetached}" OnContent="{l:Tr Set_SigAttached}" />
                     <ui:SymbolIcon Style="{StaticResource RowIcon}" Symbol="Certificate24" />

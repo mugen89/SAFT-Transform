@@ -272,6 +272,7 @@ public static class ClientWorkbooks
             row++;
         }
         wb.Worksheet(AccountsSheet).SetTabActive();
+        FileStamps.Write(wb, new FileStamp { Kind = FileKinds.Accounts, Eik = client.Eik });
         wb.SaveAs(path);
     }
 
@@ -409,6 +410,7 @@ public static class ClientWorkbooks
             row++;
         }
         wb.Worksheet(PartiesSheet).SetTabActive();
+        FileStamps.Write(wb, new FileStamp { Kind = FileKinds.Parties, Eik = client.Eik });
         wb.SaveAs(path);
     }
 
@@ -483,7 +485,7 @@ public static class ClientWorkbooks
                 if (old is null || old.Name != p.Name) named.Add(p);
                 save.Add(p);
             }
-            db.SaveParties(clientId, save);
+            db.SaveParties(clientId, save, PartySources.Excel);
             // A new party, or a party with a new name, is found by that name in the reports (unless the name belongs to another party).
             db.SetPartyKeys(clientId, named.Select(p => new PartyKey("name", Sources.SourceText.NameKey(p.Name), p.Id))
                 .Where(k => k.Key.Length > 0 && usedKeys.Add(k.Key)));
@@ -549,6 +551,7 @@ public static class ClientWorkbooks
             at++;
         }
         wb.Worksheet(ProductsSheet).SetTabActive();
+        FileStamps.Write(wb, new FileStamp { Kind = FileKinds.Products, Eik = client.Eik });
         wb.SaveAs(path);
     }
 
@@ -689,6 +692,7 @@ public static class ClientWorkbooks
             row++;
         }
         wb.Worksheet(LinesSheet).SetTabActive();
+        FileStamps.Write(wb, new FileStamp { Kind = FileKinds.InvoiceLines, Eik = client.Eik, Period = period });
         wb.SaveAs(path);
     }
 
@@ -787,9 +791,37 @@ public static class ClientWorkbooks
     /// <summary>A sheet one of the mini workbooks is known by.</summary>
     internal static bool IsMiniSheet(string name) => name is AccountsSheet or PartiesSheet or ProductsSheet or LinesSheet;
 
-    /// <summary>Imports any of the mini workbooks (recognised by its sheets).</summary>
-    public static (WorkbookKind Kind, WorkbookImportResult Result) Import(string path, ClientDb db, long clientId, ReferenceData r)
+    /// <summary>
+    /// The client name and month in the title of a mini workbook ("Сметки — Демо Търговия ЕООД", "Редове на фактурите — … — 2026-01");
+    /// nulls when the file is not one.
+    /// </summary>
+    internal static (string? Name, string? Period) TitleOf(string path)
     {
+        try
+        {
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var wb = new XLWorkbook(stream);
+            var ws = wb.Worksheets.FirstOrDefault(w => IsMiniSheet(w.Name));
+            var title = ws?.Cell(TitleRow, 1).GetString() ?? "";
+            var parts = title.Split(" — ", StringSplitOptions.TrimEntries);
+            if (parts.Length < 2 || parts[1].Length == 0) return (null, null);
+            return (parts[1], parts.Length > 2 && parts[2].Length > 0 ? parts[2] : null);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            return (null, null);
+        }
+    }
+
+    /// <summary>
+    /// Imports any of the mini workbooks (recognised by its sheets). Another client's workbook is refused
+    /// (<see cref="FileOwnerException"/>); one from an older version that only looks like another client's (by its file
+    /// name or title) is imported with <paramref name="force"/>.
+    /// </summary>
+    public static (WorkbookKind Kind, WorkbookImportResult Result) Import(string path, ClientDb db, long clientId, ReferenceData r, bool force = false)
+    {
+        if (db.Client(clientId) is { } client && FileOwner.Check(path, client) is { Ownership: FileOwnership.Other } owner && (owner.Stamped || !force))
+            throw new FileOwnerException(path, owner, client);
         var found = KindOf(path, out var ai);
         if (ai)
             throw new InvalidDataException(

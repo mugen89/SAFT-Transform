@@ -18,6 +18,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Loc.Instance.LanguageChanged += (_, _) => RefreshChoices();
         RefreshChoices();
         OutputFolder = _s.OutputFolder;
+        ClientFilesFolder = _s.ClientFilesFolder;
         SoftwareCompanyName = _s.SoftwareCompanyName;
         SoftwareId = _s.SoftwareId;
         SoftwareVersion = _s.SoftwareVersion;
@@ -40,6 +41,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string? _outputFolder;
+
+    [ObservableProperty]
+    private string? _clientFilesFolder;
 
     [ObservableProperty]
     private string? _softwareCompanyName;
@@ -106,6 +110,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnOutputFolderChanged(string? value) => Save(() => _s.OutputFolder = value);
 
+    partial void OnClientFilesFolderChanged(string? value) => Save(() => _s.ClientFilesFolder = string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+
     partial void OnSoftwareCompanyNameChanged(string? value) => Save(() => _s.SoftwareCompanyName = value);
 
     partial void OnSoftwareIdChanged(string? value) => Save(() => _s.SoftwareId = value);
@@ -139,6 +145,16 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearOutput() => OutputFolder = null;
+
+    [RelayCommand]
+    private void BrowseClientFiles()
+    {
+        var f = Shell.PickFolder(Loc.Get("Set_ClientFilesPick"), ClientFilesFolder);
+        if (f is not null) ClientFilesFolder = f;
+    }
+
+    [RelayCommand]
+    private void ClearClientFiles() => ClientFilesFolder = null;
 
     [RelayCommand]
     private Task CheckUpdates() => Updater.CheckAsync();

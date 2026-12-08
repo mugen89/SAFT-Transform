@@ -14,7 +14,7 @@ namespace SaftTransform.Core.Storage;
 public sealed partial class ClientDb
 {
     /// <summary>1: clients and their data. 2: the shared counterparty register and the parties' link to it.</summary>
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
     public const string FileName = "SaftTransform.db";
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
@@ -182,6 +182,9 @@ public sealed partial class ClientDb
                 """, tx);
         }
         if (version < 2) CreateRegistry(c, tx);
+        if (version < 3) AddSources(c, tx);
+        // After the columns of schema 3: the register is read and written with them.
+        if (version < 2) StartRegistry(c, tx);
         Exec(c, $"PRAGMA user_version = {SchemaVersion}", tx);
         tx.Commit();
     }
@@ -322,7 +325,11 @@ public sealed partial class ClientDb
     }
 
     private static string PartyColumns(string alias) => string.Join(", ",
-        new[] { "id", "name", "registration", "vat", "country", "city", "street", "postal_code", "saft_id", "related", "internal_code", "confirmed", "notes", "currency", "registry_id" }
+        new[]
+            {
+                "id", "name", "registration", "vat", "country", "city", "street", "postal_code", "saft_id", "related", "internal_code", "confirmed", "notes", "currency",
+                "registry_id", "reg_source", "vat_source", "address_source",
+            }
             .Select(col => alias + col));
 
     private static List<PartyRecord> Parties(SqliteConnection c, SqliteTransaction? tx, long clientId)
@@ -341,7 +348,8 @@ public sealed partial class ClientDb
         Id = r.GetInt64(at), Name = r.GetString(at + 1), Registration = r.GetString(at + 2), Vat = r.GetString(at + 3), Country = r.GetString(at + 4),
         City = r.GetString(at + 5), Street = r.GetString(at + 6), PostalCode = r.GetString(at + 7), SaftId = r.GetString(at + 8), Related = r.GetString(at + 9),
         InternalCode = r.GetString(at + 10), Confirmed = r.GetInt64(at + 11) != 0, Notes = r.GetString(at + 12), Currency = r.GetString(at + 13),
-        RegistryId = r.IsDBNull(at + 14) ? null : r.GetInt64(at + 14),
+        RegistryId = r.IsDBNull(at + 14) ? null : r.GetInt64(at + 14), RegistrationSource = r.GetString(at + 15), VatSource = r.GetString(at + 16),
+        AddressSource = r.GetString(at + 17),
     };
 
     /// <summary>Inserts (Id = 0) or updates the party and returns its ID; the shared counterparty register learns from it.</summary>
@@ -354,33 +362,44 @@ public sealed partial class ClientDb
         return p.Id;
     }
 
-    /// <summary>Saves several parties in one transaction; the shared counterparty register learns from them.</summary>
-    public void SaveParties(long clientId, IEnumerable<PartyRecord> parties)
+    /// <summary>
+    /// Saves several parties in one transaction; the shared counterparty register learns from them. <paramref name="by"/>
+    /// is the source of every value that changes (<see cref="PartySources"/>: the reports, the parties workbook); without
+    /// it a changed value keeps the source the step that changed it set, or, with none set, was typed in by hand.
+    /// </summary>
+    public void SaveParties(long clientId, IEnumerable<PartyRecord> parties, string? by = null)
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
         var index = LoadIndex(c, tx);
         foreach (var p in parties)
-            if (SaveParty(c, tx, clientId, p)) Learn(c, tx, index, clientId, p);
+            if (SaveParty(c, tx, clientId, p, by)) Learn(c, tx, index, clientId, p);
         tx.Commit();
     }
 
     /// <summary>Inserts or updates the party; false when the party belongs to another client (nothing written).</summary>
-    private static bool SaveParty(SqliteConnection c, SqliteTransaction? tx, long clientId, PartyRecord p)
+    private static bool SaveParty(SqliteConnection c, SqliteTransaction? tx, long clientId, PartyRecord p, string? by = null)
     {
         TestValues.Tidy(p);
+        var stored = p.Id == 0 ? null : StoredParty(c, tx, clientId, p.Id);
+        if (p.Id != 0 && stored is null) return false;
+        p.RegistrationSource = SourceOf(stored?.Registration, stored?.RegistrationSource, p.Registration, p.RegistrationSource, by);
+        p.VatSource = SourceOf(stored?.Vat, stored?.VatSource, p.Vat, p.VatSource, by);
+        p.AddressSource = SourceOf(stored is null ? null : AddressKey(stored), stored?.AddressSource, AddressKey(p), p.AddressSource, by);
         var args = new (string, object?)[]
         {
             ("$c", clientId), ("$n", p.Name.Trim()), ("$reg", p.Registration.Trim()), ("$vat", p.Vat.Trim().ToUpperInvariant()), ("$cty", p.Country.Trim().ToUpperInvariant()),
             ("$city", p.City.Trim()), ("$st", p.Street.Trim()), ("$pc", p.PostalCode.Trim()), ("$sid", p.SaftId.Trim().ToUpperInvariant()),
             ("$rel", string.IsNullOrWhiteSpace(p.Related) ? "N" : p.Related.Trim().ToUpperInvariant()), ("$ic", p.InternalCode.Trim()), ("$conf", p.Confirmed ? 1 : 0),
             ("$notes", p.Notes), ("$cur", p.Currency.Trim().ToUpperInvariant()), ("$id", p.Id),
+            ("$rs", p.RegistrationSource), ("$vs", p.VatSource), ("$as", p.AddressSource),
         };
         if (p.Id == 0)
         {
             using var ins = Cmd(c, """
-                INSERT INTO parties (client_id, name, registration, vat, country, city, street, postal_code, saft_id, related, internal_code, confirmed, notes, currency)
-                VALUES ($c, $n, $reg, $vat, $cty, $city, $st, $pc, $sid, $rel, $ic, $conf, $notes, $cur);
+                INSERT INTO parties (client_id, name, registration, vat, country, city, street, postal_code, saft_id, related, internal_code, confirmed, notes, currency,
+                    reg_source, vat_source, address_source)
+                VALUES ($c, $n, $reg, $vat, $cty, $city, $st, $pc, $sid, $rel, $ic, $conf, $notes, $cur, $rs, $vs, $as);
                 SELECT last_insert_rowid();
                 """, args);
             ins.Transaction = tx;
@@ -391,12 +410,43 @@ public sealed partial class ClientDb
         {
             using var upd = Cmd(c, """
                 UPDATE parties SET name = $n, registration = $reg, vat = $vat, country = $cty, city = $city, street = $st, postal_code = $pc,
-                    saft_id = $sid, related = $rel, internal_code = $ic, confirmed = $conf, notes = $notes, currency = $cur
+                    saft_id = $sid, related = $rel, internal_code = $ic, confirmed = $conf, notes = $notes, currency = $cur,
+                    reg_source = $rs, vat_source = $vs, address_source = $as
                 WHERE id = $id AND client_id = $c
                 """, args);
             upd.Transaction = tx;
             return upd.ExecuteNonQuery() > 0;
         }
+    }
+
+    /// <summary>The party as stored (for the sources of what changes); null when it is not the client's.</summary>
+    private static PartyRecord? StoredParty(SqliteConnection c, SqliteTransaction? tx, long clientId, long id)
+    {
+        using var cmd = Cmd(c, $"SELECT {PartyColumns("")} FROM parties WHERE id = $id AND client_id = $c", ("$id", id), ("$c", clientId));
+        cmd.Transaction = tx;
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? ReadParty(r, 0) : null;
+    }
+
+    /// <summary>The address as one value, to see whether it changed; empty without any part.</summary>
+    internal static string AddressKey(PartyRecord p)
+    {
+        var parts = new[] { p.Country.Trim().ToUpperInvariant(), p.City.Trim(), p.Street.Trim(), p.PostalCode.Trim() };
+        return parts.All(x => x.Length == 0) ? "" : string.Join("|", parts);
+    }
+
+    /// <summary>
+    /// The source of a value when the party is saved: none for an empty value; an unchanged value keeps its source; a
+    /// changed or new one gets <paramref name="by"/>, or the source a step set on the party, or else "by hand".
+    /// </summary>
+    internal static string SourceOf(string? was, string? wasSource, string now, string nowSource, string? by)
+    {
+        if (now.Trim().Length == 0) return "";
+        if (was is not null && string.Equals(was.Trim(), now.Trim(), StringComparison.OrdinalIgnoreCase))
+            return nowSource.Length > 0 ? nowSource : wasSource ?? "";
+        if (by is not null) return by;
+        if (was is null) return nowSource.Length > 0 ? nowSource : PartySources.User;
+        return nowSource.Length > 0 && nowSource != (wasSource ?? "") ? nowSource : PartySources.User;
     }
 
     public void DeleteParty(long clientId, long partyId)

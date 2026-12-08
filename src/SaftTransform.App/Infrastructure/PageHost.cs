@@ -20,6 +20,9 @@ public sealed class PageProvider : IServiceProvider
         }
         return page;
     }
+
+    /// <summary>The page when it was opened already (no page is made).</summary>
+    public T? Existing<T>() where T : class => _pages.TryGetValue(typeof(T), out var page) ? page as T : null;
 }
 
 /// <summary>

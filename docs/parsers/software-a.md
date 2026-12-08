@@ -250,18 +250,32 @@ read-only, `%LOCALAPPDATA%\SaftTransform\Data\` is used instead; the Clients pag
 
 | Table | Contents |
 |---|---|
-| `clients` | name, EIK, profile, notes, the SAF-T header (JSON), options (JSON: last folder, output folder, quantity-one switch, journal IDs per folder, tax code overrides, customer/supplier prefixes) |
+| `clients` | name, EIK, profile, notes, the SAF-T header (JSON), options (JSON: last folder, output folder, quantity-one switch, journal IDs per folder, tax code overrides, customer/supplier prefixes, the name of its folder of files (section 13), the code its AI workbooks carry, the company names its reports print) |
 | `accounts` | per client account (or "602/4" sub-account): name, NRA account, type, sub-account handling, currency, meaning of "Колич.", confirmed, origin (auto / user / import) |
-| `parties` | name, registration number, VAT number, country, address, SAF-T ID override, related party, program code, currency, confirmed, notes |
+| `parties` | name, registration number, VAT number, country, address, SAF-T ID override, related party, program code, currency, confirmed, notes, where the registration number, the VAT number and the address came from |
 | `party_keys` | how the reports name a party: kind + key, e.g. `sub` 411/17, `id` BG123456789, `name` (folded name) |
 | `products` | per product code: default account, description, goods/services, CN code, unit, group |
 | `resolutions` | decisions: issue key, action (ignore / value), value, note, date |
 | `imports` | import history: file, kind, period, hash |
 | `invoice_lines` | invoice lines imported from the workbook (section 9) |
+| `registry` | the shared counterparty register: numbers, name, country, address, where it came from, the VIES result and when it was checked |
 
 **Rule:** an import only adds. Rows the user confirmed, or that came from the user or a workbook, are never
 overwritten. A row made automatically and never touched (`origin = auto`, not confirmed) is offered again when a
 newer import suggests something different.
+
+**Where a party's data came from** (`reg_source`, `vat_source`, `address_source`; shown on *Counterparty register ›
+The client's counterparties*): `reports` (the import), `excel` (the parties workbook), `user` (typed in the program),
+`vies`, `ai` (an AI workbook, after review) or `registry` (the shared register). `ClientDb.SaveParty` sets them: an
+empty value has no source, an unchanged value keeps its source, and a changed or new value gets the source of the
+step that changed it, else `user`. Schema 3 adds the columns and fills them for the parties saved before: a register
+entry filled from VIES with the same city gives the address `vies`, a report key equal to a number gives `reports`;
+the rest stay unknown.
+
+**The company names the reports print** are remembered at each import (`SourceWorkflow.RememberNames`). A report
+without a chart of accounts has no EIK, so its company name tells whose it is: reports that name another company are
+imported or built only after a confirmation, and the build reports them (`SA-B-CLIENT`) unless the name is the
+client's or one remembered for it.
 
 ### 6.1 Accounts (`MappingSuggester.SuggestAccounts`)
 
@@ -529,6 +543,15 @@ them out to Excel and back (*Mapping › Export/Import*, *Monthly file › Workb
 - drop-down lists come from a sheet "Списъци", and name columns are formulas (VLOOKUP) on it;
 - the kind of workbook is recognised by its sheet name;
 - files are named `<EIK>_accounts.xlsx`, `_parties`, `_products`, `_invoice-lines_<yyyy-MM>`.
+
+**Whose a workbook is** (`FileStamps`, `FileOwner`). Each workbook the program writes carries a custom document
+property "SAF-T Transform": `kind=…; eik=…; client=…; period=…; created=…`. The four workbooks carry the client's EIK
+(the invoice lines also their month); the AI workbooks carry only a random code of the client
+(`ClientOptions.FileKey`), never its name or EIK. Before an import, `FileOwner.Check` compares the stamp with the
+selected client, and another client's workbook is refused (the program offers to switch to that client). A workbook
+without a stamp (from an older version) is checked by the EIK its file name starts with, then by the client name in
+its title, and is imported only after a confirmation. Invoice lines of a month other than the one built are imported
+only after a confirmation.
 
 | Workbook (sheet) | Columns | Import rules |
 |---|---|---|
@@ -847,3 +870,41 @@ When a question is answered:
 | Different customer / supplier accounts | client options (Clients page) or the Accounts table |
 
 Every change should come with a synthetic case in `SoftwareADemo.cs` and a test in `tests/SaftTransform.Tests`.
+
+## 13. The client's files (`ClientFiles`, *Client files* page)
+
+The program keeps its own copy of each client's files, so that a client's months stay apart and a corrected export
+can be swapped in and compared. The folder for all clients is *Settings › Folder for the clients' files*; by default
+it is `Клиенти` next to the `Data` folder. Each client has one folder, named once as `<name> (<EIK>)` and kept in the
+client's options (renaming the client does not move it):
+
+```
+Клиенти\Демо Търговия ЕООД (999000009)\
+  2026-01\Отчети\                         the reports the month was last built from
+  2026-01\XML\                            the XML files saved for the month
+  2026-01\Файлове\                        the month's invoice-lines workbook
+  2026-01\Заменени\<yyyyMMdd-HHmmss>\…    the versions replaced
+  Файлове\                                the client's other workbooks (accounts, parties, products, AI workbooks)
+```
+
+Each folder lists its files in `files.json`: name, kind, period, SHA-256, size, where the file was copied from, when
+it was added and when it was replaced.
+
+| When | What is kept |
+|---|---|
+| A month is built (*Monthly file*) | `SourceWorkflow.FilesForMonth`: the charts, the month's trial balance and the one its opening balances come from, the journals with postings in the month, the month's ledgers. The same content is kept once. A report the build no longer uses moves to `Заменени`, and the program says which (*Other reports for the month*). A file changed on disk since it was read is left for the next build. |
+| The XML file is saved | in `XML`; a newer file moves the older one to `Заменени` |
+| Workbooks are exported or read back | by their stamp: the invoice lines in their month's `Файлове`, the others in the client's `Файлове`; a newer one of the same kind replaces the older one |
+
+On the page:
+
+- *Compare* shows what changed between two versions. `ReportCompare` covers accounts, trial-balance amounts,
+  journal articles, and ledger documents and totals. `XmlCompare` covers the company, the period, accounts and
+  balances, customers, suppliers, products, transactions, invoices and payments.
+- *Compare files…* does the same for two files from the disk (an XML file made elsewhere, say).
+- *Replace…* takes a corrected export of a kept report. It must be of the same kind and the client's (by the EIK,
+  else by the names the reports print). It must also be for the same period: the ledger's month, the trial
+  balance's period, or postings in the month for a journal. What changes is shown before the old file moves to
+  `Заменени`.
+- *Build the month again* reads the kept reports like a new export and builds the month from them. The client's
+  export folder stays the one it was.

@@ -41,6 +41,18 @@ public sealed class ClientOptions
     /// <summary>Accounts whose sub-accounts are customers / suppliers when the account map does not say (prefixes, e.g. "411", "401").</summary>
     public List<string> CustomerAccountPrefixes { get; set; } = new() { "411", "412", "413" };
     public List<string> SupplierAccountPrefixes { get; set; } = new() { "401", "402", "403" };
+    /// <summary>
+    /// The client's folder under the clients' files folder ("Демо Търговия ЕООД (999000009)"), named once: renaming the
+    /// client does not move it. Empty = not made yet.
+    /// </summary>
+    public string? FilesFolder { get; set; }
+    /// <summary>
+    /// A code that marks the workbooks for an AI assistant as this client's. It is random and means nothing outside the
+    /// program, so the files still do not tell who the client is.
+    /// </summary>
+    public string? FileKey { get; set; }
+    /// <summary>The company names the client's reports print (proved by the EIK in the chart, or confirmed by the user).</summary>
+    public List<string> ReportNames { get; set; } = new();
 }
 
 /// <summary>How a client account (or sub-account) is reported.</summary>
@@ -113,12 +125,41 @@ public sealed class PartyRecord
     public string Notes { get; set; } = "";
     /// <summary>The entry of the shared counterparty register the party is linked to (set when the party is saved).</summary>
     public long? RegistryId { get; set; }
+    /// <summary>Where the EIK / registration number came from: one of <see cref="PartySources"/>; empty = not known (saved before 1.1.0-beta.10).</summary>
+    public string RegistrationSource { get; set; } = "";
+    /// <summary>Where the VAT number came from: one of <see cref="PartySources"/>.</summary>
+    public string VatSource { get; set; } = "";
+    /// <summary>Where the address (country, city, street, postal code) came from: one of <see cref="PartySources"/>.</summary>
+    public string AddressSource { get; set; } = "";
 
     public bool HasAddress => Country.Trim().Length > 0 && City.Trim().Length > 0;
 
     public PartyRecord Copy() => (PartyRecord)MemberwiseClone();
 
     public override string ToString() => Name;
+}
+
+/// <summary>
+/// Values of <see cref="PartyRecord.RegistrationSource"/>, <see cref="PartyRecord.VatSource"/> and <see cref="PartyRecord.AddressSource"/>:
+/// how the program came to know a party's numbers and address. A step that fills a value sets its source; a value that
+/// changes when the party is saved and whose source no step set was typed in by hand.
+/// </summary>
+public static class PartySources
+{
+    /// <summary>The imported reports (the party ID printed in the journal or the VAT ledgers).</summary>
+    public const string Reports = "reports";
+    /// <summary>The parties workbook (Excel) imported back.</summary>
+    public const string Excel = "excel";
+    /// <summary>Typed in by hand in the program.</summary>
+    public const string User = "user";
+    /// <summary>The EU VAT information exchange system (an address from a register entry VIES filled).</summary>
+    public const string Vies = "vies";
+    /// <summary>An AI assistant's workbook imported back.</summary>
+    public const string Ai = "ai";
+    /// <summary>The shared counterparty register (what another client's data or the register itself knows).</summary>
+    public const string Registry = "registry";
+
+    public static readonly string[] All = { Reports, Excel, User, Vies, Ai, Registry };
 }
 
 /// <summary>How a party appears in the reports. <see cref="Kind"/>: <c>sub</c> = "account/sub-account", <c>id</c> = ID as printed, <c>name</c> = name key.</summary>

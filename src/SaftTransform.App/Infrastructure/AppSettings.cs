@@ -18,6 +18,12 @@ public sealed class AppSettings
     /// <summary>Where the XML files are written; empty = next to the source file.</summary>
     public string? OutputFolder { get; set; }
 
+    /// <summary>
+    /// Where the program keeps its copy of each client's files, a folder per client and month (see ClientArchive);
+    /// empty = "Клиенти" next to the Data folder.
+    /// </summary>
+    public string? ClientFilesFolder { get; set; }
+
     public string? SoftwareCompanyName { get; set; }
     public string? SoftwareId { get; set; }
     public string? SoftwareVersion { get; set; }

@@ -30,14 +30,47 @@
                 <ui:SymbolIcon Filled="True" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="DocumentRibbon24" />
             </ui:TitleBar.Icon>
             <ui:TitleBar.TrailingContent>
-                <ui:Button
-                    Margin="0,0,8,0"
-                    Padding="10,3"
-                    Appearance="Transparent"
-                    Click="OnLanguageClick"
-                    Icon="{ui:SymbolIcon LocalLanguage24}"
-                    Content="{l:Tr Main_OtherLanguage}"
-                    ToolTip="{l:Tr Main_LanguageTip}" />
+                <StackPanel Orientation="Horizontal">
+                    <!--  The client being worked on, on every page: its badge and name; a click chooses another  -->
+                    <ui:Button
+                        x:Name="ClientButton"
+                        Margin="0,0,8,0"
+                        Padding="6,3,10,3"
+                        Appearance="Transparent"
+                        Click="OnClientClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="ClientBadge" Width="24" Height="24" CornerRadius="12" Background="Gray">
+                                <TextBlock x:Name="ClientInitials" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="10" FontWeight="SemiBold" Foreground="White" Text="?" />
+                            </Border>
+                            <TextBlock x:Name="ClientName" MaxWidth="300" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                            <ui:SymbolIcon Margin="6,0,0,0" VerticalAlignment="Center" FontSize="12" Symbol="ChevronDown16" />
+                        </StackPanel>
+                    </ui:Button>
+                    <Popup
+                        x:Name="ClientPopup"
+                        AllowsTransparency="True"
+                        Placement="Bottom"
+                        PlacementTarget="{Binding ElementName=ClientButton}"
+                        PopupAnimation="Fade"
+                        StaysOpen="False">
+                        <Border Width="380" Padding="10" Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel>
+                                <ui:TextBox x:Name="ClientSearch" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" KeyDown="OnClientSearchKeyDown" PlaceholderText="{l:Tr Switch_Search}" TextChanged="OnClientSearchChanged" />
+                                <ListBox x:Name="ClientList" MaxHeight="380" Margin="0,8,0,0" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                                <ui:TextBlock x:Name="ClientListEmpty" Margin="4,8,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{l:Tr Switch_NoMatch}" Visibility="Collapsed" />
+                                <ui:Button Margin="0,8,0,0" HorizontalAlignment="Stretch" Click="OnManageClients" Content="{l:Tr Switch_Manage}" Icon="{ui:SymbolIcon People24}" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                    <ui:Button
+                        Margin="0,0,8,0"
+                        Padding="10,3"
+                        Appearance="Transparent"
+                        Click="OnLanguageClick"
+                        Icon="{ui:SymbolIcon LocalLanguage24}"
+                        Content="{l:Tr Main_OtherLanguage}"
+                        ToolTip="{l:Tr Main_LanguageTip}" />
+                </StackPanel>
             </ui:TitleBar.TrailingContent>
         </ui:TitleBar>
 
@@ -58,6 +91,7 @@
                 <ui:NavigationViewItem Content="{l:Tr Nav_BuildSign}" Icon="{ui:SymbolIcon Signature24}" TargetPageType="{x:Type views:BuildSignPage}" />
                 <ui:NavigationViewItemSeparator />
                 <ui:NavigationViewItem Content="{l:Tr Nav_Clients}" Icon="{ui:SymbolIcon People24}" TargetPageType="{x:Type views:ClientsPage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Files}" Icon="{ui:SymbolIcon FolderPeople24}" TargetPageType="{x:Type views:FilesPage}" />
                 <ui:NavigationViewItem Content="{l:Tr Nav_Register}" Icon="{ui:SymbolIcon BookGlobe24}" TargetPageType="{x:Type views:CounterpartiesPage}" />
                 <!--  One group per accounting program whose exports are read; each keeps its pages and state apart.  -->
                 <ui:NavigationViewItem x:Name="SoftwareAGroup" Content="{l:Tr Nav_SoftwareA}" Icon="{ui:SymbolIcon AppFolder24}" IsExpanded="True">

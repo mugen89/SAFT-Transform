@@ -400,9 +400,9 @@ public static class MappingSuggester
             set(value);
             changed = true;
         }
-        Set(() => p.Registration, v => p.Registration = v, f.Registration);
-        Set(() => p.Vat, v => p.Vat = v, f.Vat);
-        Set(() => p.Country, v => p.Country = v, f.Country);
+        Set(() => p.Registration, v => { p.Registration = v; p.RegistrationSource = PartySources.Reports; }, f.Registration);
+        Set(() => p.Vat, v => { p.Vat = v; p.VatSource = PartySources.Reports; }, f.Vat);
+        Set(() => p.Country, v => { p.Country = v; if (p.AddressSource.Length == 0) p.AddressSource = PartySources.Reports; }, f.Country);
         Set(() => p.InternalCode, v => p.InternalCode = v, f.InternalCode);
         return changed;
     }
@@ -507,8 +507,8 @@ public static class MappingSuggester
             if (nameKey.Length > 0) Link(PartyKinds.Name, nameKey, party);
         }
 
-        db.SaveParties(clientId, newParties);
-        if (changed.Count > 0) db.SaveParties(clientId, changed);
+        db.SaveParties(clientId, newParties, PartySources.Reports);
+        if (changed.Count > 0) db.SaveParties(clientId, changed, PartySources.Reports);
         db.SetPartyKeys(clientId, pendingKeys.Select(k => new PartyKey(k.Kind, k.Key, k.Party.Id)));
         result.NewParties = newParties.Count;
         result.UpdatedParties = changed.Count;

@@ -127,15 +127,26 @@ public sealed partial class SaImportViewModel : ObservableObject
         }
     }
 
-    /// <summary>The client the reports belong to: the one with the EIK of the chart of accounts, else the selected client.</summary>
-    private (ClientRecord? Existing, string? Eik, string? Name) Target()
+    /// <summary>
+    /// The client the reports belong to: the one with the EIK of the chart of accounts; without a chart, the client whose
+    /// name the reports print (the selected one first). <c>NameDiffers</c>: no client has that name — the selected client is
+    /// taken only when the user says the reports are its.
+    /// </summary>
+    private (ClientRecord? Existing, string? Eik, string? Name, bool NameDiffers) Target()
     {
         var set = SaState.Current.Set;
-        if (set is null) return (null, null, null);
+        if (set is null) return (null, null, null, false);
         var state = ClientState.Current;
         var eik = set.CompanyEik?.Trim();
-        if (string.IsNullOrEmpty(eik)) return (state.Client, state.Client?.Eik, state.Client?.Name);
-        return (state.Clients.FirstOrDefault(c => c.Eik == eik), eik, set.CompanyNames.FirstOrDefault() ?? eik);
+        if (string.IsNullOrEmpty(eik))
+        {
+            var current = state.Client;
+            if (current is null || SourceWorkflow.NamesMatch(set, current)) return (current, current?.Eik, current?.Name, false);
+            if (set.CompanyNames.Any() && state.Clients.FirstOrDefault(c => SourceWorkflow.NamesMatch(set, c)) is { } named)
+                return (named, named.Eik, named.Name, false);
+            return (current, current.Eik, current.Name, true);
+        }
+        return (state.Clients.FirstOrDefault(c => c.Eik == eik), eik, set.CompanyNames.FirstOrDefault() ?? eik, false);
     }
 
     [RelayCommand]
@@ -148,12 +159,19 @@ public sealed partial class SaImportViewModel : ObservableObject
             await Shell.ShowErrorAsync(Loc.Get("Cli_DbError"), error ?? "");
             return;
         }
-        var (existing, eik, _) = Target();
+        var (existing, eik, name, nameDiffers) = Target();
         if (string.IsNullOrEmpty(eik))
         {
             Notifier.Warning(Loc.Get("SaImp_NoEik"), Loc.Get("SaImp_NoEikText"));
             return;
         }
+        // Reports without a chart that name another company: the user says whether they are the selected client's.
+        if (nameDiffers && !await SaMappingsViewModel.ConfirmAsync(Loc.Get("SaImp_OtherNameTitle"),
+                Loc.Format("SaImp_OtherNameConfirm", string.Join(", ", set.CompanyNames), existing), Loc.Get("SaImp_SameCompany")))
+            return;
+        // The import selects the reports' client: what is not saved for the one selected now is saved or dropped first.
+        if ((existing is null || existing.Id != ClientState.Current.Client?.Id) && !await ClientSwitch.ReadyToLeaveAsync(existing?.Name ?? name))
+            return;
         IsBusy = true;
         try
         {
@@ -211,13 +229,19 @@ public sealed partial class SaImportViewModel : ObservableObject
         }
         var months = SourceWorkflow.Months(s.Set);
         PeriodText = months.Count == 0 ? null : Loc.Format("SaImp_Months", string.Join(", ", months.OrderBy(m => m).Select(m => $"{m.Month:00}.{m.Year}")));
-        var (existing, eik, name) = Target();
+        var (existing, eik, name, nameDiffers) = Target();
         CanImport = !string.IsNullOrEmpty(eik);
         if (string.IsNullOrEmpty(eik))
         {
             MatchSeverity = InfoBarSeverity.Warning;
             MatchTitle = Loc.Get("SaImp_NoEik");
             MatchText = Loc.Get("SaImp_NoEikText");
+        }
+        else if (nameDiffers)
+        {
+            MatchSeverity = InfoBarSeverity.Warning;
+            MatchTitle = Loc.Format("SaImp_OtherName", string.Join(", ", s.Set.CompanyNames), existing);
+            MatchText = Loc.Get("SaImp_OtherNameText");
         }
         else if (s.ClientId is { } id && existing?.Id == id)
         {

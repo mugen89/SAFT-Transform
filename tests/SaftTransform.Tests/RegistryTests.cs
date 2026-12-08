@@ -346,7 +346,7 @@ public sealed class RegistryTests : IDisposable
             c.Open();
             using var cmd = c.CreateCommand();
             cmd.CommandText = "PRAGMA user_version";
-            Assert.Equal(2L, Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture));
+            Assert.Equal((long)ClientDb.SchemaVersion, Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture));
         }
         var entry = Assert.Single(db.RegistryEntries());
         Assert.Equal(("Доставчик Пример АД", "Пловдив", 2), (entry.Name, entry.City, entry.ClientCount));
