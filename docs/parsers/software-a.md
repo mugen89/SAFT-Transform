@@ -409,6 +409,33 @@ posted in another month.
 
   *CN code…* looks the code up in the NRA's CN8 list (`CnSearch`: by the start of the code, or by words of the
   name and the heading) for the selected products. A build with unsaved mapping changes asks to save them first.
+
+  *Fill in with AI (Claude, ChatGPT)*, for long product lists:
+  1. *Export for AI* (`ProductAiWorkbook.Export`) writes the products shown that lack something (all shown when
+     none does, for a check). It names no client and holds no amounts: only the products, their accounts and the
+     NRA's lists. Sheets:
+     - "Продукти за AI": columns A–H of the products workbook, then *Certainty*, *Note or question* and
+       *Other possible codes*;
+     - "КН8": every CN8 code with its section, chapter and heading (heading = the first four digits; the NRA
+       list leaves 274 headings without a name), plus 00000000 and 0;
+     - "Мерни единици": the units, the common ones first;
+     - "Указания": the rules, quoting the NRA's notes.
+  2. *AI templates* (`AiTemplates`): prompts to paste with the workbook, or to save as a Claude skill
+     (`<name>/SKILL.md` in a zip). There are four built-in ones (basic; many shop items; a product for a whole
+     account, where a representative code or 0 is the user's choice; checking filled-in codes). They share the
+     common rules (`{{ОБЩИ ПРАВИЛА}}`):
+     - search the CN8 sheet with code, never invent a code;
+     - rate every row *Висока*, *Средна* or *Ниска*;
+     - for *Ниска*, leave the code empty and ask;
+     - write the answers into the workbook with openpyxl (codes as text) and return it as "… - попълнен.xlsx".
+
+     The user's own templates are `.md` files in the `AiTemplates` folder next to the client database.
+  3. *Import from AI* (`ProductAiWorkbook.Read`/`Apply`) finds the header by its texts and matches products by
+     code (also with the leading zeros Excel drops). Rows of high or medium certainty with a valid code
+     (00000000 makes a service) go into the table, unsaved; so do rows without a certainty (filled in by hand).
+     Low rows and codes outside the lists are not applied (`WB-AI-*`). Rows the assistant has not come to yet
+     (no certainty, note or other codes, nothing changed) are counted apart. The AI column shows the certainty
+     and the question until another client is chosen.
 - **Quantity / unit price:** the reports have none.
   - The stored invoice lines bring them (the workbook, or *Monthly file › Invoice lines*).
   - Otherwise the client option *Quantity 1 when unknown* sets quantity 1 and price = amount.
@@ -700,6 +727,15 @@ are fixed with data.
 | `WB-ACC-NRA` | Error |  | Account …: '…' is not an NRA account — the row was not changed. |
 | `WB-ACC-QTY` | Error |  | Account …: '…' — allowed are currency, quantity or empty. |
 | `WB-ACC-TYPE` | Error |  | Account …: type '…' — allowed are Active, Passive, Bifunctional. |
+| `WB-AI-CERT` | Warning |  | Product …: certainty '…' is not 'Висока', 'Средна' or 'Ниска' — taken as low. |
+| `WB-AI-CN` | Error |  | Product …: CN code '…' — 8 digits, 00000000 for services or 0; not applied. |
+| `WB-AI-CNNOM` | Warning |  | Product …: CN code '…' is not in the CN8 nomenclature — not applied. |
+| `WB-AI-CODE` | Error |  | Row without a product code — skipped. |
+| `WB-AI-DUP` | Error |  | Product … is repeated — the first row is used. |
+| `WB-AI-GS` | Warning |  | Product …: kind '…' — 01 (goods) or 02 (services); ignored. |
+| `WB-AI-LOW` | Warning |  | Product …: low certainty — not applied, you decide.… |
+| `WB-AI-SHEET` | Error |  | '…' has no sheet with the columns 'Код на продукта' and 'Сигурност' — it is not the 'Продукти за AI' workbook exported by the program. |
+| `WB-AI-UOM` | Warning |  | Product …: unit '…' is not in the NRA's list — not applied. |
 | `WB-INV-AMOUNT` | Error |  | No. …: the line has no amount (nor quantity × price) — skipped. |
 | `WB-INV-DOC` | Error |  | Row without ledger (S/P), document number or date — skipped. |
 | `WB-INV-QxP` | Warning |  | No. …, line …: quantity × price = …, but the amount is …. |
@@ -728,7 +764,7 @@ are fixed with data.
 | `INV-EDIT-QxP` | Warning |  | No. …, line …: quantity × price = …, but the amount is …. |
 | `INV-EDIT-UOM` | Error |  | No. …, line …: unit '…' is not in the nomenclature — not taken. |
 
-<!-- 149 codes -->
+<!-- 158 codes -->
 
 ### Not confirmed (`SA-Q…`)
 

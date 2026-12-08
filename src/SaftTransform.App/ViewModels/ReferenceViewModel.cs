@@ -10,6 +10,30 @@ namespace SaftTransform.App.ViewModels;
 
 public sealed record ListChoice(string Key, string Name, int Count);
 
+/// <summary>A section or chapter of the CN to filter by; an empty key is "all".</summary>
+public sealed record CnFilter(string Key, string Name, string Section = "");
+
+/// <summary>A CN code as the Nomenclatures page shows it: with its heading, chapter and section.</summary>
+public sealed class CnRow
+{
+    public CnRow(CnEntry e) => E = e;
+
+    public CnEntry E { get; }
+    public string Code => E.Code;
+    public string Name => E.Name;
+    public string Heading => E.Heading;
+
+    /// <summary>The heading's name; a note when the NRA list gives none.</summary>
+    public string HeadingName => E.HeadingName.Length > 0 ? E.HeadingName : Loc.Get("Ref_CnNoHeadingName");
+
+    public bool HeadingNameMissing => E.HeadingName.Length == 0;
+    public string Chapter => E.Chapter;
+    public string ChapterName => E.ChapterName;
+    public string Section => E.Section;
+    public string SectionName => E.SectionName;
+    public int Level => E.Level;
+}
+
 public sealed partial class ReferenceViewModel : ObservableObject
 {
     private static readonly (string Key, string Bg, string En)[] Names =
@@ -62,9 +86,45 @@ public sealed partial class ReferenceViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
+    /// <summary>The CN list is chosen: it is shown with its sections, chapters and headings.</summary>
+    [ObservableProperty]
+    private bool _isCn;
+
+    [ObservableProperty]
+    private ICollectionView _cnView = new ListCollectionView(new List<CnRow>());
+
+    [ObservableProperty]
+    private IReadOnlyList<CnFilter> _cnSections = Array.Empty<CnFilter>();
+
+    [ObservableProperty]
+    private CnFilter? _selectedCnSection;
+
+    [ObservableProperty]
+    private IReadOnlyList<CnFilter> _cnChapters = Array.Empty<CnFilter>();
+
+    [ObservableProperty]
+    private CnFilter? _selectedCnChapter;
+
+    /// <summary>The codes the search found (null: no search).</summary>
+    private HashSet<string>? _cnHits;
+
     partial void OnSelectedListChanged(ListChoice? value) => LoadItems();
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
+
+    partial void OnSelectedCnSectionChanged(CnFilter? value)
+    {
+        var r = ReferenceData.Current;
+        var keep = SelectedCnChapter?.Key ?? "";
+        CnChapters = new[] { new CnFilter("", Loc.Get("Ref_CnAllChapters")) }
+            .Concat(CnSearch.Chapters(r).Where(c => string.IsNullOrEmpty(value?.Key) || c.Section == value.Key)
+                .Select(c => new CnFilter(c.Chapter, $"{c.Chapter} · {c.Name}", c.Section)))
+            .ToList();
+        SelectedCnChapter = CnChapters.FirstOrDefault(c => c.Key == keep) ?? CnChapters[0];
+        ApplyFilter();
+    }
+
+    partial void OnSelectedCnChapterChanged(CnFilter? value) => ApplyFilter();
 
     private void Refresh()
     {
@@ -80,9 +140,32 @@ public sealed partial class ReferenceViewModel : ObservableObject
 
     private void LoadItems()
     {
-        var items = SelectedList is not null && ReferenceData.Current.Lists.TryGetValue(SelectedList.Key, out var l) ? l : new List<CodeItem>();
+        IsCn = SelectedList?.Key == ListNames.CnCodes;
+        var items = !IsCn && SelectedList is not null && ReferenceData.Current.Lists.TryGetValue(SelectedList.Key, out var l) ? l : new List<CodeItem>();
         ItemsView = new ListCollectionView(items) { Filter = Filter };
+        if (IsCn) LoadCn();
         ApplyFilter();
+    }
+
+    /// <summary>The CN codes with their sections and chapters to filter by (built again when the language changes).</summary>
+    private void LoadCn()
+    {
+        var r = ReferenceData.Current;
+        var section = SelectedCnSection?.Key ?? "";
+        CnView = new ListCollectionView(CnSearch.Catalog(r).Select(e => new CnRow(e)).ToList()) { Filter = CnFilterOf };
+        CnSections = new[] { new CnFilter("", Loc.Get("Ref_CnAllSections")) }
+            .Concat(CnSearch.Sections(r).Select(s => new CnFilter(s.Section, $"{s.Section} · {s.Name}")))
+            .ToList();
+        SelectedCnSection = CnSections.FirstOrDefault(s => s.Key == section) ?? CnSections[0];
+        OnSelectedCnSectionChanged(SelectedCnSection);
+    }
+
+    private bool CnFilterOf(object o)
+    {
+        var e = ((CnRow)o).E;
+        if (SelectedCnSection is { Key.Length: > 0 } s && e.Section != s.Key) return false;
+        if (SelectedCnChapter is { Key.Length: > 0 } c && e.Chapter != c.Key) return false;
+        return _cnHits is null || _cnHits.Contains(e.Code);
     }
 
     private bool Filter(object o)
@@ -97,6 +180,15 @@ public sealed partial class ReferenceViewModel : ObservableObject
 
     private void ApplyFilter()
     {
+        if (IsCn)
+        {
+            // The same search as the CN code dialog: the start of the code, or words of the name and of its heading.
+            var q = SearchText?.Trim() ?? "";
+            _cnHits = q.Length == 0 ? null : CnSearch.Find(ReferenceData.Current, q, int.MaxValue).Select(h => h.Code).ToHashSet(StringComparer.Ordinal);
+            CnView.Refresh();
+            VisibleCount = CnView is ListCollectionView cv ? cv.Count : 0;
+            return;
+        }
         ItemsView.Refresh();
         VisibleCount = ItemsView is ListCollectionView v ? v.Count : 0;
     }

@@ -10,6 +10,14 @@ public sealed record CnHit(string Code, string Heading, string Name)
 }
 
 /// <summary>
+/// A CN8 code with all the NRA list says about it: its 4-digit heading, its chapter and section, with their names, and
+/// its level of detail. The heading is the code's first four digits and its name comes only from codes that start
+/// with it (<see cref="CnSearch"/>); it is empty when the list gives none.
+/// </summary>
+public sealed record CnEntry(string Code, string Name, string Heading, string HeadingName, string Chapter, string ChapterName,
+    string Section, string SectionName, int Level);
+
+/// <summary>
 /// Finds CN8 codes in the NRA list (NC8_TARIC) by the start of the code or by words of the name. The list has only the
 /// 8-digit codes: their names are often "Други" (other) or a detail of the level above, so the heading's name is
 /// searched and shown with them. The NRA list gives some codes the heading before theirs (2203 under 2202): a heading's
@@ -65,6 +73,40 @@ public static class CnSearch
     }
 
     private static Entry[] Entries(ReferenceData r) => Prepared.GetValue(r, Prepare);
+
+    private static readonly ConditionalWeakTable<ReferenceData, CnEntry[]> Catalogs = new();
+
+    /// <summary>Chapters from the embedded copy, for a reference file extracted before chapters were kept.</summary>
+    private static readonly Lazy<List<CodeItem>> EmbeddedChapters = new(() =>
+    {
+        try { return ReferenceData.LoadEmbedded().CnChapters; }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or InvalidDataException) { return new List<CodeItem>(); }
+    });
+
+    /// <summary>Every code of the list in code order, with heading, chapter and section (<see cref="CnEntry"/>).</summary>
+    public static IReadOnlyList<CnEntry> Catalog(ReferenceData r) => Catalogs.GetValue(r, BuildCatalog);
+
+    /// <summary>The sections of the list in order (Roman numeral, name), from its chapters.</summary>
+    public static IReadOnlyList<(string Section, string Name)> Sections(ReferenceData r) =>
+        Catalog(r).Where(e => e.Section.Length > 0).Select(e => (e.Section, e.SectionName)).Distinct().ToList();
+
+    /// <summary>The chapters of the list in order (two digits, name, section).</summary>
+    public static IReadOnlyList<(string Chapter, string Name, string Section)> Chapters(ReferenceData r) =>
+        Catalog(r).Select(e => (e.Chapter, e.ChapterName, e.Section)).Distinct().ToList();
+
+    private static CnEntry[] BuildCatalog(ReferenceData r)
+    {
+        var chapters = (r.CnChapters.Count > 0 ? r.CnChapters : EmbeddedChapters.Value)
+            .GroupBy(c => c.Code, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var levels = r.CnCodes.GroupBy(c => c.Code, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Number ?? 0, StringComparer.Ordinal);
+        return Entries(r).Select(e =>
+        {
+            var code = e.Hit.Code;
+            var ch = chapters.GetValueOrDefault(code[..2]);
+            return new CnEntry(code, e.Hit.Name, code[..4], e.Hit.Heading, code[..2], ch?.Name ?? "", ch?.Group ?? "", ch?.GroupName ?? "",
+                levels.GetValueOrDefault(code));
+        }).ToArray();
+    }
 
     /// <summary>The words of a text in lower case, each preceded by a space; punctuation separates words.</summary>
     private static string WordsOf(string text)

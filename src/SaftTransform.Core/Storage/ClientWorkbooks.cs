@@ -171,7 +171,7 @@ public static class ClientWorkbooks
         }
     }
 
-    private static string Text(IXLCell c)
+    internal static string Text(IXLCell c)
     {
         var v = c.Value;
         if (v.IsBlank) return "";
@@ -764,8 +764,15 @@ public static class ClientWorkbooks
     // ------------------------------------------------------------------ any workbook
 
     /// <summary>Which mini workbook a file is, by its sheets; null when it is none of them.</summary>
-    public static WorkbookKind? KindOf(string path)
+    public static WorkbookKind? KindOf(string path) => KindOf(path, out _);
+
+    /// <summary>
+    /// Which mini workbook a file is, by its sheets; null when it is none of them. <paramref name="ai"/> tells whether
+    /// it is then the workbook for an AI assistant (<see cref="ProductAiWorkbook"/>), which is imported for review.
+    /// </summary>
+    public static WorkbookKind? KindOf(string path, out bool ai)
     {
+        ai = false;
         using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var wb = new XLWorkbook(stream);
         var names = wb.Worksheets.Select(w => w.Name).ToHashSet(StringComparer.Ordinal);
@@ -773,13 +780,22 @@ public static class ClientWorkbooks
         if (names.Contains(PartiesSheet)) return WorkbookKind.Parties;
         if (names.Contains(ProductsSheet)) return WorkbookKind.Products;
         if (names.Contains(LinesSheet)) return WorkbookKind.InvoiceLines;
+        ai = ProductAiWorkbook.FindProducts(wb) is not null;
         return null;
     }
+
+    /// <summary>A sheet one of the mini workbooks is known by.</summary>
+    internal static bool IsMiniSheet(string name) => name is AccountsSheet or PartiesSheet or ProductsSheet or LinesSheet;
 
     /// <summary>Imports any of the mini workbooks (recognised by its sheets).</summary>
     public static (WorkbookKind Kind, WorkbookImportResult Result) Import(string path, ClientDb db, long clientId, ReferenceData r)
     {
-        var kind = KindOf(path) ?? throw new InvalidDataException(
+        var found = KindOf(path, out var ai);
+        if (ai)
+            throw new InvalidDataException(
+                $"„{Path.GetFileName(path)}“ е файлът „Продукти за AI“: внесете го в „Съпоставяне“ › „Продукти“ с бутона „3. Импорт от AI“, за да прегледате предложенията преди запис. / " +
+                $"'{Path.GetFileName(path)}' is the 'Products for AI' workbook: import it in Mapping › Products with '3. Import from AI', to review the proposals before saving.");
+        var kind = found ?? throw new InvalidDataException(
             $"„{Path.GetFileName(path)}“ не е файл за сметки, контрагенти, продукти или редове на фактури, експортиран от програмата. / '{Path.GetFileName(path)}' is not an accounts, parties, products or invoice lines workbook exported by the program.");
         var result = kind switch
         {

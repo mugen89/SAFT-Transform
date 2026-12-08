@@ -66,6 +66,14 @@ public sealed class ReferenceData
     public List<CodeItem> PaymentMechanisms { get; set; } = new();
     public List<CodeItem> UnitsOfMeasure { get; set; } = new();
     public List<CodeItem> CnCodes { get; set; } = new();
+
+    /// <summary>
+    /// The CN chapters: code "01"…"97", the chapter's name, and its section in <see cref="CodeItem.Group"/> (Roman numeral)
+    /// and <see cref="CodeItem.GroupName"/>. Not one of <see cref="Lists"/>, which become drop-downs in the templates.
+    /// Empty in a file extracted before 1.1.0-beta.8.
+    /// </summary>
+    public List<CodeItem> CnChapters { get; set; } = new();
+
     public List<CodeItem> StockMovementTypes { get; set; } = new();
     public List<CodeItem> AssetMovementTypes { get; set; } = new();
     public List<CodeItem> VatTaxTypes { get; set; } = new();

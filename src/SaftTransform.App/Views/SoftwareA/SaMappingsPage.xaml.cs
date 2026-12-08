@@ -22,11 +22,18 @@ public partial class SaMappingsPage : Page
                 if (e.EditAction == DataGridEditAction.Commit) ViewModel.MarkChanged();
             };
         ViewModel.ShowProductRequested = ShowProduct;
-        // A double click on a CN code's name looks the code up for that product.
+        // A double click on a CN code's name (or on the AI's proposal) looks the code up for that product.
         ProductsGrid.MouseDoubleClick += (_, _) =>
         {
-            if (ProductsGrid.CurrentColumn == CnNameColumn && ProductsGrid.CurrentItem is ProductRow row)
+            if ((ProductsGrid.CurrentColumn == CnNameColumn || ProductsGrid.CurrentColumn == AiColumn) && ProductsGrid.CurrentItem is ProductRow row)
                 ViewModel.PickCnCommand.Execute(new List<object> { row });
+        };
+        // The AI column is shown once there are proposals of an AI import (DataGrid columns take no bindings).
+        AiColumn.Visibility = ViewModel.HasAiNotes ? Visibility.Visible : Visibility.Collapsed;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SaMappingsViewModel.HasAiNotes))
+                AiColumn.Visibility = ViewModel.HasAiNotes ? Visibility.Visible : Visibility.Collapsed;
         };
         // The check boxes in the grids change their row at once (no edit mode).
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>

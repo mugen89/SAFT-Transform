@@ -9,6 +9,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -33,8 +34,88 @@
             </StackPanel>
         </Grid>
 
+        <!--  The CN list: by section and chapter, with the heading of every code  -->
+        <Grid Grid.Row="2" Margin="0,0,10,10" Visibility="{Binding IsCn, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380" />
+                <ColumnDefinition Width="*" MaxWidth="420" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ComboBox Margin="0,0,12,0" DisplayMemberPath="Name" ItemsSource="{Binding CnSections}" SelectedItem="{Binding SelectedCnSection}" ToolTip="{l:Tr Ref_CnSection}" />
+            <ComboBox Grid.Column="1" DisplayMemberPath="Name" ItemsSource="{Binding CnChapters}" SelectedItem="{Binding SelectedCnChapter}" ToolTip="{l:Tr Ref_CnChapter}" />
+            <ui:TextBlock Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{l:Tr Ref_CnHint}" TextWrapping="Wrap" />
+        </Grid>
+
         <DataGrid
-            Grid.Row="2"
+            x:Name="CnGrid"
+            Grid.Row="3"
+            Margin="0,0,10,12"
+            AutoGenerateColumns="False"
+            CanUserAddRows="False"
+            CanUserDeleteRows="False"
+            GridLinesVisibility="Horizontal"
+            HeadersVisibility="Column"
+            IsReadOnly="True"
+            ItemsSource="{Binding CnView}"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            VirtualizingPanel.IsVirtualizing="True"
+            VirtualizingPanel.VirtualizationMode="Recycling"
+            Visibility="{Binding IsCn, Converter={StaticResource BoolToVisibility}}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="95" Binding="{Binding Code}" Header="{l:Tr Ref_ColCode}" />
+                <DataGridTemplateColumn Width="*" Header="{l:Tr Ref_ColName}" SortMemberPath="Name">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,3" ToolTip="{Binding HeadingName}">
+                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                <TextBlock Opacity="0.7" FontSize="12" Text="{Binding HeadingName}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HeadingNameMissing}" Value="True">
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="85" Header="{l:Tr Ref_CnHeading}" SortMemberPath="Heading">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="0,3" Text="{Binding Heading}" ToolTip="{Binding HeadingName}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="70" Header="{l:Tr Ref_CnChapter}" SortMemberPath="Chapter">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="0,3" Text="{Binding Chapter}" ToolTip="{Binding ChapterName}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="70" Header="{l:Tr Ref_CnSection}" SortMemberPath="Section">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="0,3" Text="{Binding Section}" ToolTip="{Binding SectionName}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="70" Header="{l:Tr Ref_CnLevel}" SortMemberPath="Level">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="0,3" Text="{Binding Level}" ToolTip="{l:Tr Ref_CnLevelTip}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DataGrid
+            Grid.Row="3"
             Margin="0,0,10,12"
             AutoGenerateColumns="False"
             CanUserAddRows="False"
@@ -45,7 +126,8 @@
             ItemsSource="{Binding ItemsView}"
             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
             VirtualizingPanel.IsVirtualizing="True"
-            VirtualizingPanel.VirtualizationMode="Recycling">
+            VirtualizingPanel.VirtualizationMode="Recycling"
+            Visibility="{Binding IsCn, Converter={StaticResource BoolToCollapsed}}">
             <DataGrid.Columns>
                 <DataGridTextColumn Width="130" Binding="{Binding Code}" Header="{l:Tr Ref_ColCode}" />
                 <DataGridTemplateColumn Width="3*" Header="{l:Tr Ref_ColName}" SortMemberPath="Name">
@@ -81,7 +163,7 @@
         </DataGrid>
 
         <Border
-            Grid.Row="3"
+            Grid.Row="4"
             Margin="0,0,10,0"
             Padding="16,12"
             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"

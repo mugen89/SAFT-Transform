@@ -143,11 +143,9 @@ public static class Picklists
     public static IReadOnlyList<CodeName> Units { get; } = From(ReferenceData.Current.UnitsOfMeasure);
 
     /// <summary>The units of products: the common ones first (piece, kilogram, litre, metre, hour …), then the rest of the NRA list.</summary>
-    public static IReadOnlyList<CodeName> ProductUnits { get; } = CommonFirst(ReferenceData.Current.UnitsOfMeasure,
-        "H87", "KGM", "GRM", "TNE", "LTR", "MLT", "MTQ", "MTR", "KMT", "MTK", "KWH", "MWH", "HUR", "DAY", "WEE", "MON", "ANN", "SET", "PR", "XPK", "XBX",
-        "NAR", "ACT", "LS");
+    public static IReadOnlyList<CodeName> ProductUnits { get; } = CommonFirst(ReferenceData.Current.UnitsOfMeasure, ProductNeeds.CommonUnits);
 
-    private static IReadOnlyList<CodeName> CommonFirst(IReadOnlyCollection<CodeItem> items, params string[] common)
+    private static IReadOnlyList<CodeName> CommonFirst(IReadOnlyCollection<CodeItem> items, IEnumerable<string> common)
     {
         var first = common.Select(c => items.FirstOrDefault(i => i.Code == c)).OfType<CodeItem>().ToList();
         return From(first.Concat(items.Where(i => !first.Contains(i))));

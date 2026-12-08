@@ -75,6 +75,7 @@ public static class Screenshots
 
                 await Shot(w, typeof(ValidatePage), folder, $"{lang}_5_validate_clean");
                 await Shot(w, typeof(ReferencePage), folder, $"{lang}_6_reference");
+                await ReferenceCnShot(w, folder, $"{lang}_6b_reference_cn");
                 await Shot(w, typeof(SettingsPage), folder, $"{lang}_7_settings");
                 if (w.Pages.GetService(typeof(SettingsPage)) is SettingsPage { Content: System.Windows.Controls.ScrollViewer settingsScroll })
                 {
@@ -160,6 +161,11 @@ public static class Screenshots
         await Shot(w, typeof(SaMappingsPage), folder, $"{lang}_13b_sa_mapping_products");
         await CnSearchShot(Path.Combine(folder, $"{lang}_13c_cn_search.png"));
         mapping.ProductsGrid.CancelEdit(DataGridEditingUnit.Row);
+
+        // Filling in with an AI assistant: the prompt gallery, then the answers read back for review (all three
+        // certainties). Two made-up products join the demo's; nothing is saved.
+        await DialogShot(AiTemplatesDialog.Preview(), Path.Combine(folder, $"{lang}_13d_ai_templates.png"));
+        await AiImportShot(w, mapping, folder, $"{lang}_13e_ai_import");
         mapping.ViewModel.Load();
         mapping.ViewModel.SelectedTab = 0;
 
@@ -233,16 +239,67 @@ public static class Screenshots
     }
 
     /// <summary>The CN code search (a dialog: rendered on its own), with a word typed in.</summary>
-    private static async Task CnSearchShot(string path)
+    private static Task CnSearchShot(string path) => DialogShot(CnPicker.Preview(2, "мляко"), path);
+
+    /// <summary>A dialog's content, rendered on its own at its size.</summary>
+    private static async Task DialogShot(FrameworkElement content, string path)
     {
-        var picker = CnPicker.Preview(2, "мляко");
-        var size = new Size(picker.Width, picker.Height);
-        picker.Measure(size);
-        picker.Arrange(new Rect(size));
-        picker.UpdateLayout();
+        var size = new Size(content.Width, content.Height);
+        content.Measure(size);
+        content.Arrange(new Rect(size));
+        content.UpdateLayout();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        picker.UpdateLayout();
-        Save(picker, path);
+        content.UpdateLayout();
+        Save(content, path);
+    }
+
+    /// <summary>The Nomenclatures page with the CN list: one chapter, with its headings.</summary>
+    private static async Task ReferenceCnShot(MainWindow w, string folder, string name)
+    {
+        var page = (ReferencePage)w.Pages.GetService(typeof(ReferencePage))!;
+        if (page.DataContext is not ReferenceViewModel vm) return;
+        var before = vm.SelectedList;
+        vm.SelectedList = vm.Lists.FirstOrDefault(l => l.Key == Core.Reference.ListNames.CnCodes);
+        vm.SelectedCnSection = vm.CnSections.FirstOrDefault(s => s.Key == "IV");
+        vm.SelectedCnChapter = vm.CnChapters.FirstOrDefault(c => c.Key == "22");
+        await Shot(w, typeof(ReferencePage), folder, name);
+        vm.SelectedCnSection = vm.CnSections.FirstOrDefault();
+        vm.SelectedList = before;
+    }
+
+    /// <summary>
+    /// The products after an AI import: the workbook for the assistant is written, answered here as an assistant would
+    /// (high, medium and low certainty) and read back into the table. Two made-up products join the demo's.
+    /// </summary>
+    private static async Task AiImportShot(MainWindow w, SaMappingsPage mapping, string folder, string name)
+    {
+        var vm = mapping.ViewModel;
+        foreach (var (code, description) in new[] { ("P-101", "Прясно мляко 3% 1 л"), ("P-102", "Бира 0,5 л") })
+            vm.Products.Insert(0, new ProductRow(new Core.Storage.ProductMap { ProductCode = code, Account = "702", Description = description, GoodsServices = "01" }));
+        var path = Path.Combine(Path.GetTempPath(), "SaftTransform", "screenshots", Core.Storage.ProductAiWorkbook.FileName(DateTime.Today));
+        Core.Storage.ProductAiWorkbook.Export(path, vm.Products.Select(r => r.P).ToList(), vm.Accounts.ToList(), Core.Reference.ReferenceData.Current);
+        var answers = new Dictionary<string, (string Kind, string Cn, string Unit, string Certainty, string Note, string Other)>
+        {
+            ["P-101"] = ("01", "04012011", "H87", "Висока", "Мляко с масленост до 3%, опаковка до 2 л.", ""),
+            ["P-102"] = ("01", "22030001", "H87", "Средна", "Бутилка или кен? Кодът е за бира в бутилки.", "22030009"),
+            ["702"] = ("01", "", "", "Ниска", "Продукт за цяла сметка: какво основно продава фирмата по сметка 702?", ""),
+            ["703"] = ("02", "00000000", "H87", "Висока", "Услуги — 00000000 по указанието на НАП.", ""),
+        };
+        using (var wb = new ClosedXML.Excel.XLWorkbook(path))
+        {
+            var ws = wb.Worksheet(Core.Storage.ProductAiWorkbook.ProductsSheet);
+            for (var row = 6; row <= (ws.LastRowUsed()?.RowNumber() ?? 5); row++)
+            {
+                if (!answers.TryGetValue(ws.Cell(row, 1).GetString(), out var a)) continue;
+                var values = new[] { (5, a.Kind), (6, a.Cn), (7, a.Unit), (9, a.Certainty), (10, a.Note), (11, a.Other) };
+                foreach (var (col, value) in values)
+                    if (value.Length > 0) ws.Cell(row, col).SetValue(value);
+            }
+            wb.Save();
+        }
+        var report = await vm.ApplyAiFilesAsync(new[] { path });
+        File.WriteAllText(Path.Combine(folder, name + "_report.txt"), report);
+        await Shot(w, typeof(SaMappingsPage), folder, name);
     }
 
     /// <summary>The guide page: the WPF frame and, separately, the WebView2 content.</summary>

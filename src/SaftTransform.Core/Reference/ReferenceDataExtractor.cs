@@ -32,6 +32,7 @@ public static class ReferenceDataExtractor
         (data.PaymentMethods, data.PaymentMechanisms) = Payments(Sheet(wb, "Nom_PaymentMethod"));
         data.UnitsOfMeasure = Units(Sheet(wb, "Unit of Measure"));
         data.CnCodes = CnCodes(Sheet(wb, "NC8_TARIC"));
+        data.CnChapters = CnChapters(Sheet(wb, "NC8_TARIC"));
         data.StockMovementTypes = SimpleList(Sheet(wb, "Stock movement"), "Код", "Наименование", numericOnly: true);
         data.AssetMovementTypes = SimpleList(Sheet(wb, "AssetMovementTypes"), "Код", "Описание", numericOnly: true);
         data.VatTaxTypes = SimpleList(Sheet(wb, "VAT_TaxType"), "Код", "Описание", numericOnly: true);
@@ -278,6 +279,47 @@ public static class ReferenceDataExtractor
             list.Add(new CodeItem { Code = code, Name = Text(ws.Cell(r, bg)), NameEn = Text(ws.Cell(r, en)) });
         }
         return list;
+    }
+
+    /// <summary>
+    /// The CN chapters (two digits) with their names, and the section (Roman numeral and name) each belongs to, from the
+    /// NC8_TARIC sheet. A code's chapter is its first two digits: the sheet's chapter column agrees with that on every row
+    /// (its heading column does not, see <see cref="CnSearch"/>).
+    /// </summary>
+    private static List<CodeItem> CnChapters(IXLWorksheet ws)
+    {
+        var (hr, cols) = Header(ws, t => t.Equals("Код по КН", StringComparison.OrdinalIgnoreCase));
+        int cc = Col(cols, "Код по КН");
+        cols.TryGetValue("РАЗДЕЛ", out var sc);
+        cols.TryGetValue("РАЗДЕЛ_ИМЕ", out var sn);
+        cols.TryGetValue("ГЛАВА_ИМЕ", out var chn);
+        var chapters = new SortedDictionary<string, CodeItem>(StringComparer.Ordinal);
+        for (int r = hr + 1; r <= LastRow(ws); r++)
+        {
+            var code = Text(ws.Cell(r, cc)).Replace(" ", "");
+            if (code.Length == 0 || !code.All(char.IsAsciiDigit) || code.Length > 8) continue;
+            var chapter = code.PadLeft(8, '0')[..2];
+            if (chapters.ContainsKey(chapter)) continue;
+            var section = sc > 0 ? Text(ws.Cell(r, sc)) : "";
+            chapters[chapter] = new CodeItem
+            {
+                Code = chapter,
+                Name = chn > 0 ? CnTitle(Text(ws.Cell(r, chn))) : "",
+                Group = section.Length > 0 ? section : null,
+                GroupName = sn > 0 && CnTitle(Text(ws.Cell(r, sn))) is { Length: > 0 } name ? name : null,
+            };
+        }
+        return chapters.Values.ToList();
+    }
+
+    private static readonly CultureInfo Bg = CultureInfo.GetCultureInfo("bg-BG");
+
+    /// <summary>"ГЛАВА 1 - ЖИВИ ЖИВОТНИ" → "Живи животни", "РАЗДЕЛ I - …" likewise: the sheet writes the names in capitals.</summary>
+    private static string CnTitle(string text)
+    {
+        var t = Regex.Replace(text, @"^(РАЗДЕЛ|ГЛАВА)\s+[IVXLC\d]+\s*[-–—]\s*", "", RegexOptions.IgnoreCase).Trim();
+        if (t.Length > 0 && !t.Any(char.IsLower)) t = char.ToUpper(t[0], Bg) + t[1..].ToLower(Bg);
+        return t;
     }
 
     private static List<CodeItem> CnCodes(IXLWorksheet ws)

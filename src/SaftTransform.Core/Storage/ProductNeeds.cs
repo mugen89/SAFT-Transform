@@ -9,11 +9,18 @@ namespace SaftTransform.Core.Storage;
 /// </summary>
 public static class ProductNeeds
 {
-    /// <summary>The CN code of services (NRA FAQ, pp. 39–40).</summary>
+    /// <summary>The CN code of services (NRA FAQ, pp. 39–40, and the note on the NC8_TARIC sheet of Appendix 2).</summary>
     public const string ServiceCn = "00000000";
 
     /// <summary>The unit a service gets when it has none: "piece" (H87), one service being one piece of work.</summary>
     public const string ServiceUnit = "H87";
+
+    /// <summary>The units products use most (piece, kilogram, litre, metre, hour …): first in the lists of units.</summary>
+    public static readonly IReadOnlyList<string> CommonUnits = new[]
+    {
+        "H87", "KGM", "GRM", "TNE", "LTR", "MLT", "MTQ", "MTR", "KMT", "MTK", "KWH", "MWH", "HUR", "DAY", "WEE", "MON", "ANN", "SET", "PR", "XPK", "XBX",
+        "NAR", "ACT", "LS",
+    };
 
     /// <summary>
     /// 01 goods or 02 services, by the NRA account the account is mapped to (else its base account's, else its own

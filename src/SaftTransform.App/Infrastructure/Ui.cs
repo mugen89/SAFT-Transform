@@ -84,6 +84,14 @@ public static class Shell
         catch (Exception ex) { Notifier.Error(Loc.Get("Common_Error"), ex.Message); }
     }
 
+    /// <summary>Opens a web page (https only) in the default browser.</summary>
+    public static void OpenLink(string url)
+    {
+        if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { Notifier.Error(Loc.Get("Common_Error"), ex.Message); }
+    }
+
     public static void ShowInFolder(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;

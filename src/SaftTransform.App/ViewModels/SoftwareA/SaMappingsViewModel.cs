@@ -114,6 +114,42 @@ public sealed class ProductRow : ObservableObject
         var c => CnSearch.Get(ReferenceData.Current, c)?.Text ?? Loc.Get("SaMap_CnUnknown"),
     };
 
+    /// <summary>The proposal of the last AI import for this product (applied or not); not stored.</summary>
+    public AiProductRow? AiProposal { get; private set; }
+
+    public bool HasAi => AiProposal is not null;
+
+    /// <summary>How sure the AI was (<see cref="AiCertainty.None"/> without a proposal).</summary>
+    public AiCertainty Ai => AiProposal?.Certainty ?? AiCertainty.None;
+
+    /// <summary>"High", "Medium", "Low" or "not rated", for the AI column.</summary>
+    public string AiWord => AiProposal is null ? "" : Ai switch
+    {
+        AiCertainty.High => Loc.Get("SaAi_High"),
+        AiCertainty.Medium => Loc.Get("SaAi_Medium"),
+        AiCertainty.Low => Loc.Get("SaAi_Low"),
+        _ => Loc.Get("SaAi_NotRated"),
+    };
+
+    /// <summary>Not applied, the user decides; then the AI's note or question and its other possible codes.</summary>
+    public string AiNote => AiProposal is not { } a ? "" : string.Join(" · ", new[]
+    {
+        a.Apply ? "" : Loc.Get("SaAi_NotApplied"),
+        a.Note,
+        a.Alternatives.Length > 0 ? Loc.Format("SaAi_Others", a.Alternatives) : "",
+    }.Where(t => t.Length > 0));
+
+    /// <summary>The first 8-digit code the AI offered (its code, else the first of the others): where the CN search starts.</summary>
+    public string? AiCandidate => AiProposal is not { } a ? null :
+        new[] { a.CnCode }.Concat(System.Text.RegularExpressions.Regex.Matches(a.Alternatives, @"(?<!\d)\d{8}(?!\d)").Select(m => m.Value))
+            .FirstOrDefault(c => c.Length == 8 && c != ProductNeeds.ServiceCn && ReferenceData.Current.Contains(ListNames.CnCodes, c));
+
+    public void SetAi(AiProductRow? proposal)
+    {
+        AiProposal = proposal;
+        Changed();
+    }
+
     /// <summary>
     /// Puts a CN code in (and a unit, when one is given): 00000000 makes the product a service, another code goods; the
     /// defaults of a service follow.
@@ -259,12 +295,23 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     [ObservableProperty] private string _productSearch = "";
     [ObservableProperty] private bool _productsToFill;
 
+    /// <summary>The proposals of the last AI import, by product code: shown until another client is chosen.</summary>
+    private readonly Dictionary<string, AiProductRow> _ai = new(StringComparer.OrdinalIgnoreCase);
+    private long? _aiClient;
+
+    /// <summary>An AI import was made for this client: the AI column and its filter are shown.</summary>
+    [ObservableProperty] private bool _hasAiNotes;
+
+    /// <summary>Only the products of the last AI import are shown.</summary>
+    [ObservableProperty] private bool _productsFromAi;
+
     partial void OnAccountSearchChanged(string value) => AccountsView.Refresh();
     partial void OnAccountsToReviewChanged(bool value) => AccountsView.Refresh();
     partial void OnPartySearchChanged(string value) => PartiesView.Refresh();
     partial void OnPartiesIncompleteChanged(bool value) => PartiesView.Refresh();
     partial void OnProductSearchChanged(string value) => RefreshProducts();
     partial void OnProductsToFillChanged(bool value) => RefreshProducts();
+    partial void OnProductsFromAiChanged(bool value) => RefreshProducts();
 
     /// <summary>Called by the page when a cell was edited.</summary>
     public void MarkChanged() => HasChanges = true;
@@ -290,9 +337,10 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     private bool ProductFilter(object o)
     {
         var r = (ProductRow)o;
+        if (ProductsFromAi && !r.HasAi) return false;
         // A row added here stays in view: it is being filled in.
         if (!_storedProducts.Contains(r)) return true;
-        if (ProductsToFill && !r.ToFill) return false;
+        if (ProductsToFill && !r.ToFill && !(ProductsFromAi && r.HasAi)) return false;
         var q = ProductSearch.Trim();
         return q.Length == 0 || r.ProductCode.Contains(q, StringComparison.OrdinalIgnoreCase) || r.Account.StartsWith(q, StringComparison.OrdinalIgnoreCase) ||
                r.Description.Contains(q, StringComparison.OrdinalIgnoreCase) || r.CnCode.StartsWith(q, StringComparison.Ordinal);
@@ -331,7 +379,12 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         var client = ClientState.Current.Client;
         HasClient = client is not null;
         ClientText = client?.ToString();
-        if (client is null) return;
+        if (client is null)
+        {
+            _ai.Clear();
+            HasAiNotes = ProductsFromAi = false;
+            return;
+        }
         if (!ClientState.Current.TryOpen(out var error))
         {
             DbError = error;
@@ -350,13 +403,21 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             Parties.Add(new PartyRow(p, shown));
             _partySnapshot[p.Id] = Snap(p);
         }
+        if (_aiClient != client.Id)
+        {
+            _ai.Clear();
+            _aiClient = null;
+        }
         foreach (var p in data.Products)
         {
             var row = new ProductRow(p);
+            if (_ai.TryGetValue(p.ProductCode.Trim(), out var proposal)) row.SetAi(proposal);
             Products.Add(row);
             _storedProducts.Add(row);
             _productSnapshot[p.ProductCode] = Snap(p);
         }
+        HasAiNotes = _ai.Count > 0;
+        if (!HasAiNotes) ProductsFromAi = false;
         foreach (var sales in new[] { true, false })
             foreach (var c in VatColumnsFor(sales))
                 VatColumns.Add(new VatColumnRow(sales, c, data.Client.Options.TaxCodes.GetValueOrDefault($"{(sales ? "sales" : "purchases")}:{c.Column}") ?? ""));
@@ -543,13 +604,15 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         for (var i = rows.Count - 1; i >= 0; i--) Products.Insert(0, rows[i]);
         if (rows.Count > 0 || filled > 0) HasChanges = true;
         ProductSearch = "";
+        ProductsFromAi = false;
         ProductsToFill = true;
         RefreshProducts();
         UpdateSummaries();
         var toFill = Products.Count(r => r.ProductCode.Trim().Length > 0 && r.ToFill);
         if (month is null) Notifier.Info(Loc.Get("SaMap_Pulled"), Loc.Format("SaMap_PulledNoMonth", toFill));
         else Notifier.Info(Loc.Get("SaMap_Pulled"), Loc.Format("SaMap_PulledText", rows.Count, toFill));
-        return ProductsView.Cast<ProductRow>().FirstOrDefault(r => r.ToFill) ?? ProductsView.Cast<ProductRow>().FirstOrDefault();
+        // OfType: the grid's new-row placeholder is in the view too.
+        return ProductsView.OfType<ProductRow>().FirstOrDefault(r => r.ToFill) ?? ProductsView.OfType<ProductRow>().FirstOrDefault();
     }
 
     /// <summary>The first column of a row that lacks something (the CN code, say).</summary>
@@ -568,7 +631,8 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             Notifier.Info(Loc.Get("SaMap_PickCnNone"), Loc.Get("SaMap_PickCnNoneText"));
             return;
         }
-        var known = rows.Select(r => r.CnCode.Trim()).FirstOrDefault(c => c.Length == 8 && c != ProductNeeds.ServiceCn);
+        var known = rows.Select(r => r.CnCode.Trim()).FirstOrDefault(c => c.Length == 8 && c != ProductNeeds.ServiceCn)
+                    ?? rows.Select(r => r.AiCandidate).FirstOrDefault(c => c is not null)?[..4];
         var pick = await Views.SoftwareA.CnPicker.ShowAsync(rows.Count, known);
         if (pick is not { } chosen) return;
         foreach (var r in rows) r.ApplyCn(chosen.Code, chosen.Unit);
@@ -674,6 +738,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         if (row is not null && !ProductsView.Contains(row))
         {
             ProductSearch = "";
+            ProductsFromAi = false;
             ProductsToFill = false;
         }
         return row;
@@ -742,9 +807,140 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             InitialDirectory = client.Options.LastFolder is { } f && Directory.Exists(f) ? f : null,
         };
         if (d.ShowDialog(System.Windows.Application.Current.MainWindow) != true) return;
-        var report = await ImportWorkbooksAsync(client, d.FileNames);
-        Load();
-        if (report is not null) await ShowReportAsync(Loc.Get("SaMap_ImportResult"), report);
+        var ai = d.FileNames.Where(ProductAiWorkbook.IsAiWorkbook).ToList();
+        var others = d.FileNames.Except(ai).ToList();
+        if (others.Count > 0)
+        {
+            var report = await ImportWorkbooksAsync(client, others);
+            Load();
+            if (report is not null) await ShowReportAsync(Loc.Get("SaMap_ImportResult"), report);
+        }
+        if (ai.Count > 0) await ImportAiFilesAsync(ai);
+    }
+
+    // ------------------------------------------------------------------ AI
+
+    /// <summary>
+    /// The workbook for an AI assistant: the products shown that lack something (all shown when none does, for a check),
+    /// the CN8 list, the units and the rules; no client name. The products must be saved first, so that the answers can
+    /// be matched to them even after the program is closed.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportAiAsync()
+    {
+        var client = ClientState.Current.Client;
+        if (client is null || !Guard()) return;
+        EndProductEdit();
+        var shown = ProductsView.OfType<ProductRow>().Where(r => r.ProductCode.Trim().Length > 0).ToList();
+        if (shown.Count == 0)
+        {
+            Notifier.Info(Loc.Get("SaAi_ExportNone"), Loc.Get("SaAi_ExportNoneText"));
+            return;
+        }
+        var toFill = shown.Where(r => r.ToFill).ToList();
+        var check = toFill.Count == 0;
+        var rows = check ? shown : toFill;
+        var path = Shell.SaveFile(Shell.ExcelFilter, ProductAiWorkbook.FileName(DateTime.Now), Loc.Get("SaAi_Export"), client.Options.LastFolder);
+        if (path is null) return;
+        try
+        {
+            var products = rows.Select(r => r.P).ToList();
+            var accounts = Accounts.ToList();
+            await Task.Run(() => ProductAiWorkbook.Export(path, products, accounts, ReferenceData.Current));
+            Notifier.Success(Loc.Get("SaAi_Exported"), Loc.Format(check ? "SaAi_ExportedCheckText" : "SaAi_ExportedText", rows.Count, Path.GetFileName(path)));
+            Shell.ShowInFolder(path);
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
+    /// <summary>The prompts for the assistant: the built-in ones and the user's own (in the data folder).</summary>
+    [RelayCommand]
+    private async Task ShowAiTemplatesAsync() => await Views.SoftwareA.AiTemplatesDialog.ShowAsync();
+
+    [RelayCommand]
+    private async Task ImportAiAsync()
+    {
+        var client = ClientState.Current.Client;
+        if (client is null) return;
+        var path = Shell.PickFile(Shell.ExcelFilter, Loc.Get("SaAi_ImportTitle"), client.Options.LastFolder);
+        if (path is null) return;
+        await ImportAiFilesAsync(new[] { path });
+    }
+
+    /// <summary>
+    /// Puts the AI's answers into the table for review: the rows of high and medium certainty with a valid code are
+    /// applied, the others only shown (with the AI's question); nothing is stored until the user saves.
+    /// </summary>
+    private async Task ImportAiFilesAsync(IReadOnlyList<string> paths)
+    {
+        var text = await ApplyAiFilesAsync(paths);
+        await ShowReportAsync(Loc.Get("SaAi_ImportResult"), text);
+    }
+
+    /// <summary>Applies the AI's answers to the table (see <see cref="ImportAiFilesAsync"/>); returns the report.</summary>
+    internal async Task<string> ApplyAiFilesAsync(IReadOnlyList<string> paths)
+    {
+        EndProductEdit();
+        var text = new StringBuilder();
+        var changedAny = false;
+        foreach (var path in paths)
+        {
+            AiWorkbookResult result;
+            try
+            {
+                result = await Task.Run(() => ProductAiWorkbook.Read(path, ReferenceData.Current));
+            }
+            catch (Exception ex)
+            {
+                text.AppendLine($"{Path.GetFileName(path)}: {(ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message)}");
+                continue;
+            }
+            var match = ProductAiWorkbook.Matcher(Products, r => r.ProductCode);
+            int applied = 0, changed = 0, undecided = 0, unanswered = 0;
+            var notFound = new List<string>();
+            foreach (var proposal in result.Rows)
+            {
+                if (match(proposal.ProductCode) is not { } row)
+                {
+                    notFound.Add(proposal.ProductCode);
+                    continue;
+                }
+                var changedRow = ProductAiWorkbook.Apply(row.P, proposal);
+                // A row the assistant has not come to yet (and nobody changed): counted apart and left unmarked.
+                if (!changedRow && !proposal.Answered)
+                {
+                    unanswered++;
+                    continue;
+                }
+                if (changedRow) changed++;
+                if (proposal.Apply) applied++;
+                else undecided++;
+                _ai[row.ProductCode.Trim()] = proposal;
+                row.SetAi(proposal);
+            }
+            changedAny |= changed > 0;
+            text.AppendLine(Loc.Format("SaAi_ImportCounts", Path.GetFileName(path), result.Rows.Count, applied, changed, undecided, unanswered, notFound.Count));
+            foreach (var i in result.Issues.OrderBy(i => i.Severity).Take(60))
+                text.AppendLine($"   {(i.Severity == Severity.Error ? "✖" : i.Severity == Severity.Warning ? "⚠" : "ℹ")} {i.Location}  {i.Message(Loc.Instance.IsBulgarian)}");
+            if (result.Issues.Count > 60) text.AppendLine($"   … (+{result.Issues.Count - 60})");
+            foreach (var code in notFound.Take(20)) text.AppendLine("   ⚠ " + Loc.Format("SaAi_NotFound", code));
+            if (notFound.Count > 20) text.AppendLine($"   … (+{notFound.Count - 20})");
+        }
+        _aiClient = ClientState.Current.Client?.Id;
+        if (changedAny) HasChanges = true;
+        HasAiNotes = _ai.Count > 0;
+        if (HasAiNotes)
+        {
+            ProductSearch = "";
+            ProductsFromAi = true;
+        }
+        RefreshProducts();
+        UpdateSummaries();
+        text.AppendLine().AppendLine(Loc.Get("SaAi_ImportNext"));
+        return text.ToString();
     }
 
     /// <summary>Imports filled mini workbooks into the client; returns the report text (null when there is nothing to say).</summary>
