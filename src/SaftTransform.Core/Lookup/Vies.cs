@@ -281,6 +281,8 @@ public enum ViesOutcome
     NoAddress,
     /// <summary>VIES says the number is not a valid VAT number.</summary>
     Invalid,
+    /// <summary>A Bulgarian company asked about by "BG" + its EIK (it has no VAT number) is not registered for VAT.</summary>
+    NotVatRegistered,
     /// <summary>The number could not be checked (see <see cref="ViesResult.Error"/>).</summary>
     Failed,
 }
@@ -289,6 +291,22 @@ public static class ViesLookup
 {
     /// <summary>An entry checked less than a day ago is not checked again (VIES blocks repeated checks of a number).</summary>
     public static bool CheckedRecently(RegistryEntry e, DateTime nowUtc) => e.CheckedUtc != default && nowUtc - e.CheckedUtc < TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// What VIES is asked about an entry: its EU VAT number; for a Bulgarian company with an EIK and no VAT number,
+    /// "BG" + the EIK, which is its VAT number when it is registered for VAT. Null when there is nothing to ask (no number,
+    /// a VAT number from outside the EU, a 13-digit EIK of a branch, or a number that is not shown to be Bulgarian).
+    /// </summary>
+    public static (string Country, string Number)? Target(RegistryEntry e)
+    {
+        if (ViesClient.Split(e.Vat) is { } vat) return vat;
+        if (e.Vat.Trim().Length > 0) return null;
+        var reg = e.Registration.Trim();
+        if (reg.Length != 9 || !Eik.IsValid(reg)) return null;
+        var country = e.Country.Trim().ToUpperInvariant();
+        var bulgarian = country == "BG" || (country.Length == 0 && CountryHints.Suggest(e.Name, e.Registration, e.Vat)?.Country == "BG");
+        return bulgarian ? ("BG", reg) : null;
+    }
 
     /// <summary>
     /// Takes VIES's answer into a register entry: the address fills the entry's empty city, street and postal code (a city
@@ -302,6 +320,12 @@ public static class ViesLookup
         var day = e.CheckedUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (!r.Valid)
         {
+            // Asked by "BG" + the EIK (the entry has no VAT number): the company is not registered for VAT, no fault of the entry.
+            if (e.Vat.Trim().Length == 0 && r.CountryCode == "BG" && r.VatNumber == e.Registration.Trim())
+            {
+                Note(e, $"VIES {day}: BG{r.VatNumber} — не е регистрирана по ДДС / not registered for VAT");
+                return ViesOutcome.NotVatRegistered;
+            }
             Note(e, $"VIES {day}: невалиден ДДС номер / not a valid VAT number");
             return ViesOutcome.Invalid;
         }

@@ -15,7 +15,10 @@ public sealed class AiTemplate
     public string Id { get; set; } = "";
     public int Order { get; set; }
 
-    /// <summary>What the template is for: <see cref="AiTemplates.Products"/> (CN codes and units) for now.</summary>
+    /// <summary>
+    /// What the template is for: <see cref="AiTemplates.Products"/> (CN codes and units) or <see cref="AiTemplates.Parties"/>
+    /// (the parties' numbers and addresses). It decides the common rules put in and the gallery it is shown in.
+    /// </summary>
     public string Category { get; set; } = AiTemplates.Products;
 
     public string Title { get; set; } = "";
@@ -37,8 +40,8 @@ public sealed class AiTemplate
     /// <summary>The file of a user's template.</summary>
     public string? FilePath { get; set; }
 
-    /// <summary>The text to give the assistant: the body with the common rules put in.</summary>
-    public string Text => AiTemplates.Expand(Body);
+    /// <summary>The text to give the assistant: the body with the common rules of its category put in.</summary>
+    public string Text => AiTemplates.Expand(Body, Category);
 
     public string TitleIn(bool bulgarian) => bulgarian || TitleEn.Length == 0 ? Title : TitleEn;
 
@@ -51,7 +54,10 @@ public static class AiTemplates
     /// <summary>The category of the templates for the products' CN codes and units.</summary>
     public const string Products = "products";
 
-    /// <summary>Put into a template's text, it stands for the common rules (the workbook, the codes, certainty, saving).</summary>
+    /// <summary>The category of the templates for the parties' numbers, countries and addresses.</summary>
+    public const string Parties = "parties";
+
+    /// <summary>Put into a template's text, it stands for the common rules of its category (the workbook, certainty, saving).</summary>
     public const string CommonRulesTag = "{{ОБЩИ ПРАВИЛА}}";
 
     /// <summary>The folder of the user's templates, in the data folder (next to the database).</summary>
@@ -64,6 +70,7 @@ public static class AiTemplates
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     private static readonly Lazy<string> Common = new(() => Resource("ai-common-rules.md").Trim());
+    private static readonly Lazy<string> CommonParties = new(() => Resource("ai-common-rules-parties.md").Trim());
 
     private static readonly Lazy<IReadOnlyList<AiTemplate>> BuiltInList = new(() =>
         typeof(AiTemplates).Assembly.GetManifestResourceNames()
@@ -72,8 +79,14 @@ public static class AiTemplates
             .OrderBy(t => t.Order).ThenBy(t => t.Id, StringComparer.Ordinal)
             .ToList());
 
-    /// <summary>The common rules (<see cref="CommonRulesTag"/>).</summary>
+    /// <summary>The common rules of the products' templates (<see cref="CommonRulesTag"/>).</summary>
     public static string CommonRules => Common.Value;
+
+    /// <summary>The common rules of a category's templates.</summary>
+    public static string CommonRulesFor(string? category) => CategoryOf(category) == Parties ? CommonParties.Value : Common.Value;
+
+    /// <summary>The category a template is shown in: <see cref="Parties"/>, else <see cref="Products"/>.</summary>
+    public static string CategoryOf(string? category) => string.Equals(category?.Trim(), Parties, StringComparison.OrdinalIgnoreCase) ? Parties : Products;
 
     /// <summary>The templates that come with the program.</summary>
     public static IReadOnlyList<AiTemplate> BuiltIn => BuiltInList.Value;
@@ -105,8 +118,12 @@ public static class AiTemplates
         return list;
     }
 
-    /// <summary>The text with the common rules put in for <see cref="CommonRulesTag"/>.</summary>
-    public static string Expand(string body) => body.Replace(CommonRulesTag, CommonRules, StringComparison.Ordinal).Trim() + "\n";
+    /// <summary>The text with the products' common rules put in for <see cref="CommonRulesTag"/>.</summary>
+    public static string Expand(string body) => Expand(body, Products);
+
+    /// <summary>The text with the common rules of <paramref name="category"/> put in for <see cref="CommonRulesTag"/>.</summary>
+    public static string Expand(string body, string? category) =>
+        body.Replace(CommonRulesTag, CommonRulesFor(category), StringComparison.Ordinal).Trim() + "\n";
 
     // ------------------------------------------------------------------ the file of a template
 
@@ -206,16 +223,22 @@ public static class AiTemplates
     /// <summary>A new template of the user's: a short task to describe, then the common rules; saved in <paramref name="folder"/>.</summary>
     public static AiTemplate New(string folder, string category = Products)
     {
+        var parties = CategoryOf(category) == Parties;
         var t = new AiTemplate
         {
             Id = NewId(folder),
-            Category = category,
+            Category = CategoryOf(category),
             Title = "Мой шаблон",
             Description = "Опишете за какво е шаблонът.",
-            Body = "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Продукти за AI“ е от програмата за SAF-T.\n\n" +
-                   "Опишете тук задачата и особеностите на клиента: с какво се занимава фирмата, какви са продуктите, какво да се пита.\n\n" + CommonRulesTag + "\n",
+            Body = parties
+                ? "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Контрагенти за AI“ е от програмата за SAF-T: в него са клиенти и доставчици на фирмата, на които липсват номер, държава или адрес.\n\n" +
+                  "Опишете тук задачата и особеностите на клиента: с какви фирми работи, от кои държави са, как счетоводителите записват имената им, какво да се пита.\n\n" + CommonRulesTag + "\n"
+                : "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Продукти за AI“ е от програмата за SAF-T.\n\n" +
+                  "Опишете тук задачата и особеностите на клиента: с какво се занимава фирмата, какви са продуктите, какво да се пита.\n\n" + CommonRulesTag + "\n",
         };
-        t.SkillDescription = "Попълва кодове по КН и мерки във файла „Продукти за AI“ (SAF-T) по указанията на потребителя.";
+        t.SkillDescription = parties
+            ? "Търси официалните данни на контрагентите във файла „Контрагенти за AI“ (SAF-T) и ги попълва по указанията на потребителя."
+            : "Попълва кодове по КН и мерки във файла „Продукти за AI“ (SAF-T) по указанията на потребителя.";
         Save(t, folder);
         return t;
     }

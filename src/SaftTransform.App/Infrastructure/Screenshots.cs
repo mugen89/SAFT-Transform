@@ -204,6 +204,12 @@ public static class Screenshots
         var register = (CounterpartiesPage)w.Pages.GetService(typeof(CounterpartiesPage))!;
         register.ViewModel.SelectedTab = 0;
         await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_15_register_fill");
+
+        // What VIES cannot fill, with an AI assistant: the parties' prompt gallery, then the answers read back for review
+        // (all three certainties). Two made-up parties join the demo's list; nothing is saved.
+        await DialogShot(AiTemplatesDialog.Preview(null, Core.Ai.AiTemplates.Parties), Path.Combine(folder, $"{lang}_15a_register_ai_templates.png"));
+        await PartyAiImportShot(w, register, folder, $"{lang}_15b_register_ai_import");
+        register.ViewModel.ClearAi();
         register.ViewModel.SelectedTab = 1;
         await Shot(w, typeof(CounterpartiesPage), folder, $"{lang}_16_register");
         register.ViewModel.SelectedTab = 0;
@@ -300,6 +306,47 @@ public static class Screenshots
         var report = await vm.ApplyAiFilesAsync(new[] { path });
         File.WriteAllText(Path.Combine(folder, name + "_report.txt"), report);
         await Shot(w, typeof(SaMappingsPage), folder, name);
+    }
+
+    /// <summary>
+    /// The parties' AI workbook for the list to fill in (three made-up parties added), answered as an assistant would — high,
+    /// medium and low certainty — and read back into the list. The demo's own parties are left unanswered.
+    /// </summary>
+    private static async Task PartyAiImportShot(MainWindow w, CounterpartiesPage register, string folder, string name)
+    {
+        var vm = register.ViewModel;
+        vm.SelectedTab = 0;
+        vm.ToFill.Insert(0, new FillRow(new Core.Storage.PartyRecord { Id = 900001, Name = "Алфа Строй" }, null, null));
+        vm.ToFill.Insert(1, new FillRow(new Core.Storage.PartyRecord { Id = 900002, Name = "Пример Онлайн Ирландия" }, null, null));
+        vm.ToFill.Insert(2, new FillRow(new Core.Storage.PartyRecord { Id = 900003, Name = "Бета Трейд" }, null, null));
+        var path = Path.Combine(Path.GetTempPath(), "SaftTransform", "screenshots", Core.Storage.PartyAiWorkbook.FileName(DateTime.Today));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Core.Storage.PartyAiWorkbook.Export(path, vm.ToFill.Select(r => r.P).ToList(), Array.Empty<Core.Storage.PartyKey>(),
+            Array.Empty<Core.Storage.AccountMap>(), Core.Reference.ReferenceData.Current);
+        using (var wb = new ClosedXML.Excel.XLWorkbook(path))
+        {
+            var ws = wb.Worksheet(Core.Storage.PartyAiWorkbook.PartiesSheet);
+            for (var row = 6; row <= (ws.LastRowUsed()?.RowNumber() ?? 5); row++)
+            {
+                // Columns D–N: EIK, VAT number, country, city, street, postal code, official name, certainty, source, note, others.
+                string[] answer = ws.Cell(row, 1).GetString() switch
+                {
+                    "900001" => new[] { "999000063", "BG999000063", "BG", "София", "ул. Примерна 1", "1000", "„Алфа Строй“ ЕООД", "Висока", "Търговски регистър", "", "" },
+                    "900002" => new[] { "", "IE1234567X", "IE", "Dublin", "1 Example Street", "D02 X285", "Example Online Ireland Limited", "Средна", "VIES; сайтът на фирмата",
+                                        "Името в счетоводството е преведено; фактурите са от ирландското дружество.", "" },
+                    "900003" => new[] { "", "", "", "", "", "", "", "Ниска", "Търговски регистър",
+                                        "Две фирми с това име, а в счетоводството няма ЕИК: в Пловдив и в София. Коя е? ЕИК от фактура решава.",
+                                        "„Бета Трейд“ ЕООД, Пловдив; „Бета Трейд“ ООД, София" },
+                    _ => Array.Empty<string>(),
+                };
+                for (var i = 0; i < answer.Length; i++)
+                    if (answer[i].Length > 0) ws.Cell(row, 4 + i).SetValue(answer[i]);
+            }
+            wb.Save();
+        }
+        var (report, _) = await vm.ApplyAiFileAsync(path);
+        File.WriteAllText(Path.Combine(folder, name + "_report.txt"), report);
+        await Shot(w, typeof(CounterpartiesPage), folder, name);
     }
 
     /// <summary>The guide page: the WPF frame and, separately, the WebView2 content.</summary>

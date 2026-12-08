@@ -62,14 +62,21 @@ A working document, 7 December 2026. [English version below](#english).
 - **Как се пълни:**
   - от контрагентите на клиентите при всеки запис (регистърът попълва само своите празни полета);
   - от въведеното във формата „Регистър на контрагенти“;
-  - от проверката във VIES.
+  - от проверката във VIES;
+  - от AI асистент — след преглед и запис (вижте по-долу).
 - **Как се ползва:** при импорта, при „Създай“ и при отваряне на формата празните полета на контрагента се попълват от регистъра. Това става, когато съвпада ЕИК, ДДС номер или регистрационен номер (за регистрационния номер — при същата държава или същото име). Съвпадение само по име е предложение и се приема с бутон.
 - **Физическите лица** (с ЕГН или ЛНЧ) не влизат в регистъра.
 - **Поправка в регистъра** се пренася при всички клиенти, чийто контрагент няма собствена стойност.
 - **VIES** (регистърът на ЕС за ДДС номерата):
-  - проверява се само с бутон и само за ДДС номерата от ЕС;
+  - проверява се само с бутон: ДДС номерата от ЕС, а за българска фирма само с ЕИК — „BG“ + ЕИК;
+  - фирма, която не е регистрирана по ДДС, остава за AI;
   - Германия и Испания не дават адрес;
   - всеки номер се проверява най-много веднъж на 24 часа.
+- **Попълване от VIES и с AI** („За попълване“, четири стъпки):
+  1. „Провери във VIES“ — избраните редове или всички показани. Безплатно и по официалните данни, затова е първо.
+  2. „Експорт за AI“ — файл „Контрагенти за AI“ с останалите: име, роля (клиент/доставчик) и каквото вече е известно. Без името на клиента, без суми, без бележки; физическите лица (ЕГН/ЛНЧ, сметки 42…, имена на хора) не влизат. Които VIES още не е проверявал, първо се предлагат на VIES.
+  3. „Шаблони за AI“ — указания за Claude или ChatGPT (нужно е търсене в интернет): търси първо по номера, после по името (счетоводителите често пишат имената на български, съкратено или без правната форма), в официалните регистри; оценява всеки ред с „Висока“, „Средна“ или „Ниска“ сигурност и пише официалното име и източника.
+  4. „Импорт от AI“ — „Висока“ и „Средна“ попълват само празните полета; различна стойност само се отбелязва; номера на друга фирма не променят нищо; „Ниска“ не се прилага — въпросът на AI е в колоната „AI“. После ДДС номерата, които AI е намерил, може да се проверят във VIES: невалиден номер отменя предложението. Нищо не се записва преди „Запиши“.
 - **Подсказки за държавата:** по ДДС префикса, по азбуката или по правната форма в името (например ЕООД → BG, Kft → HU). Неясните форми (LLC, Ltd, GmbH, SRL) не дават подсказка.
 - **Червените бутони „ТЕСТ“** (само в тестовите версии): попълват избраните контрагенти с тестова държава и населено място, за да се изпробва месечният файл.
   - Тестовите стойности не влизат в регистъра.
@@ -143,14 +150,21 @@ The most common error in the monthly file is a party without a city or country. 
 - **How it is filled:**
   - from the clients' parties on every save (the register only fills its own empty fields);
   - from what is entered in the "Counterparty register" form;
-  - from the VIES look-up.
+  - from the VIES look-up;
+  - from an AI assistant — after review and save (see below).
 - **How it is used:** on import, on "Build" and when the form opens, a party's empty fields are filled from the register. This happens when the EIK, the VAT number or the registration number matches (for the registration number, with the same country or the same name). A match by name only is a suggestion, accepted with a button.
 - **Natural persons** (with an EGN or LNC) are not added to the register.
 - **A correction in the register** reaches every client whose party has no value of its own.
 - **VIES** (the EU register of VAT numbers):
-  - it is queried only on a click, and only for EU VAT numbers;
+  - it is queried only on a click: the EU VAT numbers, and for a Bulgarian company with only an EIK, "BG" + the EIK;
+  - a company not registered for VAT is left for the AI;
   - Germany and Spain give no address;
   - each number is checked at most once in 24 hours.
+- **Fill in from VIES and with AI** ("To fill in", four steps):
+  1. "Look up in VIES" — the selected rows, or all shown. Free and official, so it comes first.
+  2. "Export for AI" — a "Контрагенти за AI" workbook with the rest: name, role (customer/supplier) and whatever is known already. No client name, no amounts, no notes; natural persons (EGN/LNC, 42… accounts, names of people) are left out. Those VIES has not been asked about yet are offered to VIES first.
+  3. "AI templates" — instructions for Claude or ChatGPT (web search is needed): search by the numbers first, then by the name (accountants often write names in Bulgarian, shortened or without the legal form), in the official registers; rate each row "Висока", "Средна" or "Ниска" and give the official name and the source.
+  4. "Import from AI" — high and medium fill the empty fields only; a different value is only noted; another company's numbers change nothing; low is not applied — the AI's question is in the "AI" column. Then the VAT numbers the AI found can be checked in VIES: an invalid one undoes the proposal. Nothing is saved before "Save".
 - **Country hints:** from the VAT prefix, the script, or the legal form in the name (for example ЕООД → BG, Kft → HU). Ambiguous forms (LLC, Ltd, GmbH, SRL) give no hint.
 - **The red "TEST" buttons** (test versions only): they fill the selected parties with a test country and city, to try out the monthly file.
   - Test values never reach the register.

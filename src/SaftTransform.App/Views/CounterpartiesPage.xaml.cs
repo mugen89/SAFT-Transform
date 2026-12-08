@@ -20,6 +20,13 @@ public partial class CounterpartiesPage : Page
             {
                 if (e.EditAction == DataGridEditAction.Commit) ViewModel.MarkChanged();
             };
+        // The AI column is shown after an AI import (a grid's columns are not in the visual tree: no binding).
+        AiColumn.Visibility = ViewModel.HasAiNotes ? Visibility.Visible : Visibility.Collapsed;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CounterpartiesViewModel.HasAiNotes))
+                AiColumn.Visibility = ViewModel.HasAiNotes ? Visibility.Visible : Visibility.Collapsed;
+        };
         // The check boxes in the grids change their row at once (no edit mode).
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>
         {

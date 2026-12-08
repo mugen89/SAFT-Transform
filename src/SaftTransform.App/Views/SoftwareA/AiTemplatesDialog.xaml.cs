@@ -22,6 +22,7 @@ public partial class AiTemplatesDialog : UserControl
     private const string ChatGptUrl = "https://chatgpt.com/";
 
     private readonly string _folder;
+    private readonly string _category;
     private readonly ObservableCollection<Item> _items = new();
     private readonly DispatcherTimer _deleteTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     private bool _confirmDelete;
@@ -40,15 +41,18 @@ public partial class AiTemplatesDialog : UserControl
         public void Changed() => OnPropertyChanged(string.Empty);
     }
 
-    private AiTemplatesDialog(string folder, string? select)
+    private AiTemplatesDialog(string folder, string? select, string category)
     {
         InitializeComponent();
         _folder = folder;
+        _category = AiTemplates.CategoryOf(category);
+        Steps.Text = Loc.Get(_category == AiTemplates.Parties ? "RegAi_GallerySteps" : "SaAi_GallerySteps");
         var area = SystemParameters.WorkArea;
         Width = Math.Min(Width, area.Width - 80);
         Height = Math.Min(Height, area.Height - 200);
         List.ItemsSource = _items;
-        foreach (var t in AiTemplates.Load(folder)) _items.Add(new Item(t));
+        // The templates of this gallery's category only: the products' and the parties' are told apart.
+        foreach (var t in AiTemplates.Load(folder).Where(t => AiTemplates.CategoryOf(t.Category) == _category)) _items.Add(new Item(t));
         Folder.Text = Loc.Format("SaAi_Folder", folder);
         Folder.ToolTip = folder;
         _deleteTimer.Tick += (_, _) => ResetDelete();
@@ -60,20 +64,21 @@ public partial class AiTemplatesDialog : UserControl
         AiTemplates.UserFolder(Path.GetDirectoryName(ClientState.Current.Db.Path) ?? AppContext.BaseDirectory);
 
     /// <summary>The gallery with a template chosen, for the screenshots (the folder shown without the user's profile).</summary>
-    internal static AiTemplatesDialog Preview(string? select = null)
+    internal static AiTemplatesDialog Preview(string? select = null, string category = AiTemplates.Products)
     {
-        var dialog = new AiTemplatesDialog(UserFolder(), select);
+        var dialog = new AiTemplatesDialog(UserFolder(), select, category);
         dialog.Folder.Text = Loc.Format("SaAi_Folder", Path.Combine("…", "Data", AiTemplates.FolderName));
         return dialog;
     }
 
-    public static async Task ShowAsync()
+    /// <summary>The gallery of the templates of <paramref name="category"/> (<see cref="AiTemplates.Products"/> or <see cref="AiTemplates.Parties"/>).</summary>
+    public static async Task ShowAsync(string category = AiTemplates.Products)
     {
-        var dialog = new AiTemplatesDialog(UserFolder(), null);
+        var dialog = new AiTemplatesDialog(UserFolder(), null, category);
         var area = SystemParameters.WorkArea;
         var box = new MessageBox
         {
-            Title = Loc.Get("SaAi_GalleryTitle"),
+            Title = Loc.Get(dialog._category == AiTemplates.Parties ? "RegAi_GalleryTitle" : "SaAi_GalleryTitle"),
             Content = dialog,
             CloseButtonText = Loc.Get("Common_Close"),
             IsPrimaryButtonEnabled = false,
@@ -191,7 +196,7 @@ public partial class AiTemplatesDialog : UserControl
         try
         {
             AiTemplates.WriteSkillZip(t, path);
-            Status.Text = Loc.Format("SaAi_SkillSaved", Path.GetFileName(path));
+            Status.Text = Loc.Format(_category == AiTemplates.Parties ? "RegAi_SkillSaved" : "SaAi_SkillSaved", Path.GetFileName(path));
             Shell.ShowInFolder(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -210,7 +215,7 @@ public partial class AiTemplatesDialog : UserControl
     private void New_Click(object sender, RoutedEventArgs e)
     {
         SaveIfChanged();
-        Add(() => AiTemplates.New(_folder));
+        Add(() => AiTemplates.New(_folder, _category));
     }
 
     private void Add(Func<AiTemplate> make)

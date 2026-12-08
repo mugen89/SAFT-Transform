@@ -22,7 +22,7 @@
             CornerRadius="6">
             <DockPanel>
                 <ui:SymbolIcon Margin="0,0,10,0" VerticalAlignment="Top" FontSize="20" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="Sparkle24" />
-                <ui:TextBlock Text="{l:Tr SaAi_GallerySteps}" TextWrapping="Wrap" />
+                <ui:TextBlock x:Name="Steps" TextWrapping="Wrap" />
             </DockPanel>
         </Border>
 

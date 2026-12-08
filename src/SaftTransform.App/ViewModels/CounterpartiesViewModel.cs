@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Data;
@@ -10,10 +11,15 @@ using SaftTransform.App.Infrastructure;
 using SaftTransform.App.ViewModels.SoftwareA;
 using SaftTransform.App.Views;
 using SaftTransform.App.Views.SoftwareA;
+using SaftTransform.Core.Ai;
 using SaftTransform.Core.Identifiers;
 using SaftTransform.Core.Lookup;
+using SaftTransform.Core.Reference;
 using SaftTransform.Core.Storage;
 using SaftTransform.Core.Updates;
+using SaftTransform.Core.Validation;
+using MessageBox = Wpf.Ui.Controls.MessageBox;
+using MessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
 
 namespace SaftTransform.App.ViewModels;
 
@@ -39,6 +45,52 @@ public sealed class FillRow
     public string HintText => Hint is { } h ? $"{h.Country} — {Loc.Pick(h.ReasonBg, h.ReasonEn)}" : "";
 
     public string TestText => TestValues.Has(P) ? Loc.Get("Reg_ColTest") : "";
+
+    /// <summary>The proposal of the last AI import for this party (applied or not); not stored.</summary>
+    public AiPartyRow? AiProposal { get; private set; }
+
+    /// <summary>What the proposal did to the party.</summary>
+    public AiPartyApplied? AiApplied { get; private set; }
+
+    /// <summary>What VIES said about the VAT number the AI found (the check offered after the import).</summary>
+    public string? AiVies { get; private set; }
+
+    public bool HasAi => AiProposal is not null;
+
+    /// <summary>How sure the AI was (<see cref="AiCertainty.None"/> without a proposal).</summary>
+    public AiCertainty Ai => AiProposal?.Certainty ?? AiCertainty.None;
+
+    /// <summary>"High", "Medium", "Low" or "not rated", for the AI column.</summary>
+    public string AiWord => AiProposal is null ? "" : Ai switch
+    {
+        AiCertainty.High => Loc.Get("SaAi_High"),
+        AiCertainty.Medium => Loc.Get("SaAi_Medium"),
+        AiCertainty.Low => Loc.Get("SaAi_Low"),
+        _ => Loc.Get("SaAi_NotRated"),
+    };
+
+    /// <summary>
+    /// Not applied (the user decides) or another company found; the official name; VIES's answer; the fields the program
+    /// has otherwise; the AI's note or question and its other candidates.
+    /// </summary>
+    public string AiNote => AiProposal is not { } a ? "" : string.Join(" · ", new[]
+    {
+        AiApplied is { OtherCompany: true } ? Loc.Get("RegAi_OtherCompany") : a.Apply ? "" : Loc.Get("SaAi_NotApplied"),
+        a.OfficialName.Length > 0 ? Loc.Format("RegAi_Official", a.OfficialName) : "",
+        AiVies ?? "",
+        AiApplied is { Differs.Count: > 0 } d
+            ? Loc.Format("RegAi_Differs", string.Join(", ", d.Differs.Select(x => PartyAiWorkbook.FieldName(x.Field, Loc.Instance.IsBulgarian))))
+            : "",
+        a.Note,
+        a.Alternatives.Length > 0 ? Loc.Format("SaAi_Others", a.Alternatives) : "",
+    }.Where(t => t.Length > 0));
+
+    public void SetAi(AiPartyRow? proposal, AiPartyApplied? applied, string? vies)
+    {
+        AiProposal = proposal;
+        AiApplied = applied;
+        AiVies = vies;
+    }
 }
 
 /// <summary>An entry of the counterparty register in the grid.</summary>
@@ -63,8 +115,9 @@ public sealed class EntryRow
 
 /// <summary>
 /// The counterparty register, shared by all clients: the current client's parties without a country or city (with the
-/// register's suggestions, country hints, filling many rows at once and the VIES look-up), and the register itself.
-/// The red test buttons (test versions only) fill parties with test values for a trial run.
+/// register's suggestions, country hints, filling many rows at once, the VIES look-up and, for what VIES cannot fill, an
+/// AI assistant), and the register itself. The red test buttons (test versions only) fill parties with test values for a
+/// trial run.
 /// </summary>
 public sealed partial class CounterpartiesViewModel : ObservableObject
 {
@@ -134,6 +187,16 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     [ObservableProperty] private string _testCountry = "BG";
     [ObservableProperty] private string _testCity = TestValues.DefaultCity;
 
+    /// <summary>The proposals of the last AI import, by party: shown until another client is chosen.</summary>
+    private readonly Dictionary<long, (AiPartyRow Row, AiPartyApplied Applied, string? Vies)> _ai = new();
+    private long? _aiClient;
+
+    /// <summary>An AI import was made for this client: the AI column and its filter are shown.</summary>
+    [ObservableProperty] private bool _hasAiNotes;
+
+    /// <summary>Only the parties of the last AI import are shown.</summary>
+    [ObservableProperty] private bool _fillFromAi;
+
     [ObservableProperty] private string _registrySearch = "";
     [ObservableProperty] private bool _registryIncomplete;
     [ObservableProperty] private string? _registrySummary;
@@ -142,12 +205,21 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
 
     partial void OnFillSearchChanged(string value) => Refresh(FillView);
     partial void OnOnlyThisMonthChanged(bool value) => Refresh(FillView);
+    partial void OnFillFromAiChanged(bool value) => Refresh(FillView);
     partial void OnRegistrySearchChanged(string value) => Refresh(EntriesView);
     partial void OnRegistryIncompleteChanged(bool value) => Refresh(EntriesView);
     partial void OnSelectedEntryChanged(EntryRow? value) => UpdateUsage();
 
     /// <summary>Called by the page when a cell was edited.</summary>
     public void MarkChanged() => HasChanges = true;
+
+    /// <summary>Drops the AI's proposals and the unsaved edits (the screenshots' tour leaves nothing behind).</summary>
+    internal void ClearAi()
+    {
+        _ai.Clear();
+        _aiClient = null;
+        Load();
+    }
 
     /// <summary>
     /// The list to fill in, made to show a party of the monthly file: the first of the parties (several share a name), or
@@ -180,6 +252,7 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
     private bool FillFilter(object o)
     {
         var r = (FillRow)o;
+        if (FillFromAi && !r.HasAi) return false;
         if (OnlyThisMonth && HasMonth && !_monthParties.Contains(r.P.Id)) return false;
         return Matches(FillSearch, r.P.Name, r.P.Registration, r.P.Vat, r.P.City);
     }
@@ -244,15 +317,25 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
                     AutoFilledText = Loc.Format("Reg_AutoFilled", filled.Filled.Count);
                     ClientState.Current.NotifyDataChanged();
                 }
+                if (_aiClient != client.Id)
+                {
+                    _ai.Clear();
+                    _aiClient = null;
+                }
                 var matches = db.RegistryMatches(client.Id, allowWeak: true);
                 foreach (var p in db.Parties(client.Id).Where(p => !p.HasAddress || TestValues.Has(p)).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
                 {
                     var suggestion = matches.TryGetValue(p.Id, out var m) && m.Strength == MatchStrength.Weak && m.Entry.HasAddress ? m : null;
                     var hint = p.Country.Trim().Length == 0 || TestValues.IsTestCountry(p) ? CountryHints.Suggest(p.Name, p.Registration, p.Vat) : null;
-                    ToFill.Add(new FillRow(p, suggestion, hint));
+                    var row = new FillRow(p, suggestion, hint);
+                    if (_ai.TryGetValue(p.Id, out var ai)) row.SetAi(ai.Row, ai.Applied, ai.Vies);
+                    ToFill.Add(row);
                     _partySnapshot[p.Id] = Snap(p);
                 }
             }
+            else _ai.Clear();
+            HasAiNotes = ToFill.Any(r => r.HasAi);
+            if (!HasAiNotes) FillFromAi = false;
             foreach (var e in db.RegistryEntries())
             {
                 Entries.Add(new EntryRow(e));
@@ -487,26 +570,46 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
 
     // ------------------------------------------------------------------ VIES
 
+    /// <summary>
+    /// Step 1 of filling in: the selected rows (on the list to fill in: all shown when none is selected) checked in VIES by
+    /// their EU VAT number, or for a Bulgarian company with only an EIK by "BG" + the EIK. What VIES gives goes into the
+    /// register, and from there to the parties.
+    /// </summary>
     [RelayCommand]
     private async Task LookupViesAsync(IList? selected)
     {
         if (IsBusy || !Guard()) return;
-        var db = ClientState.Current.Db;
-        var index = db.Registry();
-        var ids = SelectedTab == 0
-            ? Selected<FillRow>(selected).Select(r => index.Match(r.P, allowWeak: false)?.Entry.Id).OfType<long>().ToList()
-            : Selected<EntryRow>(selected).Select(r => r.E.Id).ToList();
+        // The register holds the parties of every client: there only the rows chosen are asked about.
+        if (SelectedTab != 0 && Selected<EntryRow>(selected).Count == 0)
+        {
+            Notifier.Info(Loc.Get("Reg_SelectRows"), Loc.Get("Reg_SelectRowsText"));
+            return;
+        }
+        var index = ClientState.Current.Db.Registry();
         var now = DateTime.UtcNow;
-        var targets = ids.Distinct().Select(index.Entry).OfType<RegistryEntry>()
-            .Where(e => ViesClient.Split(e.Vat) is not null && !PartyIdentity.Of(e).IsPerson && !ViesLookup.CheckedRecently(e, now))
-            .ToList();
+        var entries = SelectedTab == 0
+            ? EntriesOf(SelectedOrShown(selected).Select(r => r.P), index)
+            : Selected<EntryRow>(selected).Select(r => r.E.Id).Distinct().Select(index.Entry).OfType<RegistryEntry>().ToList();
+        var targets = entries.Where(e => ViesLookup.Target(e) is not null && !PartyIdentity.Of(e).IsPerson && !ViesLookup.CheckedRecently(e, now)).ToList();
         if (targets.Count == 0)
         {
             Notifier.Info(Loc.Get("Reg_ViesNone"), Loc.Get("Reg_ViesNoneText"));
             return;
         }
         if (!await SaMappingsViewModel.ConfirmAsync(Loc.Get("Reg_ViesTitle"), Loc.Format("Reg_ViesConfirm", targets.Count), Loc.Get("Reg_ViesSend"))) return;
+        var report = await RunViesAsync(targets);
+        Changed();
+        await SaMappingsViewModel.ShowReportAsync(Loc.Get("Reg_ViesReport"), report);
+    }
 
+    /// <summary>The register entries of parties (found by their numbers), each once.</summary>
+    private static List<RegistryEntry> EntriesOf(IEnumerable<PartyRecord> parties, RegistryIndex index) =>
+        parties.Select(p => index.Match(p, allowWeak: false)?.Entry.Id).OfType<long>().Distinct().Select(index.Entry).OfType<RegistryEntry>().ToList();
+
+    /// <summary>Asks VIES about the entries one by one and saves what it gives; returns the report.</summary>
+    private async Task<string> RunViesAsync(IReadOnlyList<RegistryEntry> targets)
+    {
+        var db = ClientState.Current.Db;
         IsBusy = true;
         var report = new StringBuilder();
         var updated = 0;
@@ -517,16 +620,11 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
             {
                 var e = targets[i];
                 BusyText = Loc.Format("Reg_ViesBusy", i + 1, targets.Count);
-                var (country, number) = ViesClient.Split(e.Vat)!.Value;
-                var r = await vies.CheckAsync(country, number);
-                if (r.Error?.Contains("MAX_CONCURRENT", StringComparison.Ordinal) == true)
-                {
-                    await Task.Delay(2000);
-                    r = await vies.CheckAsync(country, number);
-                }
+                var (country, number) = ViesLookup.Target(e)!.Value;
+                var r = await CheckAsync(vies, country, number);
                 var outcome = ViesLookup.Apply(e, r);
                 if (outcome != ViesOutcome.Failed) updated += db.SaveRegistryEntry(e).PartiesUpdated;
-                report.AppendLine($"{e.Name} ({e.Vat}): {Describe(outcome, r, e)}");
+                report.AppendLine($"{e.Name} ({country}{number}): {Describe(outcome, r, e)}");
                 if (i < targets.Count - 1) await Task.Delay(400);
             }
         }
@@ -541,8 +639,19 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
             BusyText = null;
         }
         if (updated > 0) report.AppendLine().AppendLine(Loc.Format("Reg_ViesUpdated", updated));
-        Changed();
-        await SaMappingsViewModel.ShowReportAsync(Loc.Get("Reg_ViesReport"), report.ToString());
+        return report.ToString();
+    }
+
+    /// <summary>One VIES check, asked again once when VIES has too many requests at the moment.</summary>
+    private static async Task<ViesResult> CheckAsync(ViesClient vies, string country, string number)
+    {
+        var r = await vies.CheckAsync(country, number);
+        if (r.Error?.Contains("MAX_CONCURRENT", StringComparison.Ordinal) == true)
+        {
+            await Task.Delay(2000);
+            r = await vies.CheckAsync(country, number);
+        }
+        return r;
     }
 
     private static string Describe(ViesOutcome outcome, ViesResult r, RegistryEntry e) => outcome switch
@@ -552,8 +661,266 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
         ViesOutcome.Differs => Loc.Format("Reg_ViesDiffers", r.Parsed?.City is { Length: > 0 } city ? city : r.Country),
         ViesOutcome.NoAddress => Loc.Get("Reg_ViesNoAddress"),
         ViesOutcome.Invalid => Loc.Get("Reg_ViesInvalid"),
+        ViesOutcome.NotVatRegistered => Loc.Get("Reg_ViesNotRegistered"),
         _ => Loc.Format("Reg_ViesFailed", Loc.Pick(ViesClient.Describe(r.Error).Bg, ViesClient.Describe(r.Error).En)),
     };
+
+    // ------------------------------------------------------------------ AI, for what VIES cannot fill
+
+    /// <summary>
+    /// Step 2: the workbook for an AI assistant with the selected rows (all shown when none is selected). Those VIES has
+    /// never been asked about are offered to VIES first — free, and the official data — so that the assistant gets only
+    /// the rest; natural persons are left out, and the file holds no client name.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportAiAsync(IList? selected)
+    {
+        var client = ClientState.Current.Client;
+        if (client is null || IsBusy || !Guard()) return;
+        var rows = SelectedOrShown(selected);
+        if (rows.Count == 0)
+        {
+            Notifier.Info(Loc.Get("RegAi_ExportNone"), Loc.Get("RegAi_ExportNoneText"));
+            return;
+        }
+        var db = ClientState.Current.Db;
+        var notAsked = EntriesOf(rows.Select(r => r.P), db.Registry())
+            .Where(e => e.CheckedUtc == default && ViesLookup.Target(e) is not null && !PartyIdentity.Of(e).IsPerson)
+            .ToList();
+        if (notAsked.Count > 0)
+        {
+            var choice = await AskViesFirstAsync(notAsked.Count);
+            if (choice is null) return;
+            if (choice == true)
+            {
+                var ids = rows.Select(r => r.P.Id).ToHashSet();
+                var report = await RunViesAsync(notAsked);
+                Changed();
+                await SaMappingsViewModel.ShowReportAsync(Loc.Get("Reg_ViesReport"), report);
+                // What VIES filled has left the list: the rest goes to the AI.
+                rows = ToFill.Where(r => ids.Contains(r.P.Id)).ToList();
+                if (rows.Count == 0)
+                {
+                    Notifier.Success(Loc.Get("RegAi_AllByVies"), Loc.Get("RegAi_AllByViesText"));
+                    return;
+                }
+            }
+        }
+
+        var keys = db.PartyKeys(client.Id);
+        var accounts = db.Accounts(client.Id);
+        var parties = rows.Select(r => r.P).ToList();
+        var selection = PartyAiWorkbook.Select(parties, keys, accounts);
+        if (selection.Parties.Count == 0)
+        {
+            Notifier.Info(Loc.Get("RegAi_OnlyPersons"), Loc.Format("RegAi_OnlyPersonsText", selection.Persons));
+            return;
+        }
+        var path = Shell.SaveFile(Shell.ExcelFilter, PartyAiWorkbook.FileName(DateTime.Now), Loc.Get("RegAi_Export"), client.Options.LastFolder);
+        if (path is null) return;
+        try
+        {
+            var written = await Task.Run(() => PartyAiWorkbook.Export(path, parties, keys, accounts, ReferenceData.Current));
+            Notifier.Success(Loc.Get("RegAi_Exported"), Loc.Format("RegAi_ExportedText", written.Parties.Count, written.Persons, Path.GetFileName(path)));
+            Shell.ShowInFolder(path);
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
+    /// <summary>VIES first (true), straight to the AI (false), or neither (null).</summary>
+    private static async Task<bool?> AskViesFirstAsync(int count)
+    {
+        var box = new MessageBox
+        {
+            Title = Loc.Get("RegAi_ViesFirstTitle"),
+            Content = new System.Windows.Controls.TextBlock
+            {
+                Text = Loc.Format("RegAi_ViesFirstText", count), TextWrapping = System.Windows.TextWrapping.Wrap, MaxWidth = 540,
+            },
+            PrimaryButtonText = Loc.Get("RegAi_ViesFirst"),
+            SecondaryButtonText = Loc.Get("RegAi_SkipVies"),
+            CloseButtonText = Loc.Get("Common_Cancel"),
+        };
+        return await box.ShowDialogAsync() switch
+        {
+            MessageBoxResult.Primary => true,
+            MessageBoxResult.Secondary => false,
+            _ => null,
+        };
+    }
+
+    /// <summary>Step 3: the prompts for the assistant, the parties' ones (built in and the user's own).</summary>
+    [RelayCommand]
+    private async Task ShowAiTemplatesAsync() => await AiTemplatesDialog.ShowAsync(AiTemplates.Parties);
+
+    /// <summary>
+    /// Step 4: the AI's answers put into the list for review — the rows of high and medium certainty fill the parties'
+    /// empty fields, the others are shown with the AI's question — then, if the user agrees, the VAT numbers the AI found
+    /// checked in VIES. Nothing is stored until the user saves.
+    /// </summary>
+    [RelayCommand]
+    private async Task ImportAiAsync()
+    {
+        var client = ClientState.Current.Client;
+        if (client is null || IsBusy) return;
+        var path = Shell.PickFile(Shell.ExcelFilter, Loc.Get("RegAi_ImportTitle"), client.Options.LastFolder);
+        if (path is null) return;
+        var (text, newVat) = await ApplyAiFileAsync(path);
+        await SaMappingsViewModel.ShowReportAsync(Loc.Get("RegAi_ImportResult"), text);
+        if (newVat.Count == 0) return;
+        if (!await SaMappingsViewModel.ConfirmAsync(Loc.Get("RegAi_ViesCheckTitle"), Loc.Format("RegAi_ViesCheckText", newVat.Count), Loc.Get("Reg_ViesSend"))) return;
+        var report = await VerifyAiVatAsync(newVat);
+        await SaMappingsViewModel.ShowReportAsync(Loc.Get("Reg_ViesReport"), report);
+    }
+
+    /// <summary>
+    /// Applies the AI's answers to the list (see <see cref="ImportAiAsync"/>); returns the report and the rows that got an
+    /// EU VAT number from the AI.
+    /// </summary>
+    internal async Task<(string Text, List<FillRow> NewVat)> ApplyAiFileAsync(string path)
+    {
+        if (FillView is IEditableCollectionView edit && edit.IsEditingItem) edit.CommitEdit();
+        var newVat = new List<FillRow>();
+        AiPartiesResult result;
+        try
+        {
+            result = await Task.Run(() => PartyAiWorkbook.Read(path, ReferenceData.Current));
+        }
+        catch (Exception ex)
+        {
+            return ($"{Path.GetFileName(path)}: {(ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message)}", newVat);
+        }
+        var byId = ToFill.ToDictionary(r => r.P.Id);
+        int applied = 0, changed = 0, undecided = 0, unanswered = 0;
+        var notFound = new List<AiPartyRow>();
+        foreach (var a in result.Rows)
+        {
+            if (!byId.TryGetValue(a.PartyId, out var row))
+            {
+                notFound.Add(a);
+                continue;
+            }
+            var outcome = PartyAiWorkbook.Apply(row.P, a, result.Issues);
+            // A row the assistant has not come to yet (and nobody changed): counted apart and left unmarked.
+            if (!outcome.Changed && !a.Answered)
+            {
+                unanswered++;
+                continue;
+            }
+            if (outcome.Changed) changed++;
+            if (a.Apply && !outcome.OtherCompany) applied++;
+            else undecided++;
+            if (outcome.Filled.Contains("vat") && ViesClient.Split(row.P.Vat) is not null) newVat.Add(row);
+            _ai[row.P.Id] = (a, outcome, null);
+            row.SetAi(a, outcome, null);
+        }
+        _aiClient = ClientState.Current.Client?.Id;
+        if (changed > 0) HasChanges = true;
+        HasAiNotes = ToFill.Any(r => r.HasAi);
+        if (HasAiNotes)
+        {
+            FillSearch = "";
+            OnlyThisMonth = false;
+            FillFromAi = true;
+        }
+        Refresh(FillView);
+
+        var text = new StringBuilder();
+        text.AppendLine(Loc.Format("RegAi_ImportCounts", Path.GetFileName(path), result.Rows.Count, applied, changed, undecided, unanswered, notFound.Count));
+        foreach (var i in result.Issues.OrderBy(i => i.Severity).Take(80))
+            text.AppendLine($"   {(i.Severity == Severity.Error ? "✖" : i.Severity == Severity.Warning ? "⚠" : "ℹ")} {i.Location}  {i.Message(Loc.Instance.IsBulgarian)}");
+        if (result.Issues.Count > 80) text.AppendLine($"   … (+{result.Issues.Count - 80})");
+        foreach (var a in notFound.Take(20)) text.AppendLine("   ⚠ " + Loc.Format("RegAi_NotFound", a.PartyId, a.Name));
+        if (notFound.Count > 20) text.AppendLine($"   … (+{notFound.Count - 20})");
+        text.AppendLine().AppendLine(Loc.Get("RegAi_ImportNext"));
+        return (text.ToString(), newVat);
+    }
+
+    /// <summary>
+    /// Checks in VIES the VAT numbers the AI found. A number VIES does not know means the AI took the wrong company: its
+    /// answer for that party is undone. A valid one is noted with the name VIES gives (and a warning when that name has
+    /// nothing in common with the AI's), and VIES's address fills what is still empty; a city that differs is only noted.
+    /// </summary>
+    private async Task<string> VerifyAiVatAsync(IReadOnlyList<FillRow> rows)
+    {
+        IsBusy = true;
+        var report = new StringBuilder();
+        try
+        {
+            using var vies = new ViesClient();
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                BusyText = Loc.Format("Reg_ViesBusy", i + 1, rows.Count);
+                if (ViesClient.Split(row.P.Vat) is not { } target) continue;
+                var r = await CheckAsync(vies, target.Country, target.Number);
+                var line = ViesVerdict(row, r);
+                if (_ai.TryGetValue(row.P.Id, out var state))
+                {
+                    _ai[row.P.Id] = (state.Row, state.Applied, line);
+                    row.SetAi(state.Row, state.Applied, line);
+                }
+                report.AppendLine($"{row.P.Name} ({target.Country}{target.Number}): {line}");
+                if (i < rows.Count - 1) await Task.Delay(400);
+            }
+        }
+        catch (Exception ex)
+        {
+            App.Log(ex);
+            report.AppendLine(ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            BusyText = null;
+        }
+        Refresh(FillView);
+        return report.ToString();
+    }
+
+    /// <summary>What VIES's answer does to a party the AI filled in, and the words for its row.</summary>
+    private string ViesVerdict(FillRow row, ViesResult r)
+    {
+        if (!r.Answered) return Loc.Format("Reg_ViesFailed", Loc.Pick(ViesClient.Describe(r.Error).Bg, ViesClient.Describe(r.Error).En));
+        var p = row.P;
+        if (!r.Valid)
+        {
+            if (_ai.TryGetValue(p.Id, out var state)) PartyAiWorkbook.Undo(p, state.Applied);
+            return Loc.Get("RegAi_ViesUndone");
+        }
+        var words = new List<string> { r.Name.Length > 0 ? Loc.Format("RegAi_ViesValid", r.Name) : Loc.Get("RegAi_ViesValidNoName") };
+        var official = row.AiProposal?.OfficialName ?? "";
+        if (r.Name.Length > 0 && !PartyAiWorkbook.SameCompanyName(r.Name, official, p.Name)) words.Add(Loc.Get("RegAi_ViesOtherName"));
+        if (r.Parsed is not { City.Length: > 0 } a) return string.Join(" · ", words);
+        var q = TestValues.Has(p) ? TestValues.Real(p) : p.Copy();
+        if (q.Country.Trim().Length > 0 && !string.Equals(q.Country.Trim(), r.Country, StringComparison.OrdinalIgnoreCase)) return string.Join(" · ", words);
+        if (q.City.Trim().Length > 0 && !PartyAiWorkbook.SameCity(q.City, a.City))
+        {
+            words.Add(Loc.Format("RegAi_ViesOtherCity", a.City));
+            return string.Join(" · ", words);
+        }
+        var filled = false;
+        void Fill(string current, string value, Action<string> set)
+        {
+            if (current.Trim().Length > 0 || value.Length == 0) return;
+            set(value);
+            filled = true;
+        }
+        Fill(q.Country, r.Country, v => q.Country = v);
+        Fill(q.City, a.City, v => q.City = v);
+        Fill(q.Street, a.Street, v => q.Street = v);
+        Fill(q.PostalCode, a.PostalCode, v => q.PostalCode = v);
+        if (filled)
+        {
+            TestValues.Merge(p, q);
+            HasChanges = true;
+            words.Add(Loc.Format("RegAi_ViesAddress", string.Join(", ", new[] { a.City, a.PostalCode, a.Street }.Where(x => x.Length > 0))));
+        }
+        return string.Join(" · ", words);
+    }
 
     // ------------------------------------------------------------------ register
 

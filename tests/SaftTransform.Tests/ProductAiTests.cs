@@ -280,9 +280,10 @@ public class ProductAiTests
     [Fact]
     public void The_built_in_templates_are_complete_and_name_the_workbook_as_it_is()
     {
-        var all = AiTemplates.BuiltIn;
+        var all = AiTemplates.BuiltIn.Where(t => t.Category == AiTemplates.Products).ToList();
         Assert.Equal(new[] { "kn-osnoven", "kn-magazin", "kn-smetka", "kn-proverka" }, all.Select(t => t.Id));
-        Assert.Equal(all.Count, all.Select(t => t.Skill).Distinct().Count());
+        // Every built-in template, of any category, has a skill name of its own.
+        Assert.Equal(AiTemplates.BuiltIn.Count, AiTemplates.BuiltIn.Select(t => t.Skill).Distinct().Count());
         foreach (var t in all)
         {
             Assert.True(t.BuiltIn);
@@ -305,7 +306,8 @@ public class ProductAiTests
     [Fact]
     public void Every_code_and_unit_the_templates_name_is_in_the_nra_lists()
     {
-        var text = AiTemplates.CommonRules + string.Concat(AiTemplates.BuiltIn.Select(t => t.Body)) + string.Concat(ProductAiWorkbook.GuideLines);
+        var text = AiTemplates.CommonRules + string.Concat(AiTemplates.BuiltIn.Where(t => t.Category == AiTemplates.Products).Select(t => t.Body)) +
+                   string.Concat(ProductAiWorkbook.GuideLines);
         var codes = Regex.Matches(text, @"(?<![\d])\d{8}(?![\d])").Select(m => m.Value).Distinct().ToList();
         Assert.Contains("22030001", codes);
         Assert.All(codes.Where(c => c != ProductNeeds.ServiceCn), c => Assert.True(R.Contains(ListNames.CnCodes, c), c));

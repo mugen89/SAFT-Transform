@@ -734,8 +734,8 @@ public static class Strings
             "Вграденият шаблон не се променя: „Дублирай“ прави Ваше копие за редакция.",
             "A built-in template cannot be changed: 'Duplicate' makes your own copy to edit."),
         ["SaAi_OwnHint"] = (
-            "{{ОБЩИ ПРАВИЛА}} в текста се заменя с общите правила (файлът, кодовете, сигурността, записът).",
-            "{{ОБЩИ ПРАВИЛА}} in the text is replaced by the common rules (the workbook, the codes, certainty, saving)."),
+            "{{ОБЩИ ПРАВИЛА}} в текста се заменя с общите правила (файлът, как се търси, сигурността, записът).",
+            "{{ОБЩИ ПРАВИЛА}} in the text is replaced by the common rules (the workbook, how to search, certainty, saving)."),
         ["SaAi_InBulgarian"] = ("", "The texts are in Bulgarian, like the product names and the accountants' answers."),
         ["SaAi_Copy"] = ("Копирай текста", "Copy the text"),
         ["SaAi_Copied"] = (
@@ -758,6 +758,74 @@ public static class Strings
         ["SaAi_OpenClaude"] = ("Отвори Claude", "Open Claude"),
         ["SaAi_OpenChatGpt"] = ("Отвори ChatGPT", "Open ChatGPT"),
         ["SaAi_Folder"] = ("Вашите шаблони: {0}", "Your templates: {0}"),
+        ["RegAi_Row"] = ("Попълване от VIES и с AI:", "Fill in from VIES and with AI:"),
+        ["RegAi_RowTip"] = (
+            "Първо VIES — безплатно и по официалните данни — за контрагентите с ДДС номер от ЕС или ЕИК на българска фирма; после AI асистент (Claude, ChatGPT) търси в интернет останалите и казва колко е сигурен. Вие преглеждате и записвате. Физически лица не се изпращат никъде.",
+            "VIES first — free, and the official data — for the parties with an EU VAT number or the EIK of a Bulgarian company; then an AI assistant (Claude, ChatGPT) searches the web for the rest and says how sure it is. You review and save. Natural persons are not sent anywhere."),
+        ["RegAi_Vies"] = ("1. Провери във VIES", "1. Look up in VIES"),
+        ["RegAi_Export"] = ("2. Експорт за AI", "2. Export for AI"),
+        ["RegAi_ExportTip"] = (
+            "Excel файл с избраните контрагенти (или всички показани) за AI асистент — без името на клиента, без суми и без физически лица. Тези, които VIES още не е проверявал, първо се предлагат на VIES.",
+            "An Excel workbook with the selected parties (or all shown) for an AI assistant — without the client's name, amounts or natural persons. Those VIES has not been asked about yet are offered to VIES first."),
+        ["RegAi_Templates"] = ("3. Шаблони за AI", "3. AI templates"),
+        ["RegAi_TemplatesTip"] = (
+            "Готови указания (промпт) за Claude или ChatGPT и умения за Claude: как да търси фирмите в официалните регистри и как да оценява сигурността си.",
+            "Ready-made instructions (prompts) for Claude or ChatGPT and skills for Claude: how to look the companies up in the official registers and how to rate its certainty."),
+        ["RegAi_Import"] = ("4. Импорт от AI", "4. Import from AI"),
+        ["RegAi_ImportTip"] = (
+            "Зарежда попълнения файл в списъка за преглед: редовете с висока и средна сигурност попълват само празните полета, а за тези с ниска решавате Вие. После предлага проверка във VIES на ДДС номерата, които AI е намерил. Нищо не се записва, докато не натиснете „Запиши“.",
+            "Loads the filled-in workbook into the list for review: rows of high and medium certainty fill the empty fields only, and you decide those of low certainty. Then it offers to check in VIES the VAT numbers the AI found. Nothing is saved until you press 'Save'."),
+        ["RegAi_ExportNone"] = ("Няма контрагенти за експорт", "No parties to export"),
+        ["RegAi_ExportNoneText"] = (
+            "Списъкът не показва контрагенти. Изчистете търсенето или махнете отметките над таблицата.",
+            "The list shows no parties. Clear the search or untick the boxes above the table."),
+        ["RegAi_ViesFirstTitle"] = ("Първо VIES?", "VIES first?"),
+        ["RegAi_ViesFirstText"] = (
+            "{0} от контрагентите имат ДДС номер от ЕС или ЕИК на българска фирма, които VIES — безплатната система на Европейската комисия — още не е проверявала. VIES дава официалните данни, затова е добре първо тя: към AI ще отидат само контрагентите, които VIES не попълни. При проверката номерата се изпращат до VIES (ec.europa.eu); номерата на физически лица — не.",
+            "{0} of the parties have an EU VAT number or the EIK of a Bulgarian company that VIES — the European Commission's free system — has not checked yet. VIES gives the official data, so it is best to ask it first: only the parties VIES does not fill in go to the AI. The check sends the numbers to VIES (ec.europa.eu); those of natural persons are not sent."),
+        ["RegAi_ViesFirst"] = ("Първо VIES", "VIES first"),
+        ["RegAi_SkipVies"] = ("Без VIES — всички за AI", "No VIES — all to the AI"),
+        ["RegAi_AllByVies"] = ("VIES попълни всички", "VIES filled in all of them"),
+        ["RegAi_AllByViesText"] = ("Всички избрани контрагенти получиха адрес от VIES — за AI не остана нищо.", "All the parties chosen got an address from VIES — nothing is left for the AI."),
+        ["RegAi_OnlyPersons"] = ("Няма какво да се изпрати", "Nothing to send"),
+        ["RegAi_OnlyPersonsText"] = (
+            "{0} контрагента изглеждат като физически лица: те не се изпращат към AI. Попълнете ги ръчно.",
+            "{0} parties look like natural persons: they are not sent to the AI. Fill them in by hand."),
+        ["RegAi_Exported"] = ("Файлът за AI е създаден", "Workbook for AI created"),
+        ["RegAi_ExportedText"] = (
+            "{0} контрагента · {1} физически лица не са включени · {2}. Следва „3. Шаблони за AI“: копирайте указанията и ги дайте на Claude или ChatGPT заедно с файла (нужно е търсене в интернет).",
+            "{0} parties · {1} natural persons left out · {2}. Next, '3. AI templates': copy the instructions and give them to Claude or ChatGPT with the workbook (web search is needed)."),
+        ["RegAi_ImportTitle"] = ("Изберете файла „Контрагенти за AI“, попълнен от AI", "Choose the 'Контрагенти за AI' workbook filled in by the AI"),
+        ["RegAi_ImportResult"] = ("Импорт от AI", "Import from AI"),
+        ["RegAi_ImportCounts"] = (
+            "{0}: {1} реда · приложени {2} (променени {3}) · за Ваше решение {4} · без отговор от AI {5} · не са в списъка {6}.",
+            "{0}: {1} rows · applied {2} (changed {3}) · for your decision {4} · not answered by the AI {5} · not in the list {6}."),
+        ["RegAi_NotFound"] = (
+            "№ {0} „{1}“ не е в списъка за попълване (вече има адрес или е на друг клиент) — пропуснат.",
+            "ID {0} '{1}' is not in the list to fill in (it has an address now, or belongs to another client) — skipped."),
+        ["RegAi_ImportNext"] = (
+            "Прегледайте редовете (отметка „Само от AI“): сравнете официалното име в колоната „AI“ с името в счетоводството — така се вижда дали AI е намерил правилната фирма. После натиснете „Запиши“. Редовете с ниска сигурност не са променени: въпросът на AI е в колоната „AI“.",
+            "Review the rows ('Only from AI' ticked): compare the official name in the 'AI' column with the name in the books — it shows whether the AI found the right company. Then press 'Save'. Rows of low certainty were not changed: the AI's question is in the 'AI' column."),
+        ["RegAi_ViesCheckTitle"] = ("Проверка във VIES на номерата от AI", "VIES check of the AI's numbers"),
+        ["RegAi_ViesCheckText"] = (
+            "AI посочи ДДС номер от ЕС на {0} контрагента. Да ги проверя ли във VIES? Валиден номер потвърждава фирмата (с името, което VIES дава); невалиден означава, че AI е сбъркал — тогава предложението му за този контрагент се отменя. Номерата се изпращат до VIES (ec.europa.eu).",
+            "The AI gave an EU VAT number for {0} parties. Check them in VIES? A valid number confirms the company (with the name VIES gives); an invalid one means the AI got it wrong — its proposal for that party is then undone. The numbers are sent to VIES (ec.europa.eu)."),
+        ["RegAi_ViesValid"] = ("VIES ✓ {0}", "VIES ✓ {0}"),
+        ["RegAi_ViesValidNoName"] = ("VIES ✓ валиден номер", "VIES ✓ valid number"),
+        ["RegAi_ViesOtherName"] = ("името във VIES не прилича на намереното — проверете", "the name in VIES does not resemble the one found — check it"),
+        ["RegAi_ViesOtherCity"] = ("VIES дава друго място: {0} — проверете", "VIES gives another place: {0} — check it"),
+        ["RegAi_ViesAddress"] = ("от VIES: {0}", "from VIES: {0}"),
+        ["RegAi_ViesUndone"] = ("VIES: невалиден номер — предложението на AI е отменено", "VIES: not a valid number — the AI's proposal was undone"),
+        ["RegAi_OtherCompany"] = ("друга фирма — нищо не е приложено", "another company — nothing applied"),
+        ["RegAi_Official"] = ("официално: {0}", "official: {0}"),
+        ["RegAi_Differs"] = ("в програмата е друго: {0}", "the program has otherwise: {0}"),
+        ["RegAi_GalleryTitle"] = ("Шаблони за AI — контрагенти", "AI templates — parties"),
+        ["RegAi_GallerySteps"] = (
+            "1. „Провери във VIES“ попълва каквото може по официалните данни.  2. „Експорт за AI“ създава файла с останалите.  3. Отворете Claude или ChatGPT с включено търсене в интернет, прикачете файла и поставете текста на шаблона (в Claude — и като умение).  4. „Импорт от AI“: прегледайте предложенията и запишете.",
+            "1. 'Look up in VIES' fills in what it can from the official data.  2. 'Export for AI' creates the workbook with the rest.  3. Open Claude or ChatGPT with web search on, attach the workbook and paste the template's text (in Claude, also as a skill).  4. 'Import from AI': review the proposals and save."),
+        ["RegAi_SkillSaved"] = (
+            "Умението е записано: {0}. Качете го веднъж в Claude (claude.ai › Customize › Skills) и го включете; трябва да са включени търсенето в интернет и изпълнението на код. После е достатъчно да прикачите файла и да напишете „Попълни данните на контрагентите“.",
+            "The skill is saved: {0}. Upload it once in Claude (claude.ai › Customize › Skills) and turn it on; web search and code execution must be on. After that, attach the workbook and write 'Попълни данните на контрагентите'."),
         ["SaMap_AccountsSummary"] = ("{0} сметки · {1} непотвърдени · {2} без сметка на НАП", "{0} accounts · {1} not confirmed · {2} without NRA account"),
         ["SaMap_PartiesSummary"] = (
             "{0} контрагенти · {1} без населено място или държава · {2} без ЕИК/ДДС номер",
@@ -1034,17 +1102,17 @@ public static class Strings
         ["Reg_FilledText"] = ("{0} реда — проверете ги и запишете.", "{0} rows — check them and save."),
         ["Reg_Vies"] = ("Провери във VIES", "Look up in VIES"),
         ["Reg_ViesTip"] = (
-            "Проверява ДДС номерата от ЕС на избраните редове в системата VIES на Европейската комисия и взема адреса, когато държавата го дава",
-            "Checks the EU VAT numbers of the selected rows in the European Commission's VIES system and takes the address when the country discloses it"),
+            "Проверява в системата VIES на Европейската комисия ДДС номерата от ЕС на избраните редове (в „За попълване“ — на всички показани, ако няма избрани), а на българските фирми само с ЕИК — „BG“ + ЕИК, и взема адреса, когато държавата го дава. Безплатно и по официалните данни.",
+            "Checks in the European Commission's VIES system the EU VAT numbers of the selected rows (in 'To fill in', of all shown when none is selected), and for Bulgarian companies with only an EIK, 'BG' + the EIK, and takes the address when the country discloses it. Free, and the official data."),
         ["Reg_ViesTitle"] = ("Проверка във VIES", "VIES check"),
         ["Reg_ViesConfirm"] = (
-            "{0} ДДС номера ще бъдат изпратени за проверка до VIES (Европейската комисия). Номерата на физически лица не се изпращат, а номер, проверен през последните 24 часа, не се проверява отново.",
-            "{0} VAT numbers will be sent to VIES (European Commission) for checking. Numbers of natural persons are not sent, and a number checked in the last 24 hours is not checked again."),
+            "{0} номера ще бъдат изпратени за проверка до VIES (Европейската комисия): ДДС номерата от ЕС, а за българските фирми само с ЕИК — „BG“ + ЕИК. Номерата на физически лица не се изпращат, а номер, проверен през последните 24 часа, не се проверява отново.",
+            "{0} numbers will be sent to VIES (European Commission) for checking: the EU VAT numbers, and for Bulgarian companies with only an EIK, 'BG' + the EIK. Numbers of natural persons are not sent, and a number checked in the last 24 hours is not checked again."),
         ["Reg_ViesSend"] = ("Изпрати", "Send"),
         ["Reg_ViesNone"] = ("Няма какво да се провери", "Nothing to check"),
         ["Reg_ViesNoneText"] = (
-            "Избраните редове нямат ДДС номер от ЕС или са проверени през последните 24 часа.",
-            "The selected rows have no EU VAT number or were checked in the last 24 hours."),
+            "Редовете нямат ДДС номер от ЕС или ЕИК на българска фирма, или са проверени през последните 24 часа.",
+            "The rows have no EU VAT number or EIK of a Bulgarian company, or were checked in the last 24 hours."),
         ["Reg_ViesBusy"] = ("VIES: {0} от {1}…", "VIES: {0} of {1}…"),
         ["Reg_ViesReport"] = ("Резултат от VIES", "VIES result"),
         ["Reg_ViesFilled"] = ("адресът е взет: {0}", "address taken: {0}"),
@@ -1052,6 +1120,7 @@ public static class Strings
         ["Reg_ViesDiffers"] = ("VIES дава друго място ({0}) — вижте бележките", "VIES gives another place ({0}) — see the notes"),
         ["Reg_ViesNoAddress"] = ("валиден, без адрес (държавата не го дава)", "valid, no address (the country does not disclose it)"),
         ["Reg_ViesInvalid"] = ("невалиден ДДС номер", "not a valid VAT number"),
+        ["Reg_ViesNotRegistered"] = ("не е регистрирана по ДДС — VIES няма данни, остава за AI", "not registered for VAT — VIES has no data; left for the AI"),
         ["Reg_ViesFailed"] = ("не е проверен: {0}", "not checked: {0}"),
         ["Reg_ViesUpdated"] = ("{0} контрагента при клиентите получиха адреса.", "{0} client parties took the address."),
         ["Reg_TestTools"] = ("Само за проба", "For trying out only"),

@@ -537,6 +537,16 @@ them out to Excel and back (*Mapping › Export/Import*, *Monthly file › Workb
 | Products ("Продукти") | Product code · Default account · Account name · Description · Goods/Services · CN code · Unit · Group · Delete (Y) | Keyed by code (case ignored); "0" is not a product. The export suggests one row per account that needs a product: code = account, description = account name, 01 for 702/30x, else 02. |
 | Invoice lines ("Редове") | Ledger (S/P) · Number · Date · Type · Party · Line · Account · Product code · Description · Quantity · Unit · Unit price · Amount · Tax code | Exported from the month's build (one row per line). Amount = quantity × price when it is empty. Each imported document replaces the stored lines of that document. Lines are renumbered when numbers are missing or repeated. A tax code missing from the nomenclature is not taken (`WB-INV-TAX`): the line keeps its other data and gets its ledger column's code. Quantity × price is compared with the amount in absolute values (`WB-INV-QxP`), so a credit note may be written as −1 × 200 = −200 or 1 × 200 = −200. |
 
+The "Контрагенти за AI" workbook (`PartyAiWorkbook`, *Counterparty register › To fill in › Export for AI*) is not
+imported here: `ClientWorkbooks.Import` refuses it and says where it belongs. It holds the parties VIES did not fill
+in, natural persons left out (EGN/LNC, a sub-account of an NRA 42… account, or a name that reads as a person's with
+no company number). Columns: ID · Name in the books · Role · then, for the assistant, Registration · VAT · Country ·
+City · Street · Postal code · Official name · Certainty · Source · Note · Other candidates. Reading it back
+(`Read`/`Apply`, `WB-AIP-*`): numbers are normalised (BG + EIK, GR → EL, the country from the VAT prefix), EIKs and
+VAT numbers are checked (an EGN is never taken), and only empty fields are filled, for high or medium certainty; a
+country that differs keeps the city and address, a city that differs keeps the street and postal code, and numbers
+of another company change nothing. Test values count as empty.
+
 ### 9.1 Invoice lines in the program (`InvoiceLineEdits`)
 
 *Monthly file › Invoice lines* is the program's counterpart of the invoice lines workbook. It lists the month's lines
@@ -736,6 +746,21 @@ are fixed with data.
 | `WB-AI-LOW` | Warning |  | Product …: low certainty — not applied, you decide.… |
 | `WB-AI-SHEET` | Error |  | '…' has no sheet with the columns 'Код на продукта' and 'Сигурност' — it is not the 'Продукти за AI' workbook exported by the program. |
 | `WB-AI-UOM` | Warning |  | Product …: unit '…' is not in the NRA's list — not applied. |
+| `WB-AIP-CERT` | Warning |  | …: certainty '…' is not 'Висока', 'Средна' or 'Ниска' — taken as low. |
+| `WB-AIP-COUNTRY` | Warning |  | …: country '…' is not an ISO 3166 code (BG, DE, IE …) — ignored. |
+| `WB-AIP-CTRYVAT` | Info |  | …: the country is …, but the VAT number is from … — check it (possible when the company is VAT-registered in another country too). |
+| `WB-AIP-DIFF` | Warning |  | … — the AI proposes '…', the program has '…'; not changed. |
+| `WB-AIP-DUP` | Error |  | ID … is repeated — the first row is used. |
+| `WB-AIP-EIK` | Warning |  | …: EIK '…' — 9 or 13 digits with a valid check digit; ignored. |
+| `WB-AIP-EIKVAT` | Warning |  | …: EIK '…' and VAT number '…' do not match — ignored. |
+| `WB-AIP-ID` | Error |  | Row without the party's ID — skipped. — or — ID '…' is not a party's ID — the row was skipped. |
+| `WB-AIP-LOW` | Warning |  | …: low certainty — not applied, you decide.… |
+| `WB-AIP-NAME` | Info |  | …: the workbook names it '…' — the row was applied by ID …. |
+| `WB-AIP-OTHER` | Warning |  | …: the AI names another company, while the program has … — nothing was applied; check it. |
+| `WB-AIP-PERSON` | Warning |  | …: VAT number '…' is a natural person's (EGN/LNC) — ignored. — or — …: '…' is a natural person's EGN or LNC — ignored. |
+| `WB-AIP-POSTAL` | Warning |  | …: postal code '…' — in Bulgaria it has 4 digits; ignored. |
+| `WB-AIP-SHEET` | Error |  | '…' has no sheet with the columns '№', 'Име в счетоводството' and 'Сигурност' — it is not the 'Контрагенти за AI' workbook exported by the program. |
+| `WB-AIP-VAT` | Warning |  | …: VAT number '…' — the country prefix and the number (BG + EIK, DE123456789 …); ignored. |
 | `WB-INV-AMOUNT` | Error |  | No. …: the line has no amount (nor quantity × price) — skipped. |
 | `WB-INV-DOC` | Error |  | Row without ledger (S/P), document number or date — skipped. |
 | `WB-INV-QxP` | Warning |  | No. …, line …: quantity × price = …, but the amount is …. |
@@ -764,7 +789,7 @@ are fixed with data.
 | `INV-EDIT-QxP` | Warning |  | No. …, line …: quantity × price = …, but the amount is …. |
 | `INV-EDIT-UOM` | Error |  | No. …, line …: unit '…' is not in the nomenclature — not taken. |
 
-<!-- 158 codes -->
+<!-- 173 codes -->
 
 ### Not confirmed (`SA-Q…`)
 
