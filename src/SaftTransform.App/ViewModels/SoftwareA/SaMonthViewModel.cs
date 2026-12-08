@@ -337,7 +337,7 @@ public sealed partial class SaMonthViewModel : ObservableObject
                 return;
             case FixPlace.Product:
                 if (Page<SaMappingsPage>() is { } products && products.ViewModel.RevealProduct(target.ProductCode, target.Account, target.All) is { } product)
-                    products.ShowProduct(product, target.Field);
+                    products.ShowProduct(product, target.All ? SaMappingsViewModel.FirstMissing(product) : target.Field);
                 Navigator.Go(typeof(SaMappingsPage));
                 return;
             case FixPlace.InvoiceLine:
@@ -480,6 +480,8 @@ public sealed partial class SaMonthViewModel : ObservableObject
         if (client is null || set is null || SelectedMonth is not { } month || IsBusy || !SetIsForClient) return;
         // Lines edited and not saved yet go into this build.
         if (Lines.HasChanges && !await Lines.SaveChangesAsync(rebuild: false)) return;
+        // So do the mapping's (the products added, say), if the user wants them.
+        if (!await SaveMappingFirstAsync()) return;
         IsBusy = true;
         try
         {
@@ -498,6 +500,29 @@ public sealed partial class SaMonthViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Changes in the mapping that are not saved (products added, say) would not be in the build: they are saved first, or
+    /// left out, as the user chooses. False: the build is cancelled.
+    /// </summary>
+    private static async Task<bool> SaveMappingFirstAsync()
+    {
+        var w = System.Windows.Application.Current.MainWindow as MainWindow;
+        if (w?.Pages.GetService(typeof(SaMappingsPage)) is not SaMappingsPage { ViewModel.HasChanges: true } page) return true;
+        var box = new MessageBox
+        {
+            Title = Loc.Get("SaMonth_MappingUnsaved"),
+            Content = new System.Windows.Controls.TextBlock { Text = Loc.Get("SaMonth_MappingUnsavedText"), TextWrapping = System.Windows.TextWrapping.Wrap, MaxWidth = 520 },
+            PrimaryButtonText = Loc.Get("SaMonth_SaveAndBuild"),
+            SecondaryButtonText = Loc.Get("SaMonth_BuildWithout"),
+            CloseButtonText = Loc.Get("Common_Cancel"),
+        };
+        var answer = await box.ShowDialogAsync();
+        if (answer == MessageBoxResult.Secondary) return true;
+        if (answer != MessageBoxResult.Primary) return false;
+        await page.ViewModel.SaveCommand.ExecuteAsync(null);
+        return !page.ViewModel.HasChanges;
     }
 
     private string OutputFolder()

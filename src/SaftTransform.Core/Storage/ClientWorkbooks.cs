@@ -514,27 +514,11 @@ public static class ClientWorkbooks
 
     /// <summary>
     /// A default product for each account that needs one (lines posted to it have no product) and has none: the code is
-    /// the account, the description its name, goods (702, 30x) or services (other 70x) guessed from the account.
+    /// the account, the description its name, goods or services by its NRA account, and for services the CN code and
+    /// unit (<see cref="ProductNeeds.ForMonth"/>).
     /// </summary>
-    public static List<ProductMap> NewProducts(IEnumerable<string> needed, IReadOnlyCollection<ProductMap> products, IReadOnlyCollection<AccountMap> accounts)
-    {
-        var names = accounts.GroupBy(a => a.Account, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Name, StringComparer.Ordinal);
-        var codes = products.Select(p => p.ProductCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var list = new List<ProductMap>();
-        foreach (var account in needed.Distinct(StringComparer.Ordinal).Where(a => a.Length > 0 && products.All(p => p.Account != a)).OrderBy(a => a, AccountComparer.Instance))
-        {
-            if (!codes.Add(account)) continue;
-            list.Add(new ProductMap
-            {
-                ProductCode = account,
-                Account = account,
-                Description = names.GetValueOrDefault(account) ?? "",
-                GoodsServices = account.StartsWith("702", StringComparison.Ordinal) || account.StartsWith("30", StringComparison.Ordinal) ? "01"
-                    : account.StartsWith("70", StringComparison.Ordinal) ? "02" : "",
-            });
-        }
-        return list;
-    }
+    public static List<ProductMap> NewProducts(IEnumerable<string> needed, IReadOnlyCollection<ProductMap> products, IReadOnlyCollection<AccountMap> accounts) =>
+        ProductNeeds.ForMonth(needed, null, products, accounts);
 
     /// <summary>
     /// The client's products and, for each of the <paramref name="needed"/> accounts without a default product, a

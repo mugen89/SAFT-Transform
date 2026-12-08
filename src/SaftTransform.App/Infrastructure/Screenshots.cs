@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -151,6 +152,17 @@ public static class Screenshots
         await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14a_sa_month_lines");
         month.ViewModel.SelectedTab = SaMonthViewModel.TabFindings;
 
+        // The products the month needs, all at once: added with their defaults, only those to fill in shown; then the CN
+        // code search. The proposals are dropped again (not saved): the monthly file stays as it was.
+        var product = mapping.ViewModel.PullNeeded();
+        Navigator.Go(typeof(SaMappingsPage));
+        if (product is not null) mapping.ShowProduct(product, SaMappingsViewModel.FirstMissing(product));
+        await Shot(w, typeof(SaMappingsPage), folder, $"{lang}_13b_sa_mapping_products");
+        await CnSearchShot(Path.Combine(folder, $"{lang}_13c_cn_search.png"));
+        mapping.ProductsGrid.CancelEdit(DataGridEditingUnit.Row);
+        mapping.ViewModel.Load();
+        mapping.ViewModel.SelectedTab = 0;
+
         // A double click on a finding: the form where it is fixed, at its row and field.
         var party = rows.FirstOrDefault(r => r.Code == "REQ" && r.Issue.Field == "City" && r.Issue.Row is null);
         if (party is not null && month.ViewModel.IssueList.Activate(party))
@@ -218,6 +230,19 @@ public static class Screenshots
         await Task.Delay(700);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Save(w.RootElement, Path.Combine(folder, name + ".png"));
+    }
+
+    /// <summary>The CN code search (a dialog: rendered on its own), with a word typed in.</summary>
+    private static async Task CnSearchShot(string path)
+    {
+        var picker = CnPicker.Preview(2, "мляко");
+        var size = new Size(picker.Width, picker.Height);
+        picker.Measure(size);
+        picker.Arrange(new Rect(size));
+        picker.UpdateLayout();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        picker.UpdateLayout();
+        Save(picker, path);
     }
 
     /// <summary>The guide page: the WPF frame and, separately, the WebView2 content.</summary>

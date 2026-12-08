@@ -398,6 +398,17 @@ posted in another month.
   - purchases: classes 6 and 2, settlements (4…) and protocols.
 
   Otherwise `SA-B-PRODUCT`. Unknown imported codes give `SA-B-PRODUCT-CODE`.
+
+  The products are the client's own list (*Mapping › Products*), stored once and used every month.
+  *Add what the month needs* (`ProductNeeds.ForMonth`) adds at once a product for every account without one
+  (code = account, named after it) and for every unknown imported code (used only by its code, named after its
+  first line), and shows only the products to fill in (`ProductNeeds.Missing`: description, CN code, unit).
+  Defaults:
+  - goods or services by the account's NRA account: 701, 702, 705, 706 and 30x are goods; other 70x services;
+  - services get CN code 00000000 and the unit "piece" (H87) where these are empty.
+
+  *CN code…* looks the code up in the NRA's CN8 list (`CnSearch`: by the start of the code, or by words of the
+  name and the heading) for the selected products. A build with unsaved mapping changes asks to save them first.
 - **Quantity / unit price:** the reports have none.
   - The stored invoice lines bring them (the workbook, or *Monthly file › Invoice lines*).
   - Otherwise the client option *Quantity 1 when unknown* sets quantity 1 and price = amount.

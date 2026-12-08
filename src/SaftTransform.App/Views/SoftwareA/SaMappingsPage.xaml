@@ -152,29 +152,57 @@
                 </Grid>
             </TabItem>
 
-            <!--  Products  -->
+            <!--  Products: the client's own list, stored once for every month  -->
             <TabItem Header="{l:Tr SaMap_TabProducts}">
                 <Grid>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <DockPanel Style="{StaticResource Toolbar}">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding PullProductsCommand}" Content="{l:Tr SaMap_PullProducts}" Icon="{ui:SymbolIcon BoxMultiple24}" ToolTip="{l:Tr SaMap_PullProductsTip}" />
+                            <ui:Button Margin="0,0,8,0" Command="{Binding PickCnCommand}" CommandParameter="{Binding SelectedItems, ElementName=ProductsGrid}" Content="{l:Tr SaMap_PickCn}" Icon="{ui:SymbolIcon BookSearch24}" ToolTip="{l:Tr SaMap_PickCnTip}" />
                             <ui:Button Margin="0,0,8,0" Command="{Binding DeleteProductsCommand}" CommandParameter="{Binding SelectedItems, ElementName=ProductsGrid}" Content="{l:Tr SaMap_Delete}" Icon="{ui:SymbolIcon Delete24}" />
                             <ui:Button Command="{Binding ExportCommand}" CommandParameter="Products" Content="{l:Tr SaMap_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
                         </StackPanel>
-                        <ui:TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding ProductsSummary}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                        <ui:TextBox Width="200" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaMap_SearchProducts}" Text="{Binding ProductSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
+                        <CheckBox Margin="0,0,12,0" Content="{l:Tr SaMap_ToFill}" IsChecked="{Binding ProductsToFill}" />
+                        <Border />
                     </DockPanel>
-                    <DataGrid x:Name="ProductsGrid" Grid.Row="1" CanUserAddRows="True" ItemsSource="{Binding Products}" Style="{StaticResource Grid}">
+                    <ui:TextBlock Grid.Row="1" Margin="0,8,0,0" Style="{StaticResource Caption}" Text="{Binding ProductsSummary}" TextWrapping="Wrap" />
+                    <DataGrid x:Name="ProductsGrid" Grid.Row="2" CanUserAddRows="True" FrozenColumnCount="1" ItemsSource="{Binding ProductsView}" Style="{StaticResource Grid}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Width="140" Binding="{Binding ProductCode}" Header="{l:Tr SaMap_ColProductCode}" />
-                            <DataGridTextColumn Width="110" Binding="{Binding Account}" Header="{l:Tr SaMap_ColDefaultAccount}" />
-                            <DataGridTextColumn Width="300" Binding="{Binding Description}" Header="{l:Tr SaMap_ColDescription}" />
-                            <DataGridComboBoxColumn Width="170" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColGoodsServices}" ItemsSource="{x:Static l:Picklists.GoodsServices}" SelectedValueBinding="{Binding GoodsServices}" SelectedValuePath="Code" />
-                            <DataGridTextColumn Width="120" Binding="{Binding CnCode}" Header="{l:Tr SaMap_ColCn}" />
-                            <DataGridComboBoxColumn Width="200" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColUnit}" ItemsSource="{x:Static l:Picklists.Units}" SelectedValueBinding="{Binding Uom}" SelectedValuePath="Code" />
-                            <DataGridTextColumn Width="140" Binding="{Binding ProductGroup}" Header="{l:Tr SaMap_ColGroup}" />
+                            <DataGridTextColumn Width="125" Binding="{Binding ProductCode}" Header="{l:Tr SaMap_ColProductCode}" />
+                            <DataGridTextColumn Width="90" Binding="{Binding Account}" Header="{l:Tr SaMap_ColDefaultAccount}" />
+                            <DataGridTextColumn Width="240" Binding="{Binding Description}" Header="{l:Tr SaMap_ColDescription}" />
+                            <DataGridComboBoxColumn Width="130" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColGoodsServices}" ItemsSource="{x:Static l:Picklists.GoodsServices}" SelectedValueBinding="{Binding GoodsServices}" SelectedValuePath="Code" />
+                            <DataGridTextColumn Width="100" Binding="{Binding CnCode}" Header="{l:Tr SaMap_ColCn}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="ToolTip" Value="{Binding CnName}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridComboBoxColumn Width="170" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColUnit}" ItemsSource="{x:Static l:Picklists.ProductUnits}" SelectedValueBinding="{Binding Uom}" SelectedValuePath="Code" />
+                            <DataGridTextColumn Width="150" Binding="{Binding Missing, Mode=OneWay}" Header="{l:Tr SaMap_ColMissing}" IsReadOnly="True">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn x:Name="CnNameColumn" Width="280" Binding="{Binding CnName, Mode=OneWay}" Header="{l:Tr SaMap_ColCnName}" IsReadOnly="True">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="ToolTip" Value="{Binding CnName}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Width="120" Binding="{Binding ProductGroup}" Header="{l:Tr SaMap_ColGroup}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

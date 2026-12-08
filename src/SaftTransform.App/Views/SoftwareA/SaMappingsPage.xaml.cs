@@ -21,6 +21,13 @@ public partial class SaMappingsPage : Page
             {
                 if (e.EditAction == DataGridEditAction.Commit) ViewModel.MarkChanged();
             };
+        ViewModel.ShowProductRequested = ShowProduct;
+        // A double click on a CN code's name looks the code up for that product.
+        ProductsGrid.MouseDoubleClick += (_, _) =>
+        {
+            if (ProductsGrid.CurrentColumn == CnNameColumn && ProductsGrid.CurrentItem is ProductRow row)
+                ViewModel.PickCnCommand.Execute(new List<object> { row });
+        };
         // The check boxes in the grids change their row at once (no edit mode).
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>
         {
@@ -35,7 +42,7 @@ public partial class SaMappingsPage : Page
 
     public void ShowParty(PartyRow row, string? field) => FocusHelper.ShowRow(PartiesGrid, row, field);
 
-    public void ShowProduct(ProductMap row, string? field) => FocusHelper.ShowRow(ProductsGrid, row, field ?? "ProductCode");
+    public void ShowProduct(ProductRow row, string? field) => FocusHelper.ShowRow(ProductsGrid, row, field ?? "ProductCode");
 
     private static T? FindParent<T>(DependencyObject child) where T : DependencyObject
     {

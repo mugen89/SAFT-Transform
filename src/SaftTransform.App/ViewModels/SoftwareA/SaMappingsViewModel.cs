@@ -40,6 +40,108 @@ public sealed class PartyRow
     public bool Incomplete => P.City.Trim().Length == 0 || P.Country.Trim().Length == 0;
 }
 
+/// <summary>
+/// A product in the grid: the stored record, what it still lacks for the NRA file and the name of its CN code.
+/// Choosing services fills in CN code 00000000 and the unit "piece" where they are empty.
+/// </summary>
+public sealed class ProductRow : ObservableObject
+{
+    public ProductRow() : this(new ProductMap()) { }
+
+    public ProductRow(ProductMap p) => P = p;
+
+    public ProductMap P { get; }
+
+    public string ProductCode
+    {
+        get => P.ProductCode;
+        set => Set(value, v => P.ProductCode = v, P.ProductCode);
+    }
+
+    public string Account
+    {
+        get => P.Account;
+        set => Set(value, v => P.Account = v, P.Account);
+    }
+
+    public string Description
+    {
+        get => P.Description;
+        set => Set(value, v => P.Description = v, P.Description);
+    }
+
+    public string GoodsServices
+    {
+        get => P.GoodsServices;
+        set => Set(value, v => P.GoodsServices = v, P.GoodsServices);
+    }
+
+    public string CnCode
+    {
+        get => P.CnCode;
+        set => Set(ProductNeeds.CleanCn(value), v => P.CnCode = v, P.CnCode);
+    }
+
+    public string Uom
+    {
+        get => P.Uom;
+        set => Set(value, v => P.Uom = v, P.Uom);
+    }
+
+    public string ProductGroup
+    {
+        get => P.ProductGroup;
+        set => Set(value, v => P.ProductGroup = v, P.ProductGroup);
+    }
+
+    /// <summary>The product lacks something the NRA file needs (see <see cref="Missing"/>).</summary>
+    public bool ToFill => ProductNeeds.Missing(P, ReferenceData.Current).Count > 0;
+
+    /// <summary>What the product lacks, by the names of the grid's columns ("CN code, Unit").</summary>
+    public string Missing => string.Join(", ", ProductNeeds.Missing(P, ReferenceData.Current).Select(f => Loc.Get(f switch
+    {
+        nameof(ProductMap.Description) => "SaMap_ColDescription",
+        nameof(ProductMap.CnCode) => "SaMap_ColCn",
+        _ => "SaMap_ColUnit",
+    })));
+
+    /// <summary>The name of the CN code: its heading and its own name in the NRA list.</summary>
+    public string CnName => P.CnCode.Trim() switch
+    {
+        "" => "",
+        ProductNeeds.ServiceCn => Loc.Get("SaMap_CnServices"),
+        "0" => Loc.Get("SaMap_CnOutside"),
+        var c => CnSearch.Get(ReferenceData.Current, c)?.Text ?? Loc.Get("SaMap_CnUnknown"),
+    };
+
+    /// <summary>
+    /// Puts a CN code in (and a unit, when one is given): 00000000 makes the product a service, another code goods; the
+    /// defaults of a service follow.
+    /// </summary>
+    public void ApplyCn(string code, string? unit)
+    {
+        P.CnCode = code;
+        if (code == ProductNeeds.ServiceCn) P.GoodsServices = "02";
+        else if (code != "0") P.GoodsServices = "01";
+        if (!string.IsNullOrEmpty(unit)) P.Uom = unit;
+        ProductNeeds.FillDefaults(P);
+        Changed();
+    }
+
+    /// <summary>Tells the grid that every cell of the row may have changed.</summary>
+    public void Changed() => OnPropertyChanged(string.Empty);
+
+    private void Set(string? value, Action<string> set, string old)
+    {
+        value ??= "";
+        if (value == old) return;
+        set(value);
+        // A service gets CN code 00000000 and a unit where it has none (or a typed 00000000 makes it a service).
+        ProductNeeds.FillDefaults(P);
+        Changed();
+    }
+}
+
 /// <summary>A VAT ledger column with its default tax code and the client's override.</summary>
 public sealed class VatColumnRow : INotifyPropertyChanged
 {
@@ -98,6 +200,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     private readonly Dictionary<string, string> _accountSnapshot = new(StringComparer.Ordinal);
     private readonly Dictionary<long, string> _partySnapshot = new();
     private readonly Dictionary<string, string> _productSnapshot = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<ProductRow> _storedProducts = new();
     private bool _saving;
 
     public SaMappingsViewModel()
@@ -105,6 +208,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         ClientState.Current.EnsureLoaded(out _);
         AccountsView = new ListCollectionView(Accounts) { Filter = AccountFilter };
         PartiesView = new ListCollectionView(Parties) { Filter = PartyFilter };
+        ProductsView = new ListCollectionView(Products) { Filter = ProductFilter };
         ClientState.Current.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(ClientState.Client)) return;
@@ -125,17 +229,19 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     public IReadOnlyList<CodeName> QuantityMeanings => Picklists.QuantityMeanings;
     public IReadOnlyList<CodeName> Countries => Picklists.Countries;
     public IReadOnlyList<CodeName> Units => Picklists.Units;
+    public IReadOnlyList<CodeName> ProductUnits => Picklists.ProductUnits;
     public IReadOnlyList<CodeName> GoodsServices => Picklists.GoodsServices;
     public IReadOnlyList<CodeName> VatCodes => Picklists.VatCodes;
 
     public ObservableCollection<AccountMap> Accounts { get; } = new();
     public ObservableCollection<PartyRow> Parties { get; } = new();
-    public ObservableCollection<ProductMap> Products { get; } = new();
+    public ObservableCollection<ProductRow> Products { get; } = new();
     public ObservableCollection<VatColumnRow> VatColumns { get; } = new();
     public ObservableCollection<Resolution> Decisions { get; } = new();
 
     public ICollectionView AccountsView { get; }
     public ICollectionView PartiesView { get; }
+    public ICollectionView ProductsView { get; }
 
     [ObservableProperty] private bool _hasClient;
     [ObservableProperty] private string? _clientText;
@@ -150,11 +256,15 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     [ObservableProperty] private bool _partiesIncomplete;
     [ObservableProperty] private string? _partiesSummary;
     [ObservableProperty] private string? _productsSummary;
+    [ObservableProperty] private string _productSearch = "";
+    [ObservableProperty] private bool _productsToFill;
 
     partial void OnAccountSearchChanged(string value) => AccountsView.Refresh();
     partial void OnAccountsToReviewChanged(bool value) => AccountsView.Refresh();
     partial void OnPartySearchChanged(string value) => PartiesView.Refresh();
     partial void OnPartiesIncompleteChanged(bool value) => PartiesView.Refresh();
+    partial void OnProductSearchChanged(string value) => RefreshProducts();
+    partial void OnProductsToFillChanged(bool value) => RefreshProducts();
 
     /// <summary>Called by the page when a cell was edited.</summary>
     public void MarkChanged() => HasChanges = true;
@@ -177,11 +287,37 @@ public sealed partial class SaMappingsViewModel : ObservableObject
                r.P.Vat.Contains(q, StringComparison.OrdinalIgnoreCase) || r.Keys.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
+    private bool ProductFilter(object o)
+    {
+        var r = (ProductRow)o;
+        // A row added here stays in view: it is being filled in.
+        if (!_storedProducts.Contains(r)) return true;
+        if (ProductsToFill && !r.ToFill) return false;
+        var q = ProductSearch.Trim();
+        return q.Length == 0 || r.ProductCode.Contains(q, StringComparison.OrdinalIgnoreCase) || r.Account.StartsWith(q, StringComparison.OrdinalIgnoreCase) ||
+               r.Description.Contains(q, StringComparison.OrdinalIgnoreCase) || r.CnCode.StartsWith(q, StringComparison.Ordinal);
+    }
+
+    /// <summary>Filters the products again (a row being edited or added is committed first: the view cannot refresh during an edit).</summary>
+    private void RefreshProducts()
+    {
+        EndProductEdit();
+        ProductsView.Refresh();
+    }
+
+    private void EndProductEdit()
+    {
+        if (ProductsView is not IEditableCollectionView edit) return;
+        if (edit.IsAddingNew) edit.CommitNew();
+        if (edit.IsEditingItem) edit.CommitEdit();
+    }
+
     private static string Snap<T>(T value) => JsonSerializer.Serialize(value, Json);
 
     /// <summary>Reads the current client's data again (unsaved edits are dropped).</summary>
     public void Load()
     {
+        EndProductEdit();
         Accounts.Clear();
         Parties.Clear();
         Products.Clear();
@@ -190,6 +326,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         _accountSnapshot.Clear();
         _partySnapshot.Clear();
         _productSnapshot.Clear();
+        _storedProducts.Clear();
         HasChanges = false;
         var client = ClientState.Current.Client;
         HasClient = client is not null;
@@ -215,7 +352,9 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         }
         foreach (var p in data.Products)
         {
-            Products.Add(p);
+            var row = new ProductRow(p);
+            Products.Add(row);
+            _storedProducts.Add(row);
             _productSnapshot[p.ProductCode] = Snap(p);
         }
         foreach (var sales in new[] { true, false })
@@ -224,6 +363,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         foreach (var r in data.Resolutions.OrderByDescending(r => r.CreatedUtc)) Decisions.Add(r);
         AccountsView.Refresh();
         PartiesView.Refresh();
+        RefreshProducts();
         UpdateSummaries();
         HasChanges = false;
     }
@@ -235,7 +375,8 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     {
         AccountsSummary = Loc.Format("SaMap_AccountsSummary", Accounts.Count, Accounts.Count(a => !a.Confirmed), Accounts.Count(a => a.NraAccount.Length == 0));
         PartiesSummary = Loc.Format("SaMap_PartiesSummary", Parties.Count, Parties.Count(p => p.Incomplete), Parties.Count(p => ClientMaps.SaftId(p.P) is null));
-        ProductsSummary = Loc.Format("SaMap_ProductsSummary", Products.Count(p => p.ProductCode.Length > 0));
+        var products = Products.Where(p => p.ProductCode.Trim().Length > 0).ToList();
+        ProductsSummary = Loc.Format("SaMap_ProductsSummary", products.Count, products.Count(p => p.ToFill));
     }
 
     [RelayCommand]
@@ -269,7 +410,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             // Products: rows without a code are dropped; a code that disappeared is deleted.
             var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var products = new List<ProductMap>();
-            foreach (var p in Products)
+            foreach (var p in Products.Select(r => r.P))
             {
                 p.ProductCode = p.ProductCode.Trim();
                 if (p.ProductCode.Length == 0 || p.ProductCode == "0") continue;
@@ -364,8 +505,75 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     [RelayCommand]
     private void DeleteProducts(IList? selected)
     {
-        foreach (var p in selected?.OfType<ProductMap>().ToList() ?? new List<ProductMap>()) Products.Remove(p);
+        foreach (var p in selected?.OfType<ProductRow>().ToList() ?? new List<ProductRow>()) Products.Remove(p);
         HasChanges = true;
+        UpdateSummaries();
+    }
+
+    /// <summary>The products the month needs, all at once (<see cref="PullNeeded"/>), from the first to fill in.</summary>
+    [RelayCommand]
+    private void PullProducts()
+    {
+        if (PullNeeded() is { } first && ShowProductRequested is { } show) show(first, first.ToFill ? FirstMissing(first) : "ProductCode");
+    }
+
+    /// <summary>Raised to put the cursor in a product's row (the page does it: the grid is there).</summary>
+    public Action<ProductRow, string?>? ShowProductRequested { get; set; }
+
+    /// <summary>
+    /// Everything the month needs at once: a product for every account and every imported code of the month's file that
+    /// has none (with defaults), the defaults of the services that lack them, and only the products still to fill in
+    /// shown. Unsaved until saved: then they are the client's and serve every month. Returns the first row shown.
+    /// </summary>
+    public ProductRow? PullNeeded()
+    {
+        SelectedTab = 2;
+        var build = SaState.Current.Build;
+        var month = build is not null && SaState.Current.ClientId == ClientState.Current.Client?.Id ? build.Assembled : null;
+        var added = month is null
+            ? new List<ProductMap>()
+            : ProductNeeds.ForMonth(month.MissingProducts.Keys, month.UnknownProducts, Products.Select(r => r.P).ToList(), Accounts);
+        var filled = Products.Count(r =>
+        {
+            if (!ProductNeeds.FillDefaults(r.P)) return false;
+            r.Changed();
+            return true;
+        });
+        var rows = added.Select(p => new ProductRow(p)).ToList();
+        for (var i = rows.Count - 1; i >= 0; i--) Products.Insert(0, rows[i]);
+        if (rows.Count > 0 || filled > 0) HasChanges = true;
+        ProductSearch = "";
+        ProductsToFill = true;
+        RefreshProducts();
+        UpdateSummaries();
+        var toFill = Products.Count(r => r.ProductCode.Trim().Length > 0 && r.ToFill);
+        if (month is null) Notifier.Info(Loc.Get("SaMap_Pulled"), Loc.Format("SaMap_PulledNoMonth", toFill));
+        else Notifier.Info(Loc.Get("SaMap_Pulled"), Loc.Format("SaMap_PulledText", rows.Count, toFill));
+        return ProductsView.Cast<ProductRow>().FirstOrDefault(r => r.ToFill) ?? ProductsView.Cast<ProductRow>().FirstOrDefault();
+    }
+
+    /// <summary>The first column of a row that lacks something (the CN code, say).</summary>
+    public static string FirstMissing(ProductRow row) => ProductNeeds.Missing(row.P, ReferenceData.Current).FirstOrDefault() ?? "ProductCode";
+
+    /// <summary>
+    /// Looks up a CN code (in the NRA's CN8 list, by the start of the code or by words) for the selected products, and
+    /// a unit if one is chosen: the code goes into each of them.
+    /// </summary>
+    [RelayCommand]
+    private async Task PickCnAsync(IList? selected)
+    {
+        var rows = selected?.OfType<ProductRow>().ToList() ?? new List<ProductRow>();
+        if (rows.Count == 0)
+        {
+            Notifier.Info(Loc.Get("SaMap_PickCnNone"), Loc.Get("SaMap_PickCnNoneText"));
+            return;
+        }
+        var known = rows.Select(r => r.CnCode.Trim()).FirstOrDefault(c => c.Length == 8 && c != ProductNeeds.ServiceCn);
+        var pick = await Views.SoftwareA.CnPicker.ShowAsync(rows.Count, known);
+        if (pick is not { } chosen) return;
+        foreach (var r in rows) r.ApplyCn(chosen.Code, chosen.Unit);
+        HasChanges = true;
+        UpdateSummaries();
     }
 
     // ------------------------------------------------------------------ decisions
@@ -433,45 +641,49 @@ public sealed partial class SaMappingsViewModel : ObservableObject
 
     /// <summary>
     /// The products tab showing the product of a finding: by its code, else the account's default product. A code or an
-    /// account without a product gets a new row with defaults (the account's name, goods or services by the account),
-    /// to be checked and saved. No product (all of them): a default product for every account of the month without one.
+    /// account without a product gets a new row with defaults (the account's or the line's name, goods or services by the
+    /// account), to be checked and saved. No product (all of them): everything the month needs (<see cref="PullNeeded"/>).
     /// </summary>
-    public ProductMap? RevealProduct(string? code, string? account, bool all)
+    public ProductRow? RevealProduct(string? code, string? account, bool all)
     {
         SelectedTab = 2;
-        var build = SaState.Current.Build;
-        var monthAccounts = build is not null && SaState.Current.ClientId == ClientState.Current.Client?.Id
-            ? build.Assembled.MissingProducts.Keys.ToList()
-            : new List<string>();
+        if (all || (string.IsNullOrWhiteSpace(code) && string.IsNullOrWhiteSpace(account))) return PullNeeded();
+        ProductRow? row;
         if (!string.IsNullOrWhiteSpace(code))
         {
             var key = code.Trim();
-            var row = Products.FirstOrDefault(p => string.Equals(p.ProductCode.Trim(), key, StringComparison.OrdinalIgnoreCase));
-            if (row is not null) return row;
-            // A line names a code the products do not have: the code is added, with the line's account's defaults.
-            var made = account is null ? null : ClientWorkbooks.NewProducts(new[] { account }, Array.Empty<ProductMap>(), Accounts).FirstOrDefault();
-            row = new ProductMap
+            row = Products.FirstOrDefault(p => string.Equals(p.ProductCode.Trim(), key, StringComparison.OrdinalIgnoreCase));
+            if (row is null)
             {
-                ProductCode = key, Account = account ?? "", Description = made?.Description ?? "", GoodsServices = made?.GoodsServices ?? "",
-            };
-            return Added(new List<ProductMap> { row });
+                // A line names a code the products do not have: the code is added, used only by its code, with its line's defaults.
+                var build = SaState.Current.Build;
+                var line = build is not null && SaState.Current.ClientId == ClientState.Current.Client?.Id && build.Assembled.UnknownProducts.TryGetValue(key, out var l)
+                    ? l
+                    : (Account: account?.Trim() ?? "", Description: "");
+                row = Added(ProductNeeds.ForMonth(Array.Empty<string>(), new Dictionary<string, (string Account, string Description)>(StringComparer.OrdinalIgnoreCase) { [key] = line },
+                    Products.Select(r => r.P).ToList(), Accounts));
+            }
         }
-        if (!string.IsNullOrWhiteSpace(account))
+        else
         {
-            var key = account.Trim();
-            var row = Products.FirstOrDefault(p => p.Account.Trim() == key);
-            if (row is not null) return row;
-            return Added(ClientWorkbooks.NewProducts(new[] { key }, Products, Accounts)) ?? Products.FirstOrDefault(p => p.ProductCode == key);
+            var key = account!.Trim();
+            row = Products.FirstOrDefault(p => p.Account.Trim() == key)
+                  ?? Added(ProductNeeds.ForMonth(new[] { key }, null, Products.Select(r => r.P).ToList(), Accounts))
+                  ?? Products.FirstOrDefault(p => string.Equals(p.ProductCode.Trim(), key, StringComparison.OrdinalIgnoreCase));
         }
-        if (all && monthAccounts.Count > 0)
-            return Added(ClientWorkbooks.NewProducts(monthAccounts, Products, Accounts)) ?? Products.FirstOrDefault();
-        return Products.FirstOrDefault(p => p.CnCode.Length == 0 || p.Uom.Length == 0) ?? Products.FirstOrDefault();
+        if (row is not null && !ProductsView.Contains(row))
+        {
+            ProductSearch = "";
+            ProductsToFill = false;
+        }
+        return row;
     }
 
     /// <summary>Puts proposed products at the top of the list, unsaved; returns the first (null for none).</summary>
-    private ProductMap? Added(List<ProductMap> rows)
+    private ProductRow? Added(List<ProductMap> products)
     {
-        if (rows.Count == 0) return null;
+        if (products.Count == 0) return null;
+        var rows = products.Select(p => new ProductRow(p)).ToList();
         for (var i = rows.Count - 1; i >= 0; i--) Products.Insert(0, rows[i]);
         HasChanges = true;
         UpdateSummaries();

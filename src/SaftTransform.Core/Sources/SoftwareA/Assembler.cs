@@ -30,6 +30,11 @@ public sealed class AssembleResult
     public List<InvoiceLineExport> InvoiceLines { get; } = new();
     /// <summary>Accounts whose invoice lines have no product (and may not use "0"), with the number of lines.</summary>
     public Dictionary<string, int> MissingProducts { get; } = new(StringComparer.Ordinal);
+    /// <summary>
+    /// Product codes named by imported invoice lines that the client's products lack, with the account ("account/sub")
+    /// and the description of the first line that names each.
+    /// </summary>
+    public Dictionary<string, (string Account, string Description)> UnknownProducts { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>The parties of the file without a city or country (stored ones have an ID; parties not stored have Id 0).</summary>
     public List<PartyRecord> MissingAddress { get; } = new();
     /// <summary>Parties of the month with a country or city put in by the red test buttons (see <see cref="TestValues"/>).</summary>
@@ -1002,7 +1007,8 @@ public static class Assembler
                     var importedCode = d.Imported is { ProductCode.Length: > 0 } ? d.Imported.ProductCode.Trim() : null;
                     var product = importedCode is not null ? _maps.ProductByCode(importedCode) : _maps.Product(d.Account, d.Sub);
                     var code = importedCode ?? product?.ProductCode;
-                    if (importedCode is not null && importedCode != "0" && product is null) _unknownProducts.Add(importedCode);
+                    if (importedCode is not null && importedCode != "0" && product is null && _unknownProducts.Add(importedCode))
+                        _result.UnknownProducts[importedCode] = (d.Account.Length == 0 ? "" : d.Sub is null ? d.Account : $"{d.Account}/{d.Sub}", d.Imported?.Description?.Trim() ?? "");
                     if (string.IsNullOrWhiteSpace(code))
                     {
                         var missingKey = d.Sub is not null && _maps.AnalyticsOf(d.Account) == Analytics.Split ? $"{d.Account}/{d.Sub}" : d.Account.Length > 0 ? d.Account : "?";

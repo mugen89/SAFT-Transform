@@ -71,9 +71,10 @@ public class ClientWorkbookTests
         var products = ClientWorkbooks.Import(e.PathOf(WorkbookKind.Products), e.Db, e.Client.Id, R).Result;
         Assert.Equal((2, 2, 0), (products.Read, products.Added, products.Changed));
         Assert.Equal(0, products.Issues.ErrorCount);
-        Assert.Equal(2, products.Issues.Count(i => i.Code == "WB-PRD-REQ")); // no unit yet
+        Assert.Equal(1, products.Issues.Count(i => i.Code == "WB-PRD-REQ")); // no unit yet for the goods; the services come with theirs
         var stored = e.Db.Products(e.Client.Id);
-        Assert.Equal(new[] { ("702", "702", "01"), ("703", "703", "02") }, stored.Select(p => (p.ProductCode, p.Account, p.GoodsServices)));
+        Assert.Equal(new[] { ("702", "702", "01", "", ""), ("703", "703", "02", "00000000", "H87") },
+            stored.Select(p => (p.ProductCode, p.Account, p.GoodsServices, p.CnCode, p.Uom)));
 
         var lines = ClientWorkbooks.Import(e.PathOf(WorkbookKind.InvoiceLines), e.Db, e.Client.Id, R).Result;
         Assert.Equal((9, 9), (lines.Read, lines.Added));
