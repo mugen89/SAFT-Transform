@@ -52,8 +52,13 @@ group in the app, so the programs stay apart.
    validates (the rules of steps 1–2), writes the XML and checks it against the XSD.
    - A finding can be acknowledged, or answered with a value (section 8).
    - A double click (or Enter) on a finding opens the place where it is fixed, at its row and field
-     (`FixTargets`): the counterparty register, *Mapping* (accounts, parties, products), *Invoice lines*, *Clients*,
-     the decision panel, or the report itself when only the accounting program can correct it.
+     (`FixTargets`): the counterparty register, *Mapping* (accounts, parties, products), *Invoice lines*, *Clients*.
+   - A finding with no such place (a question to decide, a matter of the reports, a note) opens its review
+     (`FindingReview`): the report rows behind it, read again from the file (`FindingEvidence`: the whole document of a
+     journal row, an account with its sub-accounts, the rows that share a duplicate or a placeholder ID, the top of a
+     file; a file changed since it was loaded is said), what to do, and the decision. Previous and next go through the
+     list as it is filtered; the month is built again when the review closes. The tax codes of documents are decided
+     there one after another ("Fix all at once").
    - Missing data goes in through those pages or the workbooks; the invoice lines' quantities and prices also
      under *Monthly file › Invoice lines* (section 9.1).
    - The XML is written to the client's output folder (else the general setting, else the reports' folder) and

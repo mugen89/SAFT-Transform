@@ -979,18 +979,12 @@ public static class Strings
         ["SaMonth_NoReportsLast"] = ("„Зареди отчетите“ чете последната папка на клиента: {0}", "'Load the reports' reads the client's last folder: {0}"),
         ["SaMonth_OtherClient"] = ("Отчетите са на друга фирма", "The reports are of another company"),
         ["SaMonth_OtherClientText"] = ("ЕИК в отчетите е {0}, а избраният клиент е {1}.", "The EIK in the reports is {0}, but the selected client is {1}."),
-        ["SaMonth_ContentTitle"] = ("Съдържание", "Content"),
         ["SaMonth_Content"] = ("{0} статии · {1} реда", "{0} entries · {1} lines"),
         ["SaMonth_ContentDetails"] = (
             "Фактури: {0} продажби / {1} покупки · {2} плащания · {3} клиенти / {4} доставчици · {5} продукта · {6} сметки",
             "Invoices: {0} sales / {1} purchases · {2} payments · {3} customers / {4} suppliers · {5} products · {6} accounts"),
-        ["SaMonth_ErrorsText"] = (
-            "Двоен клик (или Enter) върху бележка отваря мястото, където се поправя — на нейния ред и поле. По въпросите вземете решение в панела вдясно.",
-            "Double-click a finding (or press Enter) to open where it is fixed — at its row and field. Decide on the questions in the panel on the right."),
-        ["SaMonth_WarningsText"] = (
-            "Файлът може да бъде записан. Прегледайте предупрежденията и приемете тези, които са наред. Двоен клик върху бележка отваря мястото, където се поправя.",
-            "The file can be saved. Review the warnings and acknowledge the ones that are fine. Double-click a finding to open where it is fixed."),
-        ["SaMonth_OkText"] = ("Файлът отговаря на схемата и проверките. Запишете XML и го подпишете.", "The file meets the schema and the checks. Save the XML and sign it."),
+        ["SaMonth_WarningsShort"] = ("файлът може да бъде записан", "the file can be saved"),
+        ["SaMonth_OkShort"] = ("запишете XML и го подпишете", "save the XML and sign it"),
         ["SaMonth_SaveXml"] = ("Запиши XML", "Save XML"),
         ["SaMonth_Saved"] = ("XML е записан", "XML saved"),
         ["SaMonth_SaveWithErrors"] = ("Файлът има грешки", "The file has errors"),
@@ -1006,7 +1000,9 @@ public static class Strings
         ["SaMonth_ImportWorkbooks"] = ("Импорт на попълнени файлове", "Import filled workbooks"),
         ["SaMonth_WorkbooksFolder"] = ("Папка за файловете за попълване", "Folder for the workbooks"),
         ["SaMonth_WorkbooksSaved"] = ("Файловете са създадени", "Workbooks created"),
-        ["SaMonth_ExportExcel"] = ("Като Excel шаблон", "As Excel template"),
+        ["SaMonth_ExportExcel"] = ("Месечният файл като Excel шаблон", "The monthly file as an Excel template"),
+        ["SaMonth_ExportIssues"] = ("Бележките в Excel", "The findings in Excel"),
+        ["SaMonth_More"] = ("Още", "More"),
         ["SaMonth_ExportExcelTip"] = (
             "Целият файл в Excel шаблона на програмата — за преглед или ръчни корекции",
             "The whole file in the program's Excel template — for review or manual corrections"),
@@ -1026,27 +1022,15 @@ public static class Strings
         ["SaMonth_LogSave"] = ("Запиши…", "Save…"),
         ["SaMonth_LogSaved"] = ("Дневникът е записан", "The log is saved"),
         ["SaMonth_LogSavedText"] = ("{0} — пътят до файла е копиран.", "{0} — the file's path is copied."),
-        ["SaMonth_Decision"] = ("Решение", "Decision"),
-        ["SaMonth_DecisionHint"] = (
-            "„Прието“ запазва бележката като информация за следващите месеци. Решението се пази при клиента.",
-            "'Acknowledge' keeps the finding as information in later months. The decision is stored with the client."),
         ["SaMonth_DecisionValue"] = ("Решение: {0} ({1:dd.MM.yyyy HH:mm})", "Decision: {0} ({1:dd.MM.yyyy HH:mm})"),
         ["SaMonth_DecisionIgnore"] = ("Прието ({0:dd.MM.yyyy HH:mm})", "Acknowledged ({0:dd.MM.yyyy HH:mm})"),
         ["SaMonth_TabFindings"] = ("Бележки", "Findings"),
         ["SaMonth_TabLines"] = ("Редове на фактурите", "Invoice lines"),
-        ["SaMonth_NoForm"] = ("По тази бележка няма какво да се попълни", "This finding has nothing to fill in"),
+        ["SaMonth_ListHint"] = ("Двоен клик: поправка или преглед", "Double-click: fix or review"),
         ["SaMonth_NotInChart"] = ("Сметката я няма в сметкоплана на клиента", "The account is not in the client's chart"),
         ["SaMonth_NotInChartText"] = (
             "Сметка {0} не е намерена — показани са сметките, които започват така. Ако е нова, заредете отново отчетите.",
             "Account {0} was not found — the accounts that start so are shown. If it is new, reload the reports."),
-        ["SaMonth_InReportTitle"] = ("Поправя се в счетоводната програма", "Fixed in the accounting program"),
-        ["SaMonth_InReport"] = (
-            "Бележката е за отчета „{0}“. Поправете данните в счетоводната програма и експортирайте отчетите отново. Да се отвори ли отчетът?",
-            "The finding is in the report '{0}'. Correct the data in the accounting program and export the reports again. Open the report?"),
-        ["SaMonth_InReportRow"] = (
-            "Бележката е за отчета „{0}“, ред {1}. Поправете данните в счетоводната програма и експортирайте отчетите отново. Да се отвори ли отчетът?",
-            "The finding is in the report '{0}', row {1}. Correct the data in the accounting program and export the reports again. Open the report?"),
-        ["SaMonth_OpenReport"] = ("Отвори отчета", "Open the report"),
         ["SaLines_Sale"] = ("Продажба", "Sale"),
         ["SaLines_Purchase"] = ("Покупка", "Purchase"),
         ["SaLines_ColNumber"] = ("Документ №", "Document No."),
@@ -1336,11 +1320,66 @@ public static class Strings
             "Тези номера вече са на друг запис от регистъра и не са добавени:\n{0}",
             "These numbers already belong to another register entry and were not added:\n{0}"),
 
+        // ------------------------------------------------------------------ monthly file: the review of a finding
+        ["Rev_Title"] = ("Преглед на бележка", "Finding review"),
+        ["Rev_Position"] = ("{0} от {1}", "{0} of {1}"),
+        ["Rev_PreviousTip"] = ("Предишната бележка в списъка (Alt+←)", "The previous finding in the list (Alt+←)"),
+        ["Rev_NextTip"] = ("Следващата бележка в списъка (Alt+→)", "The next finding in the list (Alt+→)"),
+        ["Rev_OpenReport"] = ("Отвори в Excel", "Open in Excel"),
+        ["Rev_NoReport"] = ("Бележката не е за ред от отчет.", "The finding is not about a report row."),
+        ["Rev_CannotRead"] = ("Отчетът не може да бъде прочетен: {0}", "The report cannot be read: {0}"),
+        ["Rev_Changed"] = (
+            "Файлът е променен след зареждането и редовете може да са други. Заредете отчетите отново („Отчети“ горе).",
+            "The file changed after it was loaded, so the rows may differ. Load the reports again ('Reports' at the top)."),
+        ["Rev_More"] = ("Още {0} реда не са показани.", "{0} more rows are not shown."),
+        ["Rev_FileTop"] = ("{0} — началото на файла", "{0} — the top of the file"),
+        ["Rev_FileRow"] = ("{0} — ред {1}", "{0} — row {1}"),
+        ["Rev_FileRows"] = ("{0} — {1} реда", "{0} — {1} rows"),
+        ["Rev_Empty"] = ("(празно)", "(empty)"),
+        ["Rev_ColRow"] = ("Ред", "Row"),
+        ["Rev_WhatToDo"] = ("Какво да направите", "What to do"),
+        ["Rev_FixedIn"] = ("Отвори „{0}“", "Open '{0}'"),
+        ["Rev_Place_PartyAddress"] = ("Регистър на контрагенти", "Counterparty register"),
+        ["Rev_Place_Party"] = ("Съпоставяне › Контрагенти", "Mapping › Parties"),
+        ["Rev_Place_Account"] = ("Съпоставяне › Сметки", "Mapping › Accounts"),
+        ["Rev_Place_Product"] = ("Съпоставяне › Продукти", "Mapping › Products"),
+        ["Rev_Place_InvoiceLine"] = ("Редове на фактурите", "Invoice lines"),
+        ["Rev_Place_Client"] = ("Клиенти — данни на фирмата", "Clients — company data"),
+        ["Rev_GuideTax"] = (
+            "Изберете данъчния код на документа и „Използвай кода“. Решението важи и в следващите месеци.",
+            "Choose the document's tax code and 'Use this code'. The decision holds in later months too."),
+        ["Rev_GuideDecided"] = (
+            "Решението е взето и бележката остава само като информация. Ако е грешно, отменете го.",
+            "The decision is made and the finding stays as information only. If it is wrong, remove it."),
+        ["Rev_GuideKind"] = (
+            "Файлът не е разпознат като отчет и се пропуска (горе е началото му). Ако не е нужен, махнете го от папката с отчетите; ако е отчет, експортирайте го отново от счетоводната програма.",
+            "The file is not recognised as a report and is skipped (its top is shown above). If it is not needed, move it out of the reports folder; if it is a report, export it again from the accounting program."),
+        ["Rev_GuideForm"] = (
+            "Данните се попълват в тази програма: бутонът отваря мястото, на записа и полето.",
+            "The data is filled in in this program: the button opens the place, at the record and field."),
+        ["Rev_GuideReport"] = (
+            "Ако редовете горе са грешни, поправете ги в счетоводната програма и експортирайте отчетите отново. Ако са наред, приемете бележката.",
+            "If the rows above are wrong, correct them in the accounting program and export the reports again. If they are fine, acknowledge the finding."),
+        ["Rev_GuideDecide"] = (
+            "Ако е наред, приемете бележката: тя остава като информация и в следващите месеци.",
+            "If it is fine, acknowledge the finding: it stays as information in later months too."),
+        ["Rev_GuideInfo"] = ("Само за информация, няма какво да се прави.", "For information only, nothing to do."),
+        ["Rev_GuideReportOnly"] = (
+            "Поправя се в счетоводната програма: поправете данните и експортирайте отчетите отново.",
+            "Fixed in the accounting program: correct the data and export the reports again."),
+        ["Rev_GuideNone"] = (
+            "Текстът на бележката казва за какво е; тук няма какво да се попълни.",
+            "The finding's text says what it is about; there is nothing to fill in here."),
+        ["Rev_AcknowledgeNext"] = ("Прието и следваща", "Acknowledge and next"),
+        ["Rev_DecisionHint"] = (
+            "„Прието“ запазва бележката като информация, и в следващите месеци. Решенията се пазят при клиента; файлът се създава отново, когато затворите прегледа.",
+            "'Acknowledge' keeps the finding as information, in later months too. Decisions are stored with the client; the file is built again when you close the review."),
+
         // ------------------------------------------------------------------ monthly file: findings by kind
         ["SaMonth_Groups"] = ("Поправи наведнъж:", "Fix all at once:"),
         ["SaMonth_GroupsTip"] = (
-            "Най-честите бележки по вид. Бутонът на вида показва само тях в списъка, а стрелката отваря мястото, където се поправят всички наведнъж.",
-            "The most common findings by kind. A kind's button shows only those in the list; the arrow opens the place where all of them are fixed at once."),
+            "Най-честите бележки по вид. Бутонът на вида показва само тях в списъка, а връзката до него отваря мястото, където се поправят всички наведнъж.",
+            "The most common findings by kind. A kind's button shows only those in the list; the link next to it opens the place where all of them are fixed at once."),
         ["Grp_Error1"] = ("{0} грешка", "{0} error"),
         ["Grp_Errors"] = ("{0} грешки", "{0} errors"),
         ["Grp_Warning1"] = ("{0} предупреждение", "{0} warning"),
@@ -1366,7 +1405,7 @@ public static class Strings
         ["Grp_quantities_Fix"] = ("Месечен файл › Редове на фактурите", "Monthly file › Invoice lines"),
         ["Grp_quantities_Short"] = ("Редове", "Lines"),
         ["Grp_tax-codes"] = ("Данъчни кодове на документи", "Document tax codes"),
-        ["Grp_tax-codes_Fix"] = ("Решение по всеки документ — в панела вдясно", "Decide per document — in the panel on the right"),
+        ["Grp_tax-codes_Fix"] = ("Решение по всеки документ, един след друг в прегледа", "Decide per document, one after another in the review"),
         ["Grp_tax-codes_Short"] = ("Решения", "Decide"),
     };
 }

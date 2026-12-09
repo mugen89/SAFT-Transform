@@ -7,24 +7,14 @@
     xmlns:v="clr-namespace:SaftTransform.App.Views"
     Title="Software A — monthly file">
     <Page.Resources>
-        <Style x:Key="Tile" TargetType="Border">
-            <Setter Property="Padding" Value="16,10" />
-            <Setter Property="Margin" Value="0,0,10,10" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-        </Style>
-        <Style x:Key="BigNumber" BasedOn="{StaticResource BaseText}" TargetType="ui:TextBlock">
-            <Setter Property="FontSize" Value="26" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+        <Style x:Key="Chip" BasedOn="{StaticResource {x:Type ToggleButton}}" TargetType="ToggleButton">
+            <Setter Property="Padding" Value="10,4" />
         </Style>
     </Page.Resources>
 
+    <!--  One line for the month and the build, one for the state of the file; the rest of the page is the list.  -->
     <Grid Margin="{StaticResource PagePadding}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -32,16 +22,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Nav_SoftwareA}" />
-            <ui:TextBlock Style="{StaticResource PageTitle}" Text="{l:Tr SaMonth_Title}" />
-            <ui:TextBlock Margin="0,0,0,12" Style="{StaticResource PageSubtitle}" Text="{l:Tr SaMonth_Subtitle}" />
-        </StackPanel>
-
-        <!--  Client, reports and month  -->
-        <Border Grid.Row="1" Margin="0,0,10,10" Padding="16,10" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+        <!--  The page, the client and its reports; the month and the build  -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
                     <StackPanel Margin="0,0,12,0" Orientation="Horizontal" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
                         <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True" />
                         <ui:TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Text="{l:Tr SaMonth_Busy}" />
@@ -53,16 +37,20 @@
                         <ui:Button Command="{Binding PrepareCommand}" Content="{l:Tr SaMonth_Reload}" Icon="{ui:SymbolIcon ArrowSync24}" IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" ToolTip="{l:Tr SaMonth_ReloadTip}" />
                     </StackPanel>
                 </StackPanel>
-                <ui:SymbolIcon Margin="0,0,10,0" FontSize="22" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="CalendarLtr24" />
-                <StackPanel VerticalAlignment="Center">
-                    <ui:TextBlock FontTypography="BodyStrong" Text="{Binding ClientText}" />
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding SourceText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceText}" />
+                <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                    <ui:TextBlock FontTypography="Subtitle" Text="{l:Tr SaMonth_Title}" />
+                    <DockPanel Visibility="{Binding HasClient, Converter={StaticResource BoolToVisibility}}">
+                        <ui:TextBlock VerticalAlignment="Center" DockPanel.Dock="Left" FontTypography="BodyStrong" Text="{Binding ClientText}" />
+                        <ui:TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding SourceText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding SourceText}" />
+                    </DockPanel>
                 </StackPanel>
             </DockPanel>
-        </Border>
+            <!--  What the page is for, until there is a file to look at  -->
+            <ui:TextBlock Margin="0,10,0,0" Style="{StaticResource PageSubtitle}" Text="{l:Tr SaMonth_Subtitle}" Visibility="{Binding HasBuild, Converter={StaticResource BoolToCollapsed}}" />
+        </StackPanel>
 
         <!--  Not ready  -->
-        <Grid Grid.Row="2" Margin="0,0,10,10" Visibility="{Binding Ready, Converter={StaticResource BoolToCollapsed}}">
+        <Grid Grid.Row="1" Margin="0,0,0,10" Visibility="{Binding Ready, Converter={StaticResource BoolToCollapsed}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -75,58 +63,13 @@
             </StackPanel>
         </Grid>
 
-        <!--  Summary  -->
-        <Grid Grid.Row="2" Visibility="{Binding ShowSummary, Converter={StaticResource BoolToVisibility}}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="1.3*" />
-                <ColumnDefinition Width="3*" />
-            </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Style="{StaticResource Tile}">
-                <StackPanel>
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Val_Errors}" />
-                    <ui:TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}" Style="{StaticResource BigNumber}" Text="{Binding IssueList.ErrorCount}" />
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="1" Style="{StaticResource Tile}">
-                <StackPanel>
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Val_Warnings}" />
-                    <ui:TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}" Style="{StaticResource BigNumber}" Text="{Binding IssueList.WarningCount}" />
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="2" Style="{StaticResource Tile}">
-                <StackPanel>
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Val_Infos}" />
-                    <ui:TextBlock Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Style="{StaticResource BigNumber}" Text="{Binding IssueList.InfoCount}" />
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="3" Style="{StaticResource Tile}">
-                <StackPanel>
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr Val_Xsd}" />
-                    <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
-                        <ui:SymbolIcon Margin="0,0,6,0" FontSize="20" Filled="True" Foreground="{Binding XsdValid, Converter={StaticResource BoolToStatusBrush}}" Symbol="DocumentCheckmark24" />
-                        <ui:TextBlock VerticalAlignment="Center" FontTypography="BodyStrong" Text="{Binding XsdText}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="4" Style="{StaticResource Tile}">
-                <StackPanel>
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr SaMonth_ContentTitle}" />
-                    <ui:TextBlock Margin="0,4,0,0" FontTypography="BodyStrong" Text="{Binding ContentText}" />
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding ContentDetails}" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!--  Status and XML  -->
-        <Grid Grid.Row="3" Margin="0,0,10,10" Visibility="{Binding HasBuild, Converter={StaticResource BoolToVisibility}}">
+        <!--  The state of the file in one line (the counts are on the chips of the list), and the XML  -->
+        <Grid Grid.Row="2" Margin="0,0,0,10" Visibility="{Binding HasBuild, Converter={StaticResource BoolToVisibility}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <ui:InfoBar Title="{Binding StatusTitle}" IsClosable="False" IsOpen="True" Message="{Binding StatusMessage}" Severity="{Binding StatusSeverity}" />
+            <ui:InfoBar Title="{Binding StatusTitle}" IsClosable="False" IsOpen="True" Message="{Binding StatusMessage}" Severity="{Binding StatusSeverity}" ToolTip="{Binding ContentDetails}" />
             <StackPanel Grid.Column="1" Margin="10,0,0,0" Orientation="Horizontal">
                 <ui:Button Margin="0,0,8,0" VerticalAlignment="Stretch" Appearance="Primary" Command="{Binding SaveXmlCommand}" Content="{l:Tr SaMonth_SaveXml}" Icon="{ui:SymbolIcon Save24}" IsEnabled="{Binding CanSave}" />
                 <ui:Button Margin="0,0,8,0" VerticalAlignment="Stretch" Command="{Binding ShowXmlCommand}" Content="{l:Tr Common_ShowInFolder}" Icon="{ui:SymbolIcon FolderOpen24}" Visibility="{Binding XmlPath, Converter={StaticResource HasValue}}" />
@@ -134,19 +77,9 @@
             </StackPanel>
         </Grid>
 
-        <!--  Files  -->
-        <WrapPanel Grid.Row="4" Margin="0,0,10,8" Visibility="{Binding ShowSummary, Converter={StaticResource BoolToVisibility}}">
-            <ui:Button Margin="0,0,8,0" Command="{Binding ExportWorkbooksCommand}" Content="{l:Tr SaMonth_ExportWorkbooks}" Icon="{ui:SymbolIcon DocumentArrowRight24}" ToolTip="{l:Tr SaMonth_ExportWorkbooksTip}" />
-            <ui:Button Margin="0,0,8,0" Command="{Binding ImportWorkbooksCommand}" Content="{l:Tr SaMonth_ImportWorkbooks}" Icon="{ui:SymbolIcon ArrowImport24}" />
-            <ui:Button Margin="0,0,8,0" Command="{Binding GoMappingsCommand}" Content="{l:Tr Nav_SaMappings}" Icon="{ui:SymbolIcon ArrowSwap24}" />
-            <ui:Button Margin="0,0,8,0" Command="{Binding ExportExcelCommand}" Content="{l:Tr SaMonth_ExportExcel}" Icon="{ui:SymbolIcon DocumentTable24}" ToolTip="{l:Tr SaMonth_ExportExcelTip}" />
-            <ui:Button Margin="0,0,8,0" Command="{Binding ExportIssuesCommand}" Content="{l:Tr Val_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
-            <ui:Button Command="{Binding ExportLogCommand}" Content="{l:Tr SaMonth_Log}" Icon="{ui:SymbolIcon DocumentText24}" ToolTip="{l:Tr SaMonth_LogTip}" />
-        </WrapPanel>
-
-        <!--  The most common findings by kind, each with the place where all of them are fixed  -->
-        <DockPanel Grid.Row="5" Margin="0,0,10,4" Visibility="{Binding ShowGroups, Converter={StaticResource BoolToVisibility}}">
-            <ui:TextBlock Margin="0,7,12,0" VerticalAlignment="Top" DockPanel.Dock="Left" FontTypography="BodyStrong" Text="{l:Tr SaMonth_Groups}" ToolTip="{l:Tr SaMonth_GroupsTip}" />
+        <!--  The most common findings by kind: the chip shows only them, the link next to it opens the place where all of them are fixed  -->
+        <DockPanel Grid.Row="3" Margin="0,0,0,4" Visibility="{Binding ShowGroups, Converter={StaticResource BoolToVisibility}}">
+            <ui:TextBlock Margin="0,6,12,0" VerticalAlignment="Top" DockPanel.Dock="Left" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{l:Tr SaMonth_Groups}" ToolTip="{l:Tr SaMonth_GroupsTip}" />
             <ItemsControl ItemsSource="{Binding Groups}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -155,141 +88,148 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Margin="0,0,14,6" Orientation="Horizontal">
-                            <ToggleButton Padding="10,5" IsChecked="{Binding IsFiltered}" ToolTip="{Binding Counts}">
+                        <StackPanel Margin="0,0,10,6" Orientation="Horizontal">
+                            <ToggleButton IsChecked="{Binding IsFiltered}" Style="{StaticResource Chip}" ToolTip="{Binding Counts}">
                                 <StackPanel Orientation="Horizontal">
-                                    <ui:SymbolIcon Margin="0,0,6,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="{Binding Icon}" />
+                                    <ui:SymbolIcon Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Symbol="{Binding Icon}" />
                                     <TextBlock Text="{Binding Title}" />
-                                    <TextBlock Margin="6,0,0,0" Foreground="{Binding BadgeBrush}" Text="{Binding Badge}" />
+                                    <TextBlock Margin="6,0,0,0" FontWeight="SemiBold" Foreground="{Binding BadgeBrush}" Text="{Binding Badge}" />
                                 </StackPanel>
                             </ToggleButton>
-                            <ui:Button Margin="4,0,0,0" Padding="8,5" Appearance="Primary" Command="{Binding DataContext.FixGroupCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="{Binding FixShort}" Icon="{ui:SymbolIcon ArrowRight24}" ToolTip="{Binding FixText}" />
+                            <ui:Button
+                                Margin="2,0,0,0"
+                                Padding="6,4"
+                                Appearance="Transparent"
+                                BorderThickness="0"
+                                Command="{Binding DataContext.FixGroupCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                CommandParameter="{Binding}"
+                                ToolTip="{Binding FixText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{Binding FixShort}" />
+                                    <ui:SymbolIcon Margin="4,1,0,0" FontSize="14" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="ArrowRight24" />
+                                </StackPanel>
+                            </ui:Button>
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </DockPanel>
 
-        <!--  The findings with the decisions; the month's invoice lines, to fill in what the reports lack  -->
-        <TabControl x:Name="Tabs" Grid.Row="6" Margin="0,0,10,0" SelectedIndex="{Binding SelectedTab}" Visibility="{Binding HasBuild, Converter={StaticResource BoolToVisibility}}">
-            <TabItem Header="{l:Tr SaMonth_TabFindings}">
-                <Grid Margin="0,8,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <v:IssueListView DataContext="{Binding IssueList}" />
-                    <Border Grid.Column="1" Width="320" Margin="10,40,0,0" Padding="14,12" VerticalAlignment="Top" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Visibility="{Binding CanDecide, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <ui:TextBlock Style="{StaticResource CardTitle}" Text="{l:Tr SaMonth_Decision}" />
-                            <ui:TextBlock Margin="0,2,0,8" Style="{StaticResource Caption}" Text="{Binding DecisionTitle}" TextWrapping="Wrap" />
-                            <ui:TextBlock Margin="0,0,0,8" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="{Binding DecisionText}" TextWrapping="Wrap" Visibility="{Binding HasDecision, Converter={StaticResource BoolToVisibility}}" />
-                            <ui:TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" Text="{l:Tr SaMonth_DecisionHint}" TextWrapping="Wrap" />
-                            <StackPanel Visibility="{Binding NeedsValue, Converter={StaticResource BoolToVisibility}}">
-                                <ui:TextBlock Margin="0,0,0,4" Text="{l:Tr SaMonth_TaxCode}" />
-                                <ComboBox x:Name="DecisionCombo" Margin="0,0,0,8" DisplayMemberPath="Display" ItemsSource="{Binding VatCodes}" SelectedValue="{Binding DecisionValue}" SelectedValuePath="Code" />
+        <!--  The findings; the month's invoice lines, to fill in what the reports lack. The files to fill in and the rest
+              lie over the right end of the tab strip, for both tabs.  -->
+        <Grid Grid.Row="4" Visibility="{Binding HasBuild, Converter={StaticResource BoolToVisibility}}">
+            <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}">
+                <TabItem Header="{l:Tr SaMonth_TabFindings}">
+                    <v:IssueListView Margin="0,8,0,0" DataContext="{Binding IssueList}" />
+                </TabItem>
+                <TabItem>
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{l:Tr SaMonth_TabLines}" />
+                            <TextBlock Margin="6,0,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding Lines.MissingCount}" ToolTip="{l:Tr SaLines_StatusMissing}" Visibility="{Binding Lines.MissingCount, Converter={StaticResource HasValue}}" />
+                        </StackPanel>
+                    </TabItem.Header>
+                    <Grid Margin="0,8,0,0" DataContext="{Binding Lines}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <ui:TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{l:Tr Cli_Unsaved}" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVisibility}}" />
+                                <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding SaveCommand}" Content="{l:Tr SaLines_Save}" Icon="{ui:SymbolIcon Save24}" IsEnabled="{Binding HasChanges}" ToolTip="{l:Tr SaLines_SaveTip}" />
+                                <ui:Button Command="{Binding UndoCommand}" Content="{l:Tr Cli_Undo}" Icon="{ui:SymbolIcon ArrowUndo24}" IsEnabled="{Binding HasChanges}" />
                             </StackPanel>
-                            <ui:TextBox Margin="0,0,0,10" PlaceholderText="{l:Tr SaMonth_Note}" Text="{Binding DecisionNote, UpdateSourceTrigger=PropertyChanged}" />
-                            <ui:Button Margin="0,0,0,6" HorizontalAlignment="Stretch" Appearance="Primary" Command="{Binding UseValueCommand}" Content="{l:Tr SaMonth_UseValue}" Icon="{ui:SymbolIcon Checkmark24}" Visibility="{Binding NeedsValue, Converter={StaticResource BoolToVisibility}}" />
-                            <ui:Button x:Name="AcknowledgeButton" Margin="0,0,0,6" HorizontalAlignment="Stretch" Command="{Binding AcknowledgeCommand}" Content="{l:Tr SaMonth_Acknowledge}" Icon="{ui:SymbolIcon CheckmarkCircle24}" />
-                            <ui:Button HorizontalAlignment="Stretch" Command="{Binding RemoveDecisionCommand}" Content="{l:Tr SaMonth_RemoveDecision}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding HasDecision, Converter={StaticResource BoolToVisibility}}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
-            </TabItem>
-            <TabItem>
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{l:Tr SaMonth_TabLines}" />
-                        <TextBlock Margin="6,0,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding Lines.MissingCount}" ToolTip="{l:Tr SaLines_StatusMissing}" Visibility="{Binding Lines.MissingCount, Converter={StaticResource HasValue}}" />
-                    </StackPanel>
-                </TabItem.Header>
-                <Grid Margin="0,8,0,0" DataContext="{Binding Lines}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Margin="0,0,0,6">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ui:TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{l:Tr Cli_Unsaved}" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVisibility}}" />
-                            <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding SaveCommand}" Content="{l:Tr SaLines_Save}" Icon="{ui:SymbolIcon Save24}" IsEnabled="{Binding HasChanges}" ToolTip="{l:Tr SaLines_SaveTip}" />
-                            <ui:Button Command="{Binding UndoCommand}" Content="{l:Tr Cli_Undo}" Icon="{ui:SymbolIcon ArrowUndo24}" IsEnabled="{Binding HasChanges}" />
-                        </StackPanel>
-                        <ui:TextBox Width="260" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaLines_Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
-                        <CheckBox Margin="0,0,12,0" VerticalAlignment="Center" Content="{l:Tr SaLines_OnlyMissing}" IsChecked="{Binding OnlyMissing}" />
-                        <ui:TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Summary}" />
-                    </DockPanel>
-                    <ui:TextBlock Grid.Row="1" Margin="0,0,0,4" Style="{StaticResource Caption}" Text="{l:Tr SaLines_Hint}" TextWrapping="Wrap" />
-                    <DataGrid
-                        x:Name="LinesGrid"
-                        Grid.Row="2"
-                        AutoGenerateColumns="False"
-                        CanUserAddRows="False"
-                        CanUserDeleteRows="False"
-                        CanUserResizeRows="False"
-                        EnableRowVirtualization="True"
-                        FrozenColumnCount="3"
-                        GridLinesVisibility="Horizontal"
-                        HeadersVisibility="Column"
-                        ItemsSource="{Binding View}"
-                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                        SelectionMode="Extended"
-                        SelectionUnit="FullRow"
-                        VirtualizingPanel.IsVirtualizing="True"
-                        VirtualizingPanel.VirtualizationMode="Recycling"
-                        Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
-                        <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="34" CanUserResize="False" SortMemberPath="Status">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <ui:SymbolIcon x:Name="Mark" Margin="0,2,0,0" FontSize="16" Filled="True" Foreground="{DynamicResource SystemFillColorCautionBrush}" Symbol="Warning24" ToolTip="{Binding StatusTip}" Visibility="Collapsed" />
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Status}" Value="Missing">
-                                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}" Value="Changed">
-                                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
-                                                <Setter TargetName="Mark" Property="Symbol" Value="Edit24" />
-                                                <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}" Value="Invalid">
-                                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
-                                                <Setter TargetName="Mark" Property="Symbol" Value="ErrorCircle24" />
-                                                <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Width="110" Binding="{Binding DocNumber, Mode=OneWay}" Header="{l:Tr SaLines_ColNumber}" IsReadOnly="True" />
-                            <DataGridTextColumn Width="90" Binding="{Binding DocDate, Mode=OneWay}" Header="{l:Tr SaLines_ColDate}" IsReadOnly="True" />
-                            <DataGridTextColumn Width="180" Binding="{Binding Party, Mode=OneWay}" Header="{l:Tr SaLines_ColParty}" IsReadOnly="True" />
-                            <DataGridTextColumn Width="100" Binding="{Binding Amount, Mode=OneWay}" Header="{l:Tr SaLines_ColAmount}" IsReadOnly="True">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="HorizontalAlignment" Value="Right" />
-                                        <Setter Property="VerticalAlignment" Value="Center" />
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                            <DataGridTextColumn Width="100" Binding="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" Header="{l:Tr SaLines_ColQuantity}" />
-                            <DataGridComboBoxColumn Width="160" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColUnit}" ItemsSource="{x:Static l:Picklists.Units}" SelectedValueBinding="{Binding Uom}" SelectedValuePath="Code" />
-                            <DataGridTextColumn Width="90" Binding="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" Header="{l:Tr SaLines_ColPrice}" />
-                            <DataGridTextColumn Width="120" Binding="{Binding ProductCode}" Header="{l:Tr SaMap_ColProductCode}" />
-                            <DataGridTextColumn Width="280" Binding="{Binding Description}" Header="{l:Tr SaMap_ColDescription}" />
-                            <DataGridTextColumn Width="80" Binding="{Binding Account, Mode=OneWay}" Header="{l:Tr SaLines_ColAccount}" IsReadOnly="True" />
-                            <DataGridTextColumn Width="85" Binding="{Binding Side, Mode=OneWay}" Header="{l:Tr SaLines_ColSide}" IsReadOnly="True" />
-                            <DataGridTextColumn Width="46" Binding="{Binding LineNo, Mode=OneWay}" Header="№" IsReadOnly="True" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <ui:TextBlock Grid.Row="2" Margin="0,30,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Style="{StaticResource Muted}" Text="{l:Tr SaLines_None}" Visibility="{Binding HasLines, Converter={StaticResource BoolToCollapsed}}" />
-                </Grid>
-            </TabItem>
-        </TabControl>
+                            <ui:TextBox Width="260" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaLines_Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
+                            <CheckBox Margin="0,0,12,0" VerticalAlignment="Center" Content="{l:Tr SaLines_OnlyMissing}" IsChecked="{Binding OnlyMissing}" />
+                            <ui:TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Summary}" />
+                        </DockPanel>
+                        <ui:TextBlock Grid.Row="1" Margin="0,0,0,4" Style="{StaticResource Caption}" Text="{l:Tr SaLines_Hint}" TextWrapping="Wrap" />
+                        <DataGrid
+                            x:Name="LinesGrid"
+                            Grid.Row="2"
+                            AutoGenerateColumns="False"
+                            CanUserAddRows="False"
+                            CanUserDeleteRows="False"
+                            CanUserResizeRows="False"
+                            EnableRowVirtualization="True"
+                            FrozenColumnCount="3"
+                            GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column"
+                            ItemsSource="{Binding View}"
+                            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                            SelectionMode="Extended"
+                            SelectionUnit="FullRow"
+                            VirtualizingPanel.IsVirtualizing="True"
+                            VirtualizingPanel.VirtualizationMode="Recycling"
+                            Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="34" CanUserResize="False" SortMemberPath="Status">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ui:SymbolIcon x:Name="Mark" Margin="0,2,0,0" FontSize="16" Filled="True" Foreground="{DynamicResource SystemFillColorCautionBrush}" Symbol="Warning24" ToolTip="{Binding StatusTip}" Visibility="Collapsed" />
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="Missing">
+                                                    <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="Changed">
+                                                    <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                                    <Setter TargetName="Mark" Property="Symbol" Value="Edit24" />
+                                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="Invalid">
+                                                    <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                                    <Setter TargetName="Mark" Property="Symbol" Value="ErrorCircle24" />
+                                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Width="110" Binding="{Binding DocNumber, Mode=OneWay}" Header="{l:Tr SaLines_ColNumber}" IsReadOnly="True" />
+                                <DataGridTextColumn Width="90" Binding="{Binding DocDate, Mode=OneWay}" Header="{l:Tr SaLines_ColDate}" IsReadOnly="True" />
+                                <DataGridTextColumn Width="180" Binding="{Binding Party, Mode=OneWay}" Header="{l:Tr SaLines_ColParty}" IsReadOnly="True" />
+                                <DataGridTextColumn Width="100" Binding="{Binding Amount, Mode=OneWay}" Header="{l:Tr SaLines_ColAmount}" IsReadOnly="True">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Right" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Width="100" Binding="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" Header="{l:Tr SaLines_ColQuantity}" />
+                                <DataGridComboBoxColumn Width="160" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColUnit}" ItemsSource="{x:Static l:Picklists.Units}" SelectedValueBinding="{Binding Uom}" SelectedValuePath="Code" />
+                                <DataGridTextColumn Width="90" Binding="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" Header="{l:Tr SaLines_ColPrice}" />
+                                <DataGridTextColumn Width="120" Binding="{Binding ProductCode}" Header="{l:Tr SaMap_ColProductCode}" />
+                                <DataGridTextColumn Width="280" Binding="{Binding Description}" Header="{l:Tr SaMap_ColDescription}" />
+                                <DataGridTextColumn Width="80" Binding="{Binding Account, Mode=OneWay}" Header="{l:Tr SaLines_ColAccount}" IsReadOnly="True" />
+                                <DataGridTextColumn Width="85" Binding="{Binding Side, Mode=OneWay}" Header="{l:Tr SaLines_ColSide}" IsReadOnly="True" />
+                                <DataGridTextColumn Width="46" Binding="{Binding LineNo, Mode=OneWay}" Header="№" IsReadOnly="True" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <ui:TextBlock Grid.Row="2" Margin="0,30,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Style="{StaticResource Muted}" Text="{l:Tr SaLines_None}" Visibility="{Binding HasLines, Converter={StaticResource BoolToCollapsed}}" />
+                    </Grid>
+                </TabItem>
+            </TabControl>
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                <ui:Button Margin="0,0,8,0" Command="{Binding ExportWorkbooksCommand}" Content="{l:Tr SaMonth_ExportWorkbooks}" Icon="{ui:SymbolIcon DocumentArrowRight24}" ToolTip="{l:Tr SaMonth_ExportWorkbooksTip}" />
+                <ui:Button Margin="0,0,8,0" Command="{Binding ImportWorkbooksCommand}" Content="{l:Tr SaMonth_ImportWorkbooks}" Icon="{ui:SymbolIcon ArrowImport24}" />
+                <ui:DropDownButton x:Name="MoreButton" Content="{l:Tr SaMonth_More}" Icon="{ui:SymbolIcon MoreHorizontal24}">
+                    <ui:DropDownButton.Flyout>
+                        <ContextMenu>
+                            <ui:MenuItem Click="Mappings_Click" Header="{l:Tr Nav_SaMappings}" Icon="{ui:SymbolIcon ArrowSwap24}" />
+                            <ui:MenuItem Click="ExportExcel_Click" Header="{l:Tr SaMonth_ExportExcel}" Icon="{ui:SymbolIcon DocumentTable24}" ToolTip="{l:Tr SaMonth_ExportExcelTip}" />
+                            <ui:MenuItem Click="ExportIssues_Click" Header="{l:Tr SaMonth_ExportIssues}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
+                            <ui:MenuItem Click="Log_Click" Header="{l:Tr SaMonth_Log}" Icon="{ui:SymbolIcon DocumentText24}" ToolTip="{l:Tr SaMonth_LogTip}" />
+                        </ContextMenu>
+                    </ui:DropDownButton.Flyout>
+                </ui:DropDownButton>
+            </StackPanel>
+        </Grid>
 
         <!--  Empty state  -->
-        <StackPanel Grid.Row="6" Margin="0,40,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding HasBuild, Converter={StaticResource BoolToCollapsed}}">
+        <StackPanel Grid.Row="4" Margin="0,40,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding HasBuild, Converter={StaticResource BoolToCollapsed}}">
             <ui:SymbolIcon HorizontalAlignment="Center" FontSize="56" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="CalendarLtr24" />
             <ui:TextBlock Margin="0,12,0,4" HorizontalAlignment="Center" FontTypography="Subtitle" Text="{l:Tr SaMonth_EmptyTitle}" />
             <ui:TextBlock MaxWidth="600" HorizontalAlignment="Center" Style="{StaticResource Muted}" Text="{l:Tr SaMonth_EmptyText}" TextAlignment="Center" TextWrapping="Wrap" />

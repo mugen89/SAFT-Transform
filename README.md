@@ -25,9 +25,9 @@ A desktop tool for the Bulgarian NRA SAF-T file: Excel templates, validation, XM
 2. „Клиенти“ → попълнете данните за фирмата, които отчетите нямат.
 3. „Съпоставяне“ → прегледайте сметките, контрагентите, продуктите и колоните на дневниците.
 4. „Месечен файл“ → „Създай“.
-   - Двоен клик върху бележка отваря мястото, където се поправя.
+   - Двоен клик върху бележка отваря мястото, където се поправя. Бележка без такова място се отваря за преглед: с редовете от отчета, за които е, и решението по нея.
    - Липсващото се допълва в програмата или чрез „Файлове за попълване“ (Excel).
-   - Всяка бележка може да се приеме, а някои — да получат стойност. Решенията се пазят при клиента.
+   - Всяка бележка може да се приеме в прегледа ѝ, а някои — да получат стойност. Решенията се пазят при клиента.
 5. Запишете XML и го подпишете.
 
 Данните на клиентите са в папка `Data` до програмата. Ако там не може да се пише, те са в `%LOCALAPPDATA%\SaftTransform\Data`. Копирайте папката заедно с програмата.
@@ -71,9 +71,9 @@ The "Guide" page in the application explains who files what and when, how the se
 2. "Clients" → fill in the company details the reports lack.
 3. "Mapping" → review the accounts, parties, products and ledger columns.
 4. "Monthly file" → "Build".
-   - A double click on a finding opens the place where it is fixed.
+   - A double click on a finding opens the place where it is fixed. A finding with no such place opens for review: with the report rows it is about and the decision on it.
    - Missing data is completed in the program or through "Workbooks to fill in" (Excel).
-   - Any finding can be acknowledged, and some can be given a value. Decisions are stored with the client.
+   - Any finding can be acknowledged in its review, and some can be given a value. Decisions are stored with the client.
 5. Save the XML and sign it.
 
 Client data is kept in a `Data` folder next to the program. If that folder cannot be written to, it is kept in `%LOCALAPPDATA%\SaftTransform\Data`. Copy the folder together with the program.

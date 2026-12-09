@@ -22,7 +22,7 @@ public enum FixPlace
     InvoiceLine,
     /// <summary>Clients: the company's own data (<see cref="FixTarget.Field"/> says which).</summary>
     Client,
-    /// <summary>A decision in the panel next to the findings: acknowledge it, or give the value to use.</summary>
+    /// <summary>A decision in the finding's review: acknowledge it, or give the value to use.</summary>
     Decision,
     /// <summary>The reports: fixed in the accounting program, then exported again.</summary>
     Report,

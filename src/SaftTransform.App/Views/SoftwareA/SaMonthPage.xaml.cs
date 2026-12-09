@@ -1,4 +1,6 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SaftTransform.App.Infrastructure;
 using SaftTransform.App.ViewModels.SoftwareA;
 
@@ -19,6 +21,18 @@ public partial class SaMonthPage : Page
     /// <summary>Puts the cursor in a cell of an invoice line (the lines tab is already chosen).</summary>
     public void ShowLine(InvoiceLineRow row, string field) => FocusHelper.ShowRow(LinesGrid, row, field);
 
-    /// <summary>Puts the cursor in the decision panel: the tax code to use, or the button that acknowledges the finding.</summary>
-    public void ShowDecision(bool needsValue) => FocusHelper.Show(needsValue ? DecisionCombo : AcknowledgeButton);
+    // The less used files, in the "More" menu (its items are not in the page's tree: they call the commands here).
+
+    private void Mappings_Click(object sender, RoutedEventArgs e) => Run(ViewModel.GoMappingsCommand);
+
+    private void ExportExcel_Click(object sender, RoutedEventArgs e) => Run(ViewModel.ExportExcelCommand);
+
+    private void ExportIssues_Click(object sender, RoutedEventArgs e) => Run(ViewModel.ExportIssuesCommand);
+
+    private void Log_Click(object sender, RoutedEventArgs e) => Run(ViewModel.ExportLogCommand);
+
+    private static void Run(ICommand command)
+    {
+        if (command.CanExecute(null)) command.Execute(null);
+    }
 }

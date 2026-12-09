@@ -54,6 +54,13 @@ public sealed partial class IssueListModel : ObservableObject
     [ObservableProperty]
     private string? _groupFilter;
 
+    /// <summary>What a double click does, next to the filters (on the pages where it opens a finding); null = nothing shown.</summary>
+    [ObservableProperty]
+    private string? _hint;
+
+    /// <summary>The rows the filters show, in their order.</summary>
+    public IReadOnlyList<IssueRow> VisibleRows => View.OfType<IssueRow>().ToList();
+
     /// <summary>A double click or Enter on a finding: the page opens the place where it is fixed.</summary>
     public event EventHandler<IssueRow>? Activated;
 

@@ -13,6 +13,7 @@ using SaftTransform.App.Views.SoftwareA;
 using SaftTransform.Core.Excel;
 using SaftTransform.Core.Model;
 using SaftTransform.Core.Samples;
+using SaftTransform.Core.Sources.SoftwareA;
 using SaftTransform.Core.Validation;
 
 namespace SaftTransform.App.Infrastructure;
@@ -150,13 +151,14 @@ public static class Screenshots
         var month = (SaMonthPage)w.Pages.GetService(typeof(SaMonthPage))!;
         Navigator.Go(typeof(SaMonthPage));
         await month.ViewModel.BuildCommand.ExecuteAsync(null);
-        var rows = month.ViewModel.IssueList.View.Cast<IssueRow>().ToList();
+        var rows = month.ViewModel.IssueList.VisibleRows.ToList();
         month.ViewModel.IssueList.Selected = rows.FirstOrDefault(r => r.Issue.Key is not null && r.Severity == Severity.Warning)
                                              ?? rows.FirstOrDefault(r => r.Issue.Key is not null);
         await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14_sa_month");
         month.ViewModel.SelectedTab = SaMonthViewModel.TabLines;
         await Shot(w, typeof(SaMonthPage), folder, $"{lang}_14a_sa_month_lines");
         month.ViewModel.SelectedTab = SaMonthViewModel.TabFindings;
+        await ReviewShotsAsync(rows, folder, lang);
 
         // The products the month needs, all at once: added with their defaults, only those to fill in shown; then the CN
         // code search. The proposals are dropped again (not saved): the monthly file stays as it was.
@@ -292,6 +294,33 @@ public static class Screenshots
         Save(w.RootElement, Path.Combine(folder, name + ".png"));
     }
 
+    /// <summary>
+    /// The review of a finding (a double click on one without a form): a document of the journal (its rows in a table),
+    /// one report row (its columns down the page) and a question to decide (no report rows), as the demo month has them.
+    /// </summary>
+    private static async Task ReviewShotsAsync(IReadOnlyList<IssueRow> rows, string folder, string lang)
+    {
+        var b = SaState.Current.Build!;
+        var client = ClientState.Current.Client!;
+        var cache = new EvidenceCache();
+        int Shown(IssueRow r) =>
+            FindingEvidence.For(r.Issue, b.Sources, Loc.Instance.IsBulgarian, cache) is { Error: null, Top: false } e ? e.Rows.Count : 0;
+        var shots = new (string Name, IssueRow? Pick)[]
+        {
+            ("14g_review_rows", rows.FirstOrDefault(r => Shown(r) > 1)),
+            ("14h_review_row", rows.FirstOrDefault(r => Shown(r) == 1)),
+            ("14i_review_question", rows.FirstOrDefault(r => r.Severity == Severity.Warning && FixTargets.Of(r.Issue, b).Place == FixPlace.Decision)),
+        };
+        var list = rows.ToList();
+        foreach (var (name, pick) in shots)
+        {
+            if (pick is null) continue;
+            var model = new FindingReviewModel(rows, list.IndexOf(pick), b, client);
+            for (var i = 0; i < 100 && model.IsLoading; i++) await Task.Delay(50);
+            await DialogShot(FindingReview.Preview(model), Path.Combine(folder, $"{lang}_{name}.png"));
+        }
+    }
+
     /// <summary>The CN code search (a dialog: rendered on its own), with a word typed in.</summary>
     private static Task CnSearchShot(string path) => DialogShot(CnPicker.Preview(2, "мляко"), path);
 
@@ -418,7 +447,17 @@ public static class Screenshots
         {
             var background = Application.Current.TryFindResource("ApplicationBackgroundBrush") as Brush ?? Brushes.WhiteSmoke;
             dc.DrawRectangle(background, null, new Rect(0, 0, width, height));
-            dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, width, height));
+            // The element's own bounds, one to one: by default the brush stretches the bounds of all it holds, and a list
+            // that scrolls holds rows below its view (the picture came out squeezed, with a band left empty).
+            var brush = new VisualBrush(root)
+            {
+                Stretch = Stretch.None,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Top,
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewbox = new Rect(0, 0, width, height),
+            };
+            dc.DrawRectangle(brush, null, new Rect(0, 0, width, height));
         }
         bitmap.Render(visual);
         var encoder = new PngBitmapEncoder();

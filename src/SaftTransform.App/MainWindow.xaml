@@ -15,16 +15,54 @@
     WindowBackdropType="Mica"
     WindowCornerPreference="Round"
     WindowStartupLocation="CenterScreen">
+    <!--  The navigation fills the window and the title bar lies over its top: the pane toggle sits beside the title and the
+          pages start right under the title bar. The navigation knows its title bar (TitleBar below) and keeps the band for it
+          (WPF-UI sets FrameMargin to 50 px at the top); a title bar in a row of its own would leave that band empty.  -->
     <Grid x:Name="Root">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <ui:NavigationView
+            x:Name="RootNavigation"
+            FrameMargin="0"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleVisible="True"
+            OpenPaneLength="250"
+            PaneDisplayMode="Left"
+            TitleBar="{Binding ElementName=TitleBar, Mode=OneWay}"
+            Transition="FadeInWithSlide">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="{l:Tr Nav_Home}" Icon="{ui:SymbolIcon Home24}" TargetPageType="{x:Type views:HomePage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Templates}" Icon="{ui:SymbolIcon DocumentTable24}" TargetPageType="{x:Type views:TemplatesPage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Validate}" Icon="{ui:SymbolIcon ShieldCheckmark24}" TargetPageType="{x:Type views:ValidatePage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_BuildSign}" Icon="{ui:SymbolIcon Signature24}" TargetPageType="{x:Type views:BuildSignPage}" />
+                <ui:NavigationViewItemSeparator />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Clients}" Icon="{ui:SymbolIcon People24}" TargetPageType="{x:Type views:ClientsPage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Files}" Icon="{ui:SymbolIcon FolderPeople24}" TargetPageType="{x:Type views:FilesPage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Register}" Icon="{ui:SymbolIcon BookGlobe24}" TargetPageType="{x:Type views:CounterpartiesPage}" />
+                <!--  One group per accounting program whose exports are read; each keeps its pages and state apart.  -->
+                <ui:NavigationViewItem x:Name="SoftwareAGroup" Content="{l:Tr Nav_SoftwareA}" Icon="{ui:SymbolIcon AppFolder24}" IsExpanded="True">
+                    <ui:NavigationViewItem.MenuItems>
+                        <ui:NavigationViewItem Content="{l:Tr Nav_SaImport}" Icon="{ui:SymbolIcon FolderArrowUp24}" TargetPageType="{x:Type sa:SaImportPage}" />
+                        <ui:NavigationViewItem Content="{l:Tr Nav_SaMappings}" Icon="{ui:SymbolIcon ArrowSwap24}" TargetPageType="{x:Type sa:SaMappingsPage}" />
+                        <ui:NavigationViewItem Content="{l:Tr Nav_SaMonth}" Icon="{ui:SymbolIcon CalendarLtr24}" TargetPageType="{x:Type sa:SaMonthPage}" />
+                    </ui:NavigationViewItem.MenuItems>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItemSeparator />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Guide}" Icon="{ui:SymbolIcon BookOpen24}" TargetPageType="{x:Type views:GuidePage}" />
+                <ui:NavigationViewItem Content="{l:Tr Nav_Reference}" Icon="{ui:SymbolIcon Library24}" TargetPageType="{x:Type views:ReferencePage}" />
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="{l:Tr Nav_Settings}" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type views:SettingsPage}" />
+            </ui:NavigationView.FooterMenuItems>
+            <ui:NavigationView.ContentOverlay>
+                <Grid>
+                    <ui:SnackbarPresenter x:Name="SnackbarPresenter" />
+                </Grid>
+            </ui:NavigationView.ContentOverlay>
+        </ui:NavigationView>
 
         <ui:TitleBar
             x:Name="TitleBar"
             Title="SAF-T Transform"
-            Grid.Row="0"
+            VerticalAlignment="Top"
             CloseWindowByDoubleClickOnIcon="True">
             <ui:TitleBar.Icon>
                 <ui:SymbolIcon Filled="True" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="DocumentRibbon24" />
@@ -73,46 +111,5 @@
                 </StackPanel>
             </ui:TitleBar.TrailingContent>
         </ui:TitleBar>
-
-        <ui:NavigationView
-            x:Name="RootNavigation"
-            Grid.Row="1"
-            FrameMargin="0"
-            IsBackButtonVisible="Collapsed"
-            IsPaneToggleVisible="True"
-            OpenPaneLength="250"
-            PaneDisplayMode="Left"
-            TitleBar="{Binding ElementName=TitleBar, Mode=OneWay}"
-            Transition="FadeInWithSlide">
-            <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem Content="{l:Tr Nav_Home}" Icon="{ui:SymbolIcon Home24}" TargetPageType="{x:Type views:HomePage}" />
-                <ui:NavigationViewItem Content="{l:Tr Nav_Templates}" Icon="{ui:SymbolIcon DocumentTable24}" TargetPageType="{x:Type views:TemplatesPage}" />
-                <ui:NavigationViewItem Content="{l:Tr Nav_Validate}" Icon="{ui:SymbolIcon ShieldCheckmark24}" TargetPageType="{x:Type views:ValidatePage}" />
-                <ui:NavigationViewItem Content="{l:Tr Nav_BuildSign}" Icon="{ui:SymbolIcon Signature24}" TargetPageType="{x:Type views:BuildSignPage}" />
-                <ui:NavigationViewItemSeparator />
-                <ui:NavigationViewItem Content="{l:Tr Nav_Clients}" Icon="{ui:SymbolIcon People24}" TargetPageType="{x:Type views:ClientsPage}" />
-                <ui:NavigationViewItem Content="{l:Tr Nav_Files}" Icon="{ui:SymbolIcon FolderPeople24}" TargetPageType="{x:Type views:FilesPage}" />
-                <ui:NavigationViewItem Content="{l:Tr Nav_Register}" Icon="{ui:SymbolIcon BookGlobe24}" TargetPageType="{x:Type views:CounterpartiesPage}" />
-                <!--  One group per accounting program whose exports are read; each keeps its pages and state apart.  -->
-                <ui:NavigationViewItem x:Name="SoftwareAGroup" Content="{l:Tr Nav_SoftwareA}" Icon="{ui:SymbolIcon AppFolder24}" IsExpanded="True">
-                    <ui:NavigationViewItem.MenuItems>
-                        <ui:NavigationViewItem Content="{l:Tr Nav_SaImport}" Icon="{ui:SymbolIcon FolderArrowUp24}" TargetPageType="{x:Type sa:SaImportPage}" />
-                        <ui:NavigationViewItem Content="{l:Tr Nav_SaMappings}" Icon="{ui:SymbolIcon ArrowSwap24}" TargetPageType="{x:Type sa:SaMappingsPage}" />
-                        <ui:NavigationViewItem Content="{l:Tr Nav_SaMonth}" Icon="{ui:SymbolIcon CalendarLtr24}" TargetPageType="{x:Type sa:SaMonthPage}" />
-                    </ui:NavigationViewItem.MenuItems>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItemSeparator />
-                <ui:NavigationViewItem Content="{l:Tr Nav_Guide}" Icon="{ui:SymbolIcon BookOpen24}" TargetPageType="{x:Type views:GuidePage}" />
-                <ui:NavigationViewItem Content="{l:Tr Nav_Reference}" Icon="{ui:SymbolIcon Library24}" TargetPageType="{x:Type views:ReferencePage}" />
-            </ui:NavigationView.MenuItems>
-            <ui:NavigationView.FooterMenuItems>
-                <ui:NavigationViewItem Content="{l:Tr Nav_Settings}" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type views:SettingsPage}" />
-            </ui:NavigationView.FooterMenuItems>
-            <ui:NavigationView.ContentOverlay>
-                <Grid>
-                    <ui:SnackbarPresenter x:Name="SnackbarPresenter" />
-                </Grid>
-            </ui:NavigationView.ContentOverlay>
-        </ui:NavigationView>
     </Grid>
 </ui:FluentWindow>

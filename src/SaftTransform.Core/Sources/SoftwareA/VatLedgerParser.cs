@@ -112,7 +112,7 @@ public static class VatLedgerParser
     }
 
     /// <summary>"8a" with a Latin or Cyrillic "a"; numbers as text or as numbers.</summary>
-    private static string? ColumnLabel(string? text)
+    internal static string? ColumnLabel(string? text)
     {
         if (text is null) return null;
         var s = text.Trim().ToLowerInvariant().Replace('а', 'a').Replace(" ", "").Replace(".", "");

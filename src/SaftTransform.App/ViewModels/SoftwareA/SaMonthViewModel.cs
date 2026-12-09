@@ -94,12 +94,11 @@ public sealed partial class IssueGroupItem : ObservableObject
 
 /// <summary>
 /// Software A, step 3: build the monthly SAF-T file from the reports and the client's data, review the findings,
-/// decide on them (acknowledge, or give the value to use), bring in missing data with the Excel workbooks, and save the XML.
+/// decide on them (acknowledge, or give the value to use) in their review, bring in missing data with the Excel workbooks,
+/// and save the XML.
 /// </summary>
 public sealed partial class SaMonthViewModel : ObservableObject
 {
-    private Dictionary<string, Resolution> _decisions = new(StringComparer.Ordinal);
-
     public SaMonthViewModel()
     {
         ClientState.Current.EnsureLoaded(out _);
@@ -112,13 +111,11 @@ public sealed partial class SaMonthViewModel : ObservableObject
         Loc.Instance.LanguageChanged += (_, _) =>
         {
             UpdateTexts();
+            IssueList.Hint = Loc.Get("SaMonth_ListHint");
             foreach (var g in Groups) g.Relocalize();
         };
-        IssueList.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(IssueListModel.Selected)) UpdateDecision();
-        };
-        // The status above the list says that a double click opens the place where a finding is fixed.
+        // A double click opens the form where a finding is fixed, or its review (the hint next to the filters says so).
+        IssueList.Hint = Loc.Get("SaMonth_ListHint");
         IssueList.Activated += async (_, row) =>
         {
             try
@@ -146,18 +143,10 @@ public sealed partial class SaMonthViewModel : ObservableObject
     [ObservableProperty]
     private int _selectedTab;
 
-    /// <summary>The summary tiles, the file buttons and the "fix all" strip: on the findings tab (the lines tab needs the room).</summary>
-    public bool ShowSummary => HasBuild && SelectedTab == TabFindings;
-
+    /// <summary>The "fix all at once" strip: on the findings tab (the lines tab needs the room).</summary>
     public bool ShowGroups => HasGroups && SelectedTab == TabFindings;
 
-    partial void OnSelectedTabChanged(int value)
-    {
-        OnPropertyChanged(nameof(ShowSummary));
-        OnPropertyChanged(nameof(ShowGroups));
-    }
-
-    partial void OnHasBuildChanged(bool value) => OnPropertyChanged(nameof(ShowSummary));
+    partial void OnSelectedTabChanged(int value) => OnPropertyChanged(nameof(ShowGroups));
 
     partial void OnHasGroupsChanged(bool value) => OnPropertyChanged(nameof(ShowGroups));
 
@@ -165,8 +154,6 @@ public sealed partial class SaMonthViewModel : ObservableObject
     public ObservableCollection<IssueGroupItem> Groups { get; } = new();
 
     public ObservableCollection<MonthItem> Months { get; } = new();
-
-    public IReadOnlyList<CodeName> VatCodes => Picklists.VatCodes;
 
     [ObservableProperty] private MonthItem? _selectedMonth;
     [ObservableProperty] private bool _hasClient;
@@ -188,14 +175,6 @@ public sealed partial class SaMonthViewModel : ObservableObject
     [ObservableProperty] private InfoBarSeverity _statusSeverity;
     [ObservableProperty] private bool _canSave;
     [ObservableProperty] private string? _xmlPath;
-
-    [ObservableProperty] private bool _canDecide;
-    [ObservableProperty] private bool _hasDecision;
-    [ObservableProperty] private bool _needsValue;
-    [ObservableProperty] private string? _decisionTitle;
-    [ObservableProperty] private string? _decisionText;
-    [ObservableProperty] private string _decisionValue = "";
-    [ObservableProperty] private string _decisionNote = "";
 
     private ClientRecord? Client => ClientState.Current.Client;
 
@@ -235,14 +214,12 @@ public sealed partial class SaMonthViewModel : ObservableObject
             UpdateTexts();
             return;
         }
-        LoadDecisions();
         IssueList.Set(b!.Build.Issues);
         Lines.Load(b);
         UpdateGroups(b);
         XsdValid = b.Build.Xml is null ? null : b.Build.XsdValid;
         CanSave = b.Build.Xml is not null;
         UpdateTexts();
-        UpdateDecision();
     }
 
     private void UpdateGroups(MonthBuildResult? b)
@@ -296,20 +273,41 @@ public sealed partial class SaMonthViewModel : ObservableObject
             case IssueGroups.Quantities:
                 return OpenAsync(new FixTarget(FixPlace.InvoiceLine) { All = true, Field = "Quantity" }, null);
             default:
-                // Tax codes: decided per document in the panel next to the list.
+                // Tax codes: decided per document, one after another in the review.
                 SelectedTab = TabFindings;
                 item.IsFiltered = true;
-                IssueList.Selected = IssueList.View.Cast<IssueRow>().FirstOrDefault();
-                return Task.CompletedTask;
+                return IssueList.VisibleRows.FirstOrDefault() is { } first ? ReviewAsync(first) : Task.CompletedTask;
         }
     }
 
-    /// <summary>Opens the form where a finding is fixed, at its record and field (a double click or Enter on the finding).</summary>
+    /// <summary>
+    /// A double click or Enter on a finding: the form where it is fixed, at its record and field; a finding without a form
+    /// (a question to decide, a matter of the reports, a note) opens its review.
+    /// </summary>
     private Task OpenFindingAsync(IssueRow row)
     {
         var b = SaState.Current.Build;
         if (b is null || !SetIsForClient) return Task.CompletedTask;
         return OpenAsync(FixTargets.Of(row.Issue, b), row);
+    }
+
+    /// <summary>
+    /// The review of the findings as the list shows them, from this one: the report rows behind each, the decision on it,
+    /// the form where it is fixed. The month is built again after decisions; a form chosen in the review opens after it.
+    /// </summary>
+    private async Task ReviewAsync(IssueRow row)
+    {
+        var b = SaState.Current.Build;
+        if (b is null || Client is not { } client || !SetIsForClient) return;
+        var rows = IssueList.VisibleRows;
+        var index = rows.ToList().IndexOf(row);
+        if (index < 0) (rows, index) = (new[] { row }, 0);
+        IssueList.Selected = row;
+        var review = new FindingReviewModel(rows, index, b, client);
+        await FindingReview.ShowAsync(review);
+        if (review.Current is { } last) IssueList.Selected = last;
+        if (review.Changed) await BuildAsync();
+        if (review.OpenForm is { } target) await OpenAsync(target, null);
     }
 
     private async Task OpenAsync(FixTarget target, IssueRow? row)
@@ -348,16 +346,9 @@ public sealed partial class SaMonthViewModel : ObservableObject
                 if (Page<ClientsPage>() is { } clients) clients.ShowField(target.Field);
                 Navigator.Go(typeof(ClientsPage));
                 return;
-            case FixPlace.Decision when CanDecide:
-                if (Page<SaMonthPage>() is { } decide) decide.ShowDecision(NeedsValue);
-                return;
-            case FixPlace.Report when target.File is not null:
-                var file = Path.GetFileName(target.File);
-                var text = target.Row is { } r ? Loc.Format("SaMonth_InReportRow", file, r) : Loc.Format("SaMonth_InReport", file);
-                if (await SaMappingsViewModel.ConfirmAsync(Loc.Get("SaMonth_InReportTitle"), text, Loc.Get("SaMonth_OpenReport"))) Shell.Open(target.File);
-                return;
             default:
-                if (row is not null) Notifier.Info(Loc.Get("SaMonth_NoForm"), row.Message);
+                // A question to decide, a matter of the reports, a note: the review, with the report rows behind it.
+                if (row is not null) await ReviewAsync(row);
                 return;
         }
     }
@@ -366,13 +357,6 @@ public sealed partial class SaMonthViewModel : ObservableObject
     {
         if (page?.ViewModel.RevealParty(target.PartyIds, target.PartyName, target.All) is { } party) page.ShowParty(party, target.Field);
         Navigator.Go(typeof(SaMappingsPage));
-    }
-
-    private void LoadDecisions()
-    {
-        _decisions = Client is { } c && ClientState.Current.TryOpen(out _)
-            ? ClientState.Current.Db.Resolutions(c.Id).ToDictionary(r => r.IssueKey, StringComparer.Ordinal)
-            : new Dictionary<string, Resolution>(StringComparer.Ordinal);
     }
 
     private void UpdateTexts()
@@ -396,29 +380,31 @@ public sealed partial class SaMonthViewModel : ObservableObject
         ContentDetails = Loc.Format("SaMonth_ContentDetails", a.SalesInvoices, a.PurchaseInvoices, a.Payments, a.Customers, a.Suppliers, a.Products, a.Accounts);
         var r = b.Build;
         XsdText = r.Xml is null ? Loc.Get("Val_XsdNotBuilt") : r.XsdValid ? Loc.Get("Val_XsdValid") : Loc.Format("Val_XsdInvalid", r.SchemaErrors.Count(e => !e.IsWarning));
+        // One line: what the file is (the schema, its size); what to do is said by the list and its hint.
+        var facts = $"{Loc.Get("Val_Xsd")}: {XsdText} · {ContentText}";
         if (r.Issues.ErrorCount > 0)
         {
             StatusSeverity = InfoBarSeverity.Error;
             StatusTitle = Loc.Format("Val_StatusErrorsTitle", r.Issues.ErrorCount);
-            StatusMessage = Loc.Get("SaMonth_ErrorsText");
+            StatusMessage = facts;
         }
         else if (!r.XsdValid)
         {
             StatusSeverity = InfoBarSeverity.Error;
             StatusTitle = Loc.Get("Val_StatusXsdTitle");
-            StatusMessage = Loc.Get("Val_StatusXsdText");
+            StatusMessage = $"{facts} · {Loc.Get("Val_StatusXsdText")}";
         }
         else if (r.Issues.WarningCount > 0)
         {
             StatusSeverity = InfoBarSeverity.Warning;
             StatusTitle = Loc.Format("Val_StatusWarningsTitle", r.Issues.WarningCount);
-            StatusMessage = Loc.Get("SaMonth_WarningsText");
+            StatusMessage = $"{facts} · {Loc.Get("SaMonth_WarningsShort")}";
         }
         else
         {
             StatusSeverity = InfoBarSeverity.Success;
             StatusTitle = Loc.Get("Val_StatusOkTitle");
-            StatusMessage = Loc.Get("SaMonth_OkText");
+            StatusMessage = $"{facts} · {Loc.Get("SaMonth_OkShort")}";
         }
     }
 
@@ -726,60 +712,6 @@ public sealed partial class SaMonthViewModel : ObservableObject
         if (d.ShowDialog(System.Windows.Application.Current.MainWindow) != true) return;
         var report = await SaMappingsViewModel.ImportWorkbooksAsync(client, d.FileNames);
         if (report is not null) await SaMappingsViewModel.ShowReportAsync(Loc.Get("SaMap_ImportResult"), report);
-        await BuildAsync();
-    }
-
-    // ------------------------------------------------------------------ decisions
-
-    private void UpdateDecision()
-    {
-        var issue = IssueList.Selected?.Issue;
-        var key = issue?.Key;
-        var decision = key is null ? null : _decisions.GetValueOrDefault(key);
-        HasDecision = decision is not null;
-        CanDecide = key is not null && (issue!.Severity != Severity.Info || HasDecision);
-        NeedsValue = key?.StartsWith("SA-B-TAX|", StringComparison.Ordinal) == true;
-        DecisionTitle = issue is null ? null : string.IsNullOrWhiteSpace(issue.Location) ? issue.Code : $"{issue.Code} · {issue.Location}";
-        DecisionText = decision is null ? null
-            : decision.Action == Resolutions.Value ? Loc.Format("SaMonth_DecisionValue", decision.Value, decision.CreatedUtc.ToLocalTime())
-            : Loc.Format("SaMonth_DecisionIgnore", decision.CreatedUtc.ToLocalTime());
-        DecisionValue = decision?.Value ?? "";
-        DecisionNote = decision?.Note ?? "";
-    }
-
-    private async Task DecideAsync(string action)
-    {
-        var key = IssueList.Selected?.Issue.Key;
-        if (Client is not { } client || key is null) return;
-        if (action == Resolutions.Value && DecisionValue.Trim().Length == 0)
-        {
-            Notifier.Warning(Loc.Get("SaMonth_NeedValue"), Loc.Get("SaMonth_NeedValueText"));
-            return;
-        }
-        ClientState.Current.Db.SaveResolution(client.Id, new Resolution
-        {
-            IssueKey = key,
-            Action = action,
-            Value = action == Resolutions.Value ? DecisionValue.Trim() : "",
-            Note = DecisionNote.Trim(),
-        });
-        ClientState.Current.NotifyDataChanged();
-        await BuildAsync();
-    }
-
-    [RelayCommand]
-    private Task AcknowledgeAsync() => DecideAsync(Resolutions.Ignore);
-
-    [RelayCommand]
-    private Task UseValueAsync() => DecideAsync(Resolutions.Value);
-
-    [RelayCommand]
-    private async Task RemoveDecisionAsync()
-    {
-        var key = IssueList.Selected?.Issue.Key;
-        if (Client is not { } client || key is null) return;
-        ClientState.Current.Db.DeleteResolution(client.Id, key);
-        ClientState.Current.NotifyDataChanged();
         await BuildAsync();
     }
 
