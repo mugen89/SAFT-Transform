@@ -144,6 +144,129 @@ public sealed class RegistryTests : IDisposable
     }
 
     [Fact]
+    public void A_value_typed_by_hand_and_removed_again_leaves_the_register_too()
+    {
+        // As a tester did before there were test buttons: "Test" typed as the city, learned by the register, and given to
+        // the same supplier at another client.
+        var db = new ClientDb(DbPath);
+        var a = NewClient(db, "Клиент А ЕООД", "999000063");
+        var b = NewClient(db, "Клиент Б ЕООД", "999000070");
+        var atA = new PartyRecord { Name = SoftwareADemo.EuSupplierName, Vat = SoftwareADemo.EuSupplierVat, Country = "DE", City = "Test" };
+        db.SaveParty(a.Id, atA);
+        db.SaveParty(b.Id, new PartyRecord { Name = SoftwareADemo.EuSupplierName, Vat = SoftwareADemo.EuSupplierVat, Country = "DE" });
+        db.FillFromRegistry(b.Id);
+        Assert.Equal("Test", db.Parties(b.Id).Single().City);
+        var entry = db.RegistryEntries().Single();
+        Assert.Equal(("Test", RegistrySources.Client, a.Id), (entry.City, entry.Source, entry.OriginClientId));
+
+        // Emptied by hand where the register learned it: it leaves the register and the other client, and stays empty.
+        var p = db.Parties(a.Id).Single();
+        p.City = "";
+        var saved = db.SaveParties(a.Id, new[] { p });
+        Assert.Equal((1, 1), (saved.RegistryCorrected, saved.PartiesUpdated));
+        Assert.Empty(saved.ComesBack);
+        entry = db.RegistryEntries().Single();
+        Assert.Equal(("DE", "", RegistrySources.Client, a.Id), (entry.Country, entry.City, entry.Source, entry.OriginClientId));
+        Assert.Empty(db.FillFromRegistry(a.Id).Filled);
+        Assert.Empty(db.FillFromRegistry(b.Id).Filled);
+        Assert.Equal(("DE", ""), (db.Parties(a.Id).Single().Country, db.Parties(a.Id).Single().City));
+        Assert.Equal(("DE", ""), (db.Parties(b.Id).Single().Country, db.Parties(b.Id).Single().City));
+
+        // The real city typed in later is learned as before and reaches the other client at its next fill.
+        p = db.Parties(a.Id).Single();
+        p.City = "München";
+        Assert.Equal(0, db.SaveParties(a.Id, new[] { p }).RegistryCorrected);
+        Assert.Equal("München", db.RegistryEntries().Single().City);
+        Assert.Single(db.FillFromRegistry(b.Id).Filled);
+        Assert.Equal("München", db.Parties(b.Id).Single().City);
+
+        // A correction of it reaches the register too, and the other client, which had it from the register.
+        p = db.Parties(a.Id).Single();
+        p.City = "Berlin";
+        saved = db.SaveParties(a.Id, new[] { p });
+        Assert.Equal((1, 1), (saved.RegistryCorrected, saved.PartiesUpdated));
+        Assert.Equal("Berlin", db.RegistryEntries().Single().City);
+        Assert.Equal("Berlin", db.Parties(b.Id).Single().City);
+
+        // Without a country and a city the entry has no address left, and so no client it came from; the VAT number
+        // still proves the country, as for an entry added without an address.
+        p = db.Parties(a.Id).Single();
+        (p.Country, p.City) = ("", "");
+        db.SaveParties(a.Id, new[] { p });
+        entry = db.RegistryEntries().Single();
+        Assert.Equal(("DE", "", "", (long?)null), (entry.Country, entry.City, entry.Source, entry.OriginClientId));
+    }
+
+    [Fact]
+    public void A_value_from_vies_another_client_or_a_checked_entry_stays_and_comes_back()
+    {
+        var db = new ClientDb(DbPath);
+        var a = NewClient(db, "Клиент А ЕООД", "999000063");
+        var b = NewClient(db, "Клиент Б ЕООД", "999000070");
+        var vat = "BG" + SoftwareADemo.SupplierEik;
+        db.SaveParty(a.Id, new PartyRecord { Name = SoftwareADemo.SupplierName, Vat = vat, Country = "BG", City = "Пловдив" });
+        db.SaveParty(b.Id, new PartyRecord { Name = SoftwareADemo.SupplierName, Vat = vat, Country = "BG" });
+        db.FillFromRegistry(b.Id);
+
+        // Client B had the city from the register, which learned it from client A: emptying it at B changes nothing there.
+        var p = db.Parties(b.Id).Single();
+        p.City = "";
+        var saved = db.SaveParties(b.Id, new[] { p });
+        Assert.Equal(0, saved.RegistryCorrected);
+        Assert.Equal(p.Id, Assert.Single(saved.ComesBack).Id);
+        Assert.Equal("Пловдив", db.RegistryEntries().Single().City);
+        Assert.Single(db.FillFromRegistry(b.Id).Filled);
+        Assert.Equal("Пловдив", db.Parties(b.Id).Single().City);
+
+        // An entry marked as checked keeps its value even against the client it came from.
+        var entry = db.RegistryEntries().Single();
+        entry.Verified = true;
+        db.SaveRegistryEntry(entry);
+        p = db.Parties(a.Id).Single();
+        p.City = "";
+        saved = db.SaveParties(a.Id, new[] { p });
+        Assert.Equal((0, 1), (saved.RegistryCorrected, saved.ComesBack.Count));
+        Assert.Equal("Пловдив", db.RegistryEntries().Single().City);
+
+        // As does a value typed in the register (its source is then the register's own).
+        entry = db.RegistryEntries().Single();
+        (entry.Verified, entry.City, entry.Source) = (false, "Асеновград", RegistrySources.User);
+        db.SaveRegistryEntry(entry);
+        p = db.Parties(a.Id).Single();
+        Assert.Equal("Асеновград", p.City);
+        p.City = "";
+        saved = db.SaveParties(a.Id, new[] { p });
+        Assert.Equal((0, 1), (saved.RegistryCorrected, saved.ComesBack.Count));
+
+        // The imports never correct the register, even where it learned the value from the same client.
+        var landlord = new PartyRecord { Name = SoftwareADemo.LandlordName, Vat = "BG" + SoftwareADemo.LandlordEik, Country = "BG", City = "Перник" };
+        db.SaveParty(a.Id, landlord);
+        landlord.City = "";
+        Assert.Equal(0, db.SaveParties(a.Id, new[] { landlord }, PartySources.Reports).RegistryCorrected);
+        Assert.Equal("Перник", db.RegistryEntries().Single(e => e.Name == SoftwareADemo.LandlordName).City);
+    }
+
+    [Fact]
+    public void A_correction_reaches_only_the_other_clients_parties_that_took_the_value_from_the_register()
+    {
+        var db = new ClientDb(DbPath);
+        var clients = new[] { NewClient(db, "Клиент А ЕООД", "999000063"), NewClient(db, "Клиент Б ЕООД", "999000070"), NewClient(db, "Клиент В ЕООД", "999000087") };
+        var vat = "BG" + SoftwareADemo.CustomerEik;
+        db.SaveParty(clients[0].Id, new PartyRecord { Name = SoftwareADemo.CustomerName, Vat = vat, Country = "BG", City = "Тест" });
+        // Client B takes the city from the register; client C's own import printed the same word.
+        db.SaveParty(clients[1].Id, new PartyRecord { Name = SoftwareADemo.CustomerName, Vat = vat, Country = "BG" });
+        db.FillFromRegistry(clients[1].Id);
+        db.SaveParties(clients[2].Id, new[] { new PartyRecord { Name = SoftwareADemo.CustomerName, Vat = vat, Country = "BG", City = "Тест" } }, PartySources.Reports);
+
+        var p = db.Parties(clients[0].Id).Single();
+        p.City = "Варна";
+        var saved = db.SaveParties(clients[0].Id, new[] { p });
+        Assert.Equal((1, 1), (saved.RegistryCorrected, saved.PartiesUpdated));
+        Assert.Equal("Варна", db.Parties(clients[1].Id).Single().City);
+        Assert.Equal("Тест", db.Parties(clients[2].Id).Single().City);
+    }
+
+    [Fact]
     public void A_registration_number_matches_with_the_same_country_or_name_and_a_name_alone_is_only_a_suggestion()
     {
         var db = new ClientDb(DbPath);

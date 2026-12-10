@@ -13,10 +13,22 @@ public sealed class RegistrySaveResult
     public List<string> TakenKeys { get; } = new();
 }
 
+/// <summary>What saving a client's parties did to the counterparty register.</summary>
+public sealed class PartySaveResult
+{
+    /// <summary>Register entries that took a correction made by hand in a party (values they had learned from that client).</summary>
+    public int RegistryCorrected { get; set; }
+    /// <summary>Other parties that took such a correction: those that had the old value from the register (usually other clients').</summary>
+    public int PartiesUpdated { get; set; }
+    /// <summary>Parties with a value removed by hand that the register still has: the next fill from the register puts it back.</summary>
+    public List<PartyRecord> ComesBack { get; } = new();
+}
+
 /// <summary>
 /// The counterparty register shared by all clients (schema 2): entries, their identity keys, and the link from each
 /// client party to its entry. Saving a party teaches the register what the party says (new entries, missing fields);
-/// the register's own values are changed only in the register, and such a change reaches the linked parties.
+/// the register's own values are changed in the register, or by hand in a party of the client the register learned
+/// them from, and such a change reaches the linked parties.
 /// </summary>
 public sealed partial class ClientDb
 {
@@ -319,10 +331,77 @@ public sealed partial class ClientDb
     // ------------------------------------------------------------------ learning from the clients
 
     /// <summary>
+    /// A party's address changed by hand (<paramref name="before"/> as it was stored, <paramref name="after"/> as it is
+    /// saved). When the register learned the old value from this client, and the entry is not marked as checked, the
+    /// register takes the change, an emptied value included: otherwise it would fill the old value in again at the next
+    /// import, build or opening of the register. The other parties that took the old value from the register get the
+    /// change too, as after a correction in the register. A value the register has from VIES, from the register itself or
+    /// from another client stays: that is corrected in the register. Test values are left out (the register never has them).
+    /// </summary>
+    private static void CorrectRegistry(SqliteConnection c, SqliteTransaction tx, RegistryIndex index, long clientId, PartyRecord before, PartyRecord after, PartySaveResult result)
+    {
+        var was = TestValues.Real(before);
+        var now = TestValues.Real(after);
+        if (index.Match(was, allowWeak: false)?.Entry is not { } entry) return;
+        if (entry.Source != RegistrySources.Client || entry.OriginClientId != clientId || entry.Verified) return;
+        // A party with another country than the entry's has an address of its own (as when the register fills a party).
+        if (was.Country.Trim().Length > 0 && entry.Country.Trim().Length > 0 && !SameText(was.Country, entry.Country)) return;
+        var old = entry.Copy();
+        var sameCity = SameText(was.City, entry.City);
+        var changed = false;
+        void Take(string from, string to, Func<string> get, Action<string> set)
+        {
+            // Only a value the entry has from the party: a field the entry lacks is learned as before.
+            if (from.Trim().Length == 0 || SameText(from, to) || !SameText(get(), from)) return;
+            set(to.Trim());
+            changed = true;
+        }
+        Take(was.Country, now.Country, () => entry.Country, v => entry.Country = v.ToUpperInvariant());
+        Take(was.City, now.City, () => entry.City, v => entry.City = v);
+        // The street and the postal code belong to the city.
+        if (sameCity)
+        {
+            Take(was.Street, now.Street, () => entry.Street, v => entry.Street = v);
+            Take(was.PostalCode, now.PostalCode, () => entry.PostalCode, v => entry.PostalCode = v);
+        }
+        if (!changed) return;
+        // Without a country and a city the entry has no address left to come from anyone (as when it was added without one).
+        if (entry.Country.Trim().Length == 0 && entry.City.Trim().Length == 0)
+        {
+            entry.Source = "";
+            entry.OriginClientId = null;
+        }
+        entry.UpdatedUtc = DateTime.UtcNow;
+        UpdateEntry(c, tx, entry);
+        result.RegistryCorrected++;
+        // Only the parties whose address came from the register: what another client imported or typed in stays.
+        result.PartiesUpdated += Propagate(c, tx, old, entry, p => p.AddressSource is PartySources.Registry or PartySources.Vies);
+    }
+
+    /// <summary>
+    /// A value removed by hand from the party (<paramref name="before"/> as it was stored, <paramref name="after"/> as it
+    /// is saved) that the register still has: the next fill from the register puts it back.
+    /// </summary>
+    private static bool ComesBack(RegistryIndex index, PartyRecord before, PartyRecord after)
+    {
+        var was = TestValues.Real(before);
+        var now = TestValues.Real(after);
+        static bool Emptied(string from, string to) => from.Trim().Length > 0 && to.Trim().Length == 0;
+        var emptied = new[] { Emptied(was.Country, now.Country), Emptied(was.City, now.City), Emptied(was.Street, now.Street), Emptied(was.PostalCode, now.PostalCode) };
+        if (!emptied.Any(e => e) || index.Match(now, allowWeak: false)?.Entry is not { } entry) return false;
+        var probe = now.Copy();
+        if (!RegistryIndex.FillParty(probe, entry, out _)) return false;
+        var filled = new[] { probe.Country, probe.City, probe.Street, probe.PostalCode };
+        return emptied.Zip(filled).Any(x => x.First && x.Second.Trim().Length > 0);
+    }
+
+    private static bool SameText(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// What a saved party teaches the register. Natural persons (EGN / LNC) are left out. A party with an EIK, VAT or
     /// registration number is found (or added) by it; a party known only by its name is shared only when it has an
     /// address, and only with an entry that is also known only by that name. An existing entry gets only the fields it
-    /// does not have: its own values are changed in the register.
+    /// does not have: its own values are changed in the register (or see <see cref="CorrectRegistry"/>).
     /// </summary>
     private static void Learn(SqliteConnection c, SqliteTransaction? tx, RegistryIndex index, long clientId, PartyRecord party)
     {
@@ -453,17 +532,18 @@ public sealed partial class ClientDb
     }
 
     /// <summary>
-    /// The new address of an entry in its linked parties, field by field where the party's field is empty or still the
-    /// old value. A party with a country of its own is left alone, and one with a city of its own keeps its street and
-    /// postal code too (they belong to that city).
+    /// The new address of an entry in its linked parties (those <paramref name="only"/> accepts, when given), field by
+    /// field where the party's field is empty or still the old value. A party with a country of its own is left alone,
+    /// and one with a city of its own keeps its street and postal code too (they belong to that city).
     /// </summary>
-    private static int Propagate(SqliteConnection c, SqliteTransaction tx, RegistryEntry old, RegistryEntry e)
+    private static int Propagate(SqliteConnection c, SqliteTransaction tx, RegistryEntry old, RegistryEntry e, Func<PartyRecord, bool>? only = null)
     {
         static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
         static bool Own(string value, string was, string now) => value.Trim().Length > 0 && !Same(value, was) && !Same(value, now);
         var count = 0;
         foreach (var party in PartiesLinkedTo(c, tx, e.Id))
         {
+            if (only is not null && !only(party)) continue;
             // Test values (the red test buttons) count as empty: the register's value replaces them.
             var testCountry = TestValues.IsTestCountry(party);
             var testCity = TestValues.IsTestCity(party);

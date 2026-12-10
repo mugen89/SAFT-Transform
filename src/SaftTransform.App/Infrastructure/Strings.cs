@@ -901,6 +901,9 @@ public static class Strings
         ["SaMap_SaveFirstText"] = ("Запишете или отменете промените в таблиците.", "Save or undo the changes in the tables."),
         ["SaMap_Saved"] = ("Промените са записани", "Changes saved"),
         ["SaMap_SavedText"] = ("{0} сметки, {1} контрагенти, {2} продукта", "{0} accounts, {1} parties, {2} products"),
+        ["SaMap_SavedTextRegistry"] = (
+            "{0} сметки, {1} контрагенти, {2} продукта; поправката влезе и в общия регистър ({3} записа)",
+            "{0} accounts, {1} parties, {2} products; the correction went into the shared register too ({3} entries)"),
         ["SaMap_SaveProblems"] = ("Проверете", "Please check"),
         ["SaMap_ProductsProposed"] = ("Предложени продукти", "Products proposed"),
         ["SaMap_ProductsProposedText"] = (
@@ -1204,8 +1207,8 @@ public static class Strings
         ["RegCl_SummaryVies"] = ("във VIES {0}", "in VIES {0}"),
         ["RegCl_SummaryNone"] = ("без номер {0}", "no number {0}"),
         ["RegCl_Hint"] = (
-            "Само контрагентите на избрания клиент. „ЕИК / ДДС от“ и „Адрес от“ казват откъде са данните: от импортираните отчети, от Excel, въведени ръчно, от AI, от VIES или от общия регистър; „неизвестно“ — записани преди тази версия. „VIES“ е отговорът на последната проверка. Промените тук се записват като „Ръчно“.",
-            "Only the selected client's counterparties. 'EIK / VAT from' and 'Address from' tell where the data came from: the imported reports, Excel, typed by hand, AI, VIES or the shared register; 'not known' — saved before this version. 'VIES' is the answer of the last check. Changes made here are recorded as 'By hand'."),
+            "Само контрагентите на избрания клиент. „ЕИК / ДДС от“ и „Адрес от“ казват откъде са данните: от импортираните отчети, от Excel, въведени ръчно, от AI, от VIES или от общия регистър; „неизвестно“ — записани преди тази версия. „VIES“ е отговорът на последната проверка. Промените тук се записват като „Ръчно“; поправка на адрес, който регистърът е научил от този клиент, поправя и регистъра.",
+            "Only the selected client's counterparties. 'EIK / VAT from' and 'Address from' tell where the data came from: the imported reports, Excel, typed by hand, AI, VIES or the shared register; 'not known' — saved before this version. 'VIES' is the answer of the last check. Changes made here are recorded as 'By hand'; correcting an address the register learned from this client corrects the register too."),
         ["RegSrc_Reports"] = ("Отчети (импорт)", "Reports (import)"),
         ["RegSrc_Excel"] = ("Excel (импорт)", "Excel (import)"),
         ["RegSrc_User"] = ("Ръчно", "By hand"),
@@ -1319,6 +1322,10 @@ public static class Strings
         ["Reg_TakenKeysText"] = (
             "Тези номера вече са на друг запис от регистъра и не са добавени:\n{0}",
             "These numbers already belong to another register entry and were not added:\n{0}"),
+        ["Reg_ComesBack"] = ("Регистърът ще ги попълни отново", "The register will fill them in again"),
+        ["Reg_ComesBackText"] = (
+            "Изтрихте стойност, която общият регистър пази за всички клиенти: от VIES, от друг клиент, въведена или отбелязана като проверена в регистъра. При следващото попълване от регистъра (импорт, „Създай“, отваряне на регистъра) тя ще се върне при:\n{0}\n\nАко стойността е грешна, поправете я в „Регистър на контрагенти“ › „Общ регистър“: поправката стига до всички клиенти.",
+            "You removed a value the shared register keeps for all clients: from VIES, from another client, or typed in or marked as checked in the register. The next fill from the register (an import, Build, opening the register) puts it back for:\n{0}\n\nIf the value is wrong, correct it under 'Counterparty register' › 'Shared register': the correction reaches every client."),
 
         // ------------------------------------------------------------------ monthly file: the review of a finding
         ["Rev_Title"] = ("Преглед на бележка", "Finding review"),

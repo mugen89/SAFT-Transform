@@ -68,6 +68,7 @@ A working document, 7 December 2026. [English version below](#english).
 - **Физическите лица** (с ЕГН или ЛНЧ) не влизат в регистъра.
 - **Контрагенти на клиента** (отделен таб): контрагентите на избрания клиент и откъде са ЕИК, ДДС номерът и адресът — отчети (импорт), Excel (импорт), ръчно, VIES, AI или общ регистър — заедно с резултата от проверката във VIES. Таб „Общ регистър“ по подразбиране показва само контрагентите на избрания клиент.
 - **Поправка в регистъра** се пренася при всички клиенти, чийто контрагент няма собствена стойност.
+- **Поправка в контрагента:** ако регистърът е научил стойността от същия клиент и записът не е отбелязан като проверен, поправката — и изтриването — влиза и в регистъра, а оттам при другите клиенти, които са я взели от регистъра. Стойност от VIES, от друг клиент или въведена в регистъра се поправя в „Общ регистър“; изтрита само при клиента, тя се попълва отново и програмата го казва при записа.
 - **VIES** (регистърът на ЕС за ДДС номерата):
   - проверява се само с бутон: ДДС номерата от ЕС, а за българска фирма само с ЕИК — „BG“ + ЕИК;
   - фирма, която не е регистрирана по ДДС, остава за AI;
@@ -157,6 +158,7 @@ The most common error in the monthly file is a party without a city or country. 
 - **Natural persons** (with an EGN or LNC) are not added to the register.
 - **The client's counterparties** (a tab of its own): the selected client's parties and where their EIK, VAT number and address came from — reports (import), Excel (import), by hand, VIES, AI or the shared register — with the VIES result. The "Shared register" tab shows only the selected client's parties by default.
 - **A correction in the register** reaches every client whose party has no value of its own.
+- **A correction in a party:** when the register learned the value from the same client and the entry is not marked as checked, the correction — a removal too — goes into the register, and from there to the other clients that took the value from the register. A value from VIES, from another client or typed in the register is corrected under "Shared register"; removed only at the client, it is filled in again, and the program says so on saving.
 - **VIES** (the EU register of VAT numbers):
   - it is queried only on a click: the EU VAT numbers, and for a Bulgarian company with only an EIK, "BG" + the EIK;
   - a company not registered for VAT is left for the AI;

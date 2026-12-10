@@ -352,36 +352,48 @@ public sealed partial class ClientDb
         AddressSource = r.GetString(at + 17),
     };
 
-    /// <summary>Inserts (Id = 0) or updates the party and returns its ID; the shared counterparty register learns from it.</summary>
+    /// <summary>
+    /// Inserts (Id = 0) or updates the party, as typed in by hand, and returns its ID; the shared counterparty register
+    /// learns from it (see <see cref="SaveParties"/>).
+    /// </summary>
     public long SaveParty(long clientId, PartyRecord p)
     {
-        using var c = Open();
-        using var tx = c.BeginTransaction();
-        if (SaveParty(c, tx, clientId, p)) Learn(c, tx, LoadIndex(c, tx), clientId, p);
-        tx.Commit();
+        SaveParties(clientId, new[] { p });
         return p.Id;
     }
 
     /// <summary>
     /// Saves several parties in one transaction; the shared counterparty register learns from them. <paramref name="by"/>
     /// is the source of every value that changes (<see cref="PartySources"/>: the reports, the parties workbook); without
-    /// it a changed value keeps the source the step that changed it set, or, with none set, was typed in by hand.
+    /// it a changed value keeps the source the step that changed it set, or, with none set, was typed in by hand. Without
+    /// it, too, a corrected address reaches the register where the register learned the old value from this client.
     /// </summary>
-    public void SaveParties(long clientId, IEnumerable<PartyRecord> parties, string? by = null)
+    public PartySaveResult SaveParties(long clientId, IEnumerable<PartyRecord> parties, string? by = null)
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
         var index = LoadIndex(c, tx);
+        var result = new PartySaveResult();
         foreach (var p in parties)
-            if (SaveParty(c, tx, clientId, p, by)) Learn(c, tx, index, clientId, p);
+        {
+            if (!SaveParty(c, tx, clientId, p, by, out var stored)) continue;
+            var byHand = by is null && stored is not null;
+            if (byHand) CorrectRegistry(c, tx, index, clientId, stored!, p, result);
+            Learn(c, tx, index, clientId, p);
+            if (byHand && ComesBack(index, stored!, p)) result.ComesBack.Add(p);
+        }
         tx.Commit();
+        return result;
     }
 
-    /// <summary>Inserts or updates the party; false when the party belongs to another client (nothing written).</summary>
-    private static bool SaveParty(SqliteConnection c, SqliteTransaction? tx, long clientId, PartyRecord p, string? by = null)
+    /// <summary>
+    /// Inserts or updates the party; false when the party belongs to another client (nothing written).
+    /// <paramref name="stored"/> is the party as it was stored (null for a new one).
+    /// </summary>
+    private static bool SaveParty(SqliteConnection c, SqliteTransaction? tx, long clientId, PartyRecord p, string? by, out PartyRecord? stored)
     {
         TestValues.Tidy(p);
-        var stored = p.Id == 0 ? null : StoredParty(c, tx, clientId, p.Id);
+        stored = p.Id == 0 ? null : StoredParty(c, tx, clientId, p.Id);
         if (p.Id != 0 && stored is null) return false;
         p.RegistrationSource = SourceOf(stored?.Registration, stored?.RegistrationSource, p.Registration, p.RegistrationSource, by);
         p.VatSource = SourceOf(stored?.Vat, stored?.VatSource, p.Vat, p.VatSource, by);

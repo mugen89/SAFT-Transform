@@ -449,6 +449,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         var client = ClientState.Current.Client;
         if (client is null) return;
         var problems = new List<string>();
+        var comesBack = new List<string>();
         var db = ClientState.Current.Db;
         try
         {
@@ -466,7 +467,8 @@ public sealed partial class SaMappingsViewModel : ObservableObject
                 if (p.SaftId.Length > 0 && Core.Identifiers.PartyId.Check(p.SaftId) is { IsValid: false } bad)
                     problems.Add($"{p.Name}: SAF-T ID „{p.SaftId}“ — {Loc.Pick(bad.ProblemBg, bad.ProblemEn)}");
             }
-            db.SaveParties(client.Id, parties);
+            var savedParties = db.SaveParties(client.Id, parties);
+            comesBack.AddRange(savedParties.ComesBack.Select(p => p.Name));
 
             // Products: rows without a code are dropped; a code that disappeared is deleted.
             var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -494,7 +496,9 @@ public sealed partial class SaMappingsViewModel : ObservableObject
                 db.SaveClient(stored);
             }
             ClientState.Current.NotifyDataChanged();
-            Notifier.Success(Loc.Get("SaMap_Saved"), Loc.Format("SaMap_SavedText", accounts.Count, parties.Count, products.Count));
+            Notifier.Success(Loc.Get("SaMap_Saved"), savedParties.RegistryCorrected > 0
+                ? Loc.Format("SaMap_SavedTextRegistry", accounts.Count, parties.Count, products.Count, savedParties.RegistryCorrected)
+                : Loc.Format("SaMap_SavedText", accounts.Count, parties.Count, products.Count));
         }
         catch (Exception ex)
         {
@@ -507,6 +511,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         }
         Load();
         if (problems.Count > 0) await ShowReportAsync(Loc.Get("SaMap_SaveProblems"), string.Join(Environment.NewLine, problems));
+        if (comesBack.Count > 0) await ShowReportAsync(Loc.Get("Reg_ComesBack"), Loc.Format("Reg_ComesBackText", string.Join(Environment.NewLine, comesBack)));
     }
 
     private bool Guard()

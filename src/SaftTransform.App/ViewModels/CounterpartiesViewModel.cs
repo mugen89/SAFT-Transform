@@ -558,6 +558,7 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
         var client = ClientState.Current.Client;
         var db = ClientState.Current.Db;
         var taken = new List<string>();
+        var comesBack = new List<string>();
         int parties = 0, entries = 0, updated = 0;
         try
         {
@@ -566,8 +567,12 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
             {
                 var changed = PartyRows.Select(r => r.P).Where(p => _partySnapshot.TryGetValue(p.Id, out var old) && old != Snap(p)).ToList();
                 foreach (var p in changed) p.Country = p.Country.Trim().ToUpperInvariant();
-                db.SaveParties(client.Id, changed);
+                var saved = db.SaveParties(client.Id, changed);
                 parties = changed.Count;
+                // A corrected address the register learned from this client corrects the register too.
+                entries += saved.RegistryCorrected;
+                updated += saved.PartiesUpdated;
+                comesBack.AddRange(saved.ComesBack.Select(p => p.Name));
             }
             foreach (var row in Entries)
             {
@@ -594,6 +599,7 @@ public sealed partial class CounterpartiesViewModel : ObservableObject
         }
         Load();
         if (taken.Count > 0) await SaMappingsViewModel.ShowReportAsync(Loc.Get("Reg_TakenKeys"), Loc.Format("Reg_TakenKeysText", string.Join(Environment.NewLine, taken)));
+        if (comesBack.Count > 0) await SaMappingsViewModel.ShowReportAsync(Loc.Get("Reg_ComesBack"), Loc.Format("Reg_ComesBackText", string.Join(Environment.NewLine, comesBack)));
     }
 
     private static bool SameAddress(RegistryEntry a, RegistryEntry b)
