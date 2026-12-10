@@ -57,6 +57,9 @@ public static class AiTemplates
     /// <summary>The category of the templates for the parties' numbers, countries and addresses.</summary>
     public const string Parties = "parties";
 
+    /// <summary>The category of the templates for the accounts' NRA accounts and types.</summary>
+    public const string Accounts = "accounts";
+
     /// <summary>Put into a template's text, it stands for the common rules of its category (the workbook, certainty, saving).</summary>
     public const string CommonRulesTag = "{{ОБЩИ ПРАВИЛА}}";
 
@@ -71,6 +74,7 @@ public static class AiTemplates
 
     private static readonly Lazy<string> Common = new(() => Resource("ai-common-rules.md").Trim());
     private static readonly Lazy<string> CommonParties = new(() => Resource("ai-common-rules-parties.md").Trim());
+    private static readonly Lazy<string> CommonAccounts = new(() => Resource("ai-common-rules-accounts.md").Trim());
 
     private static readonly Lazy<IReadOnlyList<AiTemplate>> BuiltInList = new(() =>
         typeof(AiTemplates).Assembly.GetManifestResourceNames()
@@ -83,10 +87,20 @@ public static class AiTemplates
     public static string CommonRules => Common.Value;
 
     /// <summary>The common rules of a category's templates.</summary>
-    public static string CommonRulesFor(string? category) => CategoryOf(category) == Parties ? CommonParties.Value : Common.Value;
+    public static string CommonRulesFor(string? category) => CategoryOf(category) switch
+    {
+        Parties => CommonParties.Value,
+        Accounts => CommonAccounts.Value,
+        _ => Common.Value,
+    };
 
-    /// <summary>The category a template is shown in: <see cref="Parties"/>, else <see cref="Products"/>.</summary>
-    public static string CategoryOf(string? category) => string.Equals(category?.Trim(), Parties, StringComparison.OrdinalIgnoreCase) ? Parties : Products;
+    /// <summary>The category a template is shown in: <see cref="Parties"/> or <see cref="Accounts"/>, else <see cref="Products"/>.</summary>
+    public static string CategoryOf(string? category) => category?.Trim().ToLowerInvariant() switch
+    {
+        Parties => Parties,
+        Accounts => Accounts,
+        _ => Products,
+    };
 
     /// <summary>The templates that come with the program.</summary>
     public static IReadOnlyList<AiTemplate> BuiltIn => BuiltInList.Value;
@@ -223,22 +237,29 @@ public static class AiTemplates
     /// <summary>A new template of the user's: a short task to describe, then the common rules; saved in <paramref name="folder"/>.</summary>
     public static AiTemplate New(string folder, string category = Products)
     {
-        var parties = CategoryOf(category) == Parties;
+        var kind = CategoryOf(category);
         var t = new AiTemplate
         {
             Id = NewId(folder),
-            Category = CategoryOf(category),
+            Category = kind,
             Title = "Мой шаблон",
             Description = "Опишете за какво е шаблонът.",
-            Body = parties
-                ? "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Контрагенти за AI“ е от програмата за SAF-T: в него са клиенти и доставчици на фирмата, на които липсват номер, държава или адрес.\n\n" +
-                  "Опишете тук задачата и особеностите на клиента: с какви фирми работи, от кои държави са, как счетоводителите записват имената им, какво да се пита.\n\n" + CommonRulesTag + "\n"
-                : "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Продукти за AI“ е от програмата за SAF-T.\n\n" +
-                  "Опишете тук задачата и особеностите на клиента: с какво се занимава фирмата, какви са продуктите, какво да се пита.\n\n" + CommonRulesTag + "\n",
+            Body = kind switch
+            {
+                Parties => "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Контрагенти за AI“ е от програмата за SAF-T: в него са клиенти и доставчици на фирмата, на които липсват номер, държава или адрес.\n\n" +
+                           "Опишете тук задачата и особеностите на клиента: с какви фирми работи, от кои държави са, как счетоводителите записват имената им, какво да се пита.\n\n" + CommonRulesTag + "\n",
+                Accounts => "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Сметки за AI“ е от програмата за SAF-T: в него са сметките на фирмата, за които се избира сметка по сметкоплана на НАП.\n\n" +
+                            "Опишете тук задачата и особеностите на сметкоплана на клиента: как са номерирани сметките, кои раздели не следват Националния сметкоплан, какво да се пита.\n\n" + CommonRulesTag + "\n",
+                _ => "# Мой шаблон\n\nТи си помощник на счетоводител, който подготвя месечния SAF-T файл за НАП. Прикаченият Excel файл „Продукти за AI“ е от програмата за SAF-T.\n\n" +
+                     "Опишете тук задачата и особеностите на клиента: с какво се занимава фирмата, какви са продуктите, какво да се пита.\n\n" + CommonRulesTag + "\n",
+            },
         };
-        t.SkillDescription = parties
-            ? "Търси официалните данни на контрагентите във файла „Контрагенти за AI“ (SAF-T) и ги попълва по указанията на потребителя."
-            : "Попълва кодове по КН и мерки във файла „Продукти за AI“ (SAF-T) по указанията на потребителя.";
+        t.SkillDescription = kind switch
+        {
+            Parties => "Търси официалните данни на контрагентите във файла „Контрагенти за AI“ (SAF-T) и ги попълва по указанията на потребителя.",
+            Accounts => "Избира сметки по сметкоплана на НАП във файла „Сметки за AI“ (SAF-T) по указанията на потребителя.",
+            _ => "Попълва кодове по КН и мерки във файла „Продукти за AI“ (SAF-T) по указанията на потребителя.",
+        };
         Save(t, folder);
         return t;
     }

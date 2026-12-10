@@ -5,6 +5,31 @@ using SaftTransform.Core.Storage;
 
 namespace SaftTransform.Core.Sources.SoftwareA;
 
+/// <summary>How <see cref="MappingSuggester.ProposeNra"/> found its NRA account.</summary>
+public enum NraBasis
+{
+    /// <summary>Nothing found: no NRA account is proposed.</summary>
+    None,
+
+    /// <summary>The NRA chart has the same number.</summary>
+    SameNumber,
+
+    /// <summary>The longest leading part of the number that the NRA chart has (4112 → 411).</summary>
+    Prefix,
+
+    /// <summary>A special four-digit NRA account that the name does not mention: its three-digit account instead.</summary>
+    Special,
+
+    /// <summary>A group the NRA has only as five-digit accounts (601, 602, 606, 609): the one a keyword of the name points to.</summary>
+    ByName,
+
+    /// <summary>Such a group without a keyword in the name: the group's "other" account.</summary>
+    Other,
+}
+
+/// <summary>An NRA account proposed for a client account, how it was found and why (in both languages).</summary>
+public sealed record NraProposal(string? Code, NraBasis Basis, string ReasonBg, string ReasonEn);
+
 /// <summary>
 /// Proposes the client mapping from an import: the NRA account and the type of every account in use, how its
 /// sub-accounts are reported, and the customers and suppliers behind the sub-accounts and the VAT ledgers.
@@ -21,33 +46,45 @@ public static class MappingSuggester
     /// </summary>
     public static (string? Code, string ReasonBg, string ReasonEn) SuggestNra(string account, string? name, ReferenceData r)
     {
+        var p = ProposeNra(account, name, r);
+        return (p.Code, p.ReasonBg, p.ReasonEn);
+    }
+
+    /// <summary>The proposal of <see cref="SuggestNra"/> with how it was found (<see cref="NraBasis"/>).</summary>
+    public static NraProposal ProposeNra(string account, string? name, ReferenceData r)
+    {
         account = account.Trim();
-        var codes = r.Accounts.Select(a => a.Code).ToHashSet(StringComparer.Ordinal);
+        var codes = NraCodes(r);
         var digits = new string(account.TakeWhile(char.IsAsciiDigit).ToArray());
-        if (digits.Length == 0) return (null, "сметката не започва с цифри", "the account does not start with digits");
+        if (digits.Length == 0) return new(null, NraBasis.None, "сметката не започва с цифри", "the account does not start with digits");
         if (codes.Contains(digits))
         {
             // The NRA's own four-digit accounts for funds, pensions and credit institutions: a client's account with the
             // same number is usually an ordinary analytic of the three-digit account, unless its name says otherwise.
             if (Specialised.TryGetValue(digits, out var keyword) && codes.Contains(digits[..3]) &&
                 !(name ?? "").Contains(keyword, StringComparison.OrdinalIgnoreCase))
-                return (digits[..3], $"{digits} при НАП е специална сметка („{keyword}…“), а името не я споменава", $"{digits} is a special NRA account ('{keyword}…') and the name does not mention it");
-            return (digits, "същият номер", "same number");
+                return new(digits[..3], NraBasis.Special, $"{digits} при НАП е специална сметка („{keyword}…“), а името не я споменава", $"{digits} is a special NRA account ('{keyword}…') and the name does not mention it");
+            return new(digits, NraBasis.SameNumber, "същият номер", "same number");
         }
         for (var len = Math.Min(digits.Length, 5); len >= 3; len--)
         {
             var prefix = digits[..len];
-            if (len < digits.Length && codes.Contains(prefix)) return (prefix, $"по първите {len} цифри", $"by the first {len} digits");
+            if (len < digits.Length && codes.Contains(prefix)) return new(prefix, NraBasis.Prefix, $"по първите {len} цифри", $"by the first {len} digits");
             if (len == 3 && FiveDigitGroups.TryGetValue(prefix, out var group))
             {
                 var byName = ByName(group, name);
                 return byName is not null
-                    ? (byName, $"група {prefix}, по името „{name}“", $"group {prefix}, by the name '{name}'")
-                    : (group.Fallback, $"група {prefix} — няма ключова дума в името, предложена е „други“", $"group {prefix} — no keyword in the name, 'other' is proposed");
+                    ? new(byName, NraBasis.ByName, $"група {prefix}, по името „{name}“", $"group {prefix}, by the name '{name}'")
+                    : new(group.Fallback, NraBasis.Other, $"група {prefix} — няма ключова дума в името, предложена е „други“", $"group {prefix} — no keyword in the name, 'other' is proposed");
             }
         }
-        return (null, "няма такава сметка в номенклатурата на НАП", "no such account in the NRA chart");
+        return new(null, NraBasis.None, "няма такава сметка в номенклатурата на НАП", "no such account in the NRA chart");
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ReferenceData, HashSet<string>> Codes = new();
+
+    /// <summary>The codes of the NRA chart (kept per reference data: the mapping's table asks for every row).</summary>
+    internal static HashSet<string> NraCodes(ReferenceData r) => Codes.GetValue(r, x => x.Accounts.Select(a => a.Code).ToHashSet(StringComparer.Ordinal));
 
     /// <summary>NRA four-digit accounts for special activities, with the word their name must contain to be chosen.</summary>
     private static readonly Dictionary<string, string> Specialised = new(StringComparer.Ordinal)

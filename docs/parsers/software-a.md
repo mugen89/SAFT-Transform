@@ -46,7 +46,9 @@ group in the app, so the programs stay apart.
    - records the files (name, hash, period) in the import history and remembers the folder.
 2. **Mapping** (*Mapping*). Review what the import suggested: the NRA account, type, sub-account handling and
    currency of each account; the parties' identification and address; the products; the tax code of each
-   ledger column; the decisions taken so far. Each table also goes to Excel and back (section 9).
+   ledger column; the decisions taken so far. Each table also goes to Excel and back (section 9). Each account
+   shows why it has its NRA account and how sure that is (section 6.1); for a chart that does not follow the
+   national one, an AI assistant or another client's mapping helps (section 9).
 3. **Monthly file** (*Monthly file*). `Assembler` builds the SAF-T `AuditFile` for one month from the reports
    and the stored data (`SA-B-`). Then the client's decisions are applied, and `ReportBuilder.Build` prepares,
    validates (the rules of steps 1–2), writes the XML and checks it against the XSD.
@@ -309,6 +311,21 @@ client's or one remembered for it.
   | `merge` | the sub-accounts are summed into the account | other accounts with sub-accounts |
 
   ⚠ The defaults suit the samples (602/16 → 60202, 602/24 → 60203, 609/5 → 60901 by name).
+- **Why and how sure** (`AccountAdvice.Why`; *Mapping › Accounts*, column "Why and how sure"):
+
+  | Certainty | When |
+  |---|---|
+  | Exact | the NRA chart has the same number |
+  | By number | by the leading digits (4112 → 411) |
+  | Guess | by a keyword of the name, the group's "other" account, a specialised account set aside, a sub-account taking its account's, or a proposal the program would not make any more |
+  | None | no NRA account (with what the program would propose), or one the chart does not have |
+  | Chosen | set by hand (origin `user`), from the accounts workbook (`import`), copied from another client (`copy`), from an AI's answer (`ai`), or a guess the user confirmed |
+
+  The origin (`AccountOrigins`) follows what changed the row and is stored when the row is saved; confirming does
+  not change it. *Only to check* shows the guesses, the rows without an NRA account and the doubtful ones (§7.1).
+  *NRA account…* searches the NRA chart by the start of the code or by words of the name and group (`NraSearch`)
+  and sets the NRA account, the type or both for all the selected rows at once (type: kept, by the NRA account
+  chosen, or given).
 
 ### 6.2 Parties (`MappingSuggester.Learn`)
 
@@ -370,6 +387,17 @@ On currency accounts "Колич." is the amount in the foreign currency, not a 
   With the month's own trial balance, opening + the month's journal turnover must give its closing balance
   (`SA-B-TBDIFF`).
 - Customer and supplier balances come from the sub-accounts.
+- **Doubtful mappings** (`AccountAdvice`): warnings with a key, acknowledged per account and value, that open the
+  row in *Mapping › Accounts*:
+  - `SA-B-ACC-CLASS`: the NRA account is of another class than the account (6… → 7…). A class the NRA chart does
+    not have (a client's class 8) is not compared.
+  - `SA-B-ACC-PARTY`: customers on an NRA account outside the settlement accounts (class 4) or in the suppliers'
+    group 40; suppliers outside class 4 or in the customers' group 41.
+  - `SA-B-ACC-SIDE`: a credit balance on an active account or a debit balance on a passive one (the closing balance
+    first, then the opening one).
+
+  The program's own proposals never cross a class: these catch the choices made by hand, in a workbook, by copying
+  or by an AI, above all in a chart that does not follow the national one. Only stored rows are checked.
 - Customers and suppliers come from the client's data, not from a sheet row. The validator's findings on them
   (`REQ` "Fill in 'City'", …) name the party in the *Location* column.
 
@@ -575,6 +603,22 @@ VAT numbers are checked (an EGN is never taken), and only empty fields are fille
 country that differs keeps the city and address, a city that differs keeps the street and postal code, and numbers
 of another company change nothing. Test values count as empty.
 
+The "Сметки за AI" workbook (`AccountAiWorkbook`, *Mapping › Accounts › Non-standard chart › 1. Export for AI*) is for
+a chart that does not follow the national one. It holds the accounts the table shows (filter with *Only to check*
+first), with no amounts and no client name; an IBAN in an account's name is masked. Columns: Client account · Account
+name · Sub-accounts · Now: NRA account · Now: why, then, for the assistant, NRA account · Type (both filled in with the
+present values) · Certainty · Note or question · Other possible accounts. The sheets "Сметкоплан на НАП" (the chart)
+and "Указания" go with it. Reading it back (`WB-AIA-*`): rows of high or medium certainty with an account of the chart
+are put in the table, not confirmed, with origin `ai`; rows of low certainty and accounts the chart does not have are
+only shown, with the assistant's question. Nothing is stored until *Save*. Its templates are the category `accounts`
+(`smetki-osnoven`, `smetki-nestandarten`). `ClientWorkbooks.Import` refuses the file and says where it belongs.
+
+**Copying another client's mapping** (`MappingCopy`, same panel): the NRA account, type, sub-accounts, currency and
+"Колич." meaning of another client's accounts, for this client's accounts of the same number (sub-accounts too). By
+default only untouched rows (origin `auto`, not confirmed) change. Rows set by a person or confirmed are replaced, and
+the other client's other accounts added, only when asked. Copied rows have origin `copy` and are not confirmed; a name
+that differs between the two clients is pointed out.
+
 ### 9.1 Invoice lines in the program (`InvoiceLineEdits`)
 
 *Monthly file › Invoice lines* is the program's counterpart of the invoice lines workbook. It lists the month's lines
@@ -719,7 +763,10 @@ are fixed with data.
 | Code | Severity | Decision | Message (EN) |
 |---|---|---|---|
 | `SA-B-ACC-AUTO` | Warning |  | … accounts are not stored for the client and were mapped automatically: …. Import the reports under 'Import reports' so they are stored and can be reviewed. |
+| `SA-B-ACC-CLASS` | Warning | yes | Account … is in class …, but its NRA account … is in class … . Check the NRA account under 'Mapping' › 'Accounts'; if it is right, acknowledge the finding. |
 | `SA-B-ACC-CONF` | Info |  | … accounts use a suggestion that is not confirmed yet: …. |
+| `SA-B-ACC-PARTY` | Warning | yes | The sub-accounts of … are reported as …, but …. Check the NRA account and the 'Sub-accounts' column under 'Mapping' › 'Accounts'; if it is right, acknowledge the finding. |
+| `SA-B-ACC-SIDE` | Warning | yes | Account … is …, but its … balance is … . If its balance can be either, its type is 'Bifunctional' — change it under 'Mapping' › 'Accounts'; otherwise check the NRA account or acknowledge the finding. |
 | `SA-B-CLIENT` | Warning | yes | The reports belong to '…', but the selected client is '…'. |
 | `SA-B-CURRENCY` | Warning |  | Accounts where 'Колич.' is a currency amount but no currency is set: …. Set the currency under 'Mapping' › 'Accounts'. |
 | `SA-B-EIK` | Error | yes | The chart of accounts belongs to EIK …, but the client's EIK is … — are the reports of another company? |
@@ -774,6 +821,13 @@ are fixed with data.
 | `WB-AI-LOW` | Warning |  | Product …: low certainty — not applied, you decide.… |
 | `WB-AI-SHEET` | Error |  | '…' has no sheet with the columns 'Код на продукта' and 'Сигурност' — it is not the 'Продукти за AI' workbook exported by the program. |
 | `WB-AI-UOM` | Warning |  | Product …: unit '…' is not in the NRA's list — not applied. |
+| `WB-AIA-CERT` | Warning |  | Account …: certainty '…' is not 'Висока', 'Средна' or 'Ниска' — taken as low. |
+| `WB-AIA-CODE` | Error |  | Row without the client's account — skipped. |
+| `WB-AIA-DUP` | Error |  | Account … is repeated — the first row is used. |
+| `WB-AIA-LOW` | Warning |  | Account …: low certainty — not applied, you decide.… |
+| `WB-AIA-NRA` | Warning |  | Account …: '…' is not in the NRA chart — not applied. |
+| `WB-AIA-SHEET` | Error |  | '…' has no sheet with the columns 'Сметка на клиента' and 'Сигурност' — it is not the 'Сметки за AI' workbook exported by the program. |
+| `WB-AIA-TYPE` | Warning |  | Account …: type '…' — 'Активна', 'Пасивна' or 'Активно-пасивна'; ignored. |
 | `WB-AIP-CERT` | Warning |  | …: certainty '…' is not 'Висока', 'Средна' or 'Ниска' — taken as low. |
 | `WB-AIP-COUNTRY` | Warning |  | …: country '…' is not an ISO 3166 code (BG, DE, IE …) — ignored. |
 | `WB-AIP-CTRYVAT` | Info |  | …: the country is …, but the VAT number is from … — check it (possible when the company is VAT-registered in another country too). |
@@ -817,7 +871,7 @@ are fixed with data.
 | `INV-EDIT-QxP` | Warning |  | No. …, line …: quantity × price = …, but the amount is …. |
 | `INV-EDIT-UOM` | Error |  | No. …, line …: unit '…' is not in the nomenclature — not taken. |
 
-<!-- 173 codes -->
+<!-- 183 codes -->
 
 ### Not confirmed (`SA-Q…`)
 

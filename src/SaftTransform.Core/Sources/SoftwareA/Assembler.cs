@@ -634,6 +634,7 @@ public static class Assembler
                 var account = key.Contains('/') ? key[..key.IndexOf('/')] : key;
                 var (od, oc) = Sides(open);
                 var (cd, cc) = Sides(close);
+                var type = map?.AccountType is { Length: > 0 } t ? t : MappingSuggester.AccountType(account, _usage.Definitions.GetValueOrDefault(account));
                 _f.MasterFiles.GeneralLedgerAccounts.Add(new GeneralLedgerAccount
                 {
                     AccountID = Nra(key),
@@ -641,14 +642,64 @@ public static class Assembler
                     TaxpayerAccountID = key,
                     // The account in the findings: the program opens its row in the mapping.
                     SourceRef = key,
-                    AccountType = map?.AccountType is { Length: > 0 } t ? t : MappingSuggester.AccountType(account, _usage.Definitions.GetValueOrDefault(account)),
+                    AccountType = type,
                     OpeningDebitBalance = od,
                     OpeningCreditBalance = oc,
                     ClosingDebitBalance = cd,
                     ClosingCreditBalance = cc,
                 });
+                if (map is not null) Doubts(key, map, type, open, close);
             }
             _result.Accounts = _f.MasterFiles.GeneralLedgerAccounts.Count;
+        }
+
+        /// <summary>The rows of the mapping already warned about, by kind ("class|602").</summary>
+        private readonly HashSet<string> _doubted = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Warnings on a mapping that looks wrong (<see cref="AccountAdvice"/>), once per stored row of the mapping: an NRA
+        /// account of another class, customers or suppliers on an NRA account that is not for them, a balance on the side
+        /// the type does not allow. Each names the row (its account) and the field to check, and is acknowledged for
+        /// that row and value, in every month.
+        /// </summary>
+        private void Doubts(string key, AccountMap map, string type, decimal open, decimal close)
+        {
+            var at = map.Account;
+            // A proposal of this build only (not stored): SA-B-ACC-AUTO asks for the import that stores it first.
+            if (_maps.Account(at) is null) return;
+            if (AccountAdvice.ClassMismatch(map, _r) is { } c && _doubted.Add("class|" + at))
+            {
+                var (abg, aen) = AccountAdvice.ClassName(c.Account);
+                var (nbg, nen) = AccountAdvice.ClassName(c.Nra);
+                Issues.Warning("SA-B-ACC-CLASS",
+                    $"Сметка {at} е от раздел {c.Account} ({abg}), а сметката ѝ по НАП {map.NraAccount} — от раздел {c.Nra} ({nbg}). Проверете сметката по НАП в „Съпоставяне“ › „Сметки“; ако е вярна, приемете бележката.",
+                    $"Account {at} is in class {c.Account} ({aen}), but its NRA account {map.NraAccount} is in class {c.Nra} ({nen}). Check the NRA account under 'Mapping' › 'Accounts'; if it is right, acknowledge the finding.",
+                    at, "NraAccount", map.NraAccount, key: $"SA-B-ACC-CLASS|{at}|{map.NraAccount}");
+            }
+            if (AccountAdvice.PartyMismatch(map) is { } p && _doubted.Add("party|" + at))
+            {
+                var (wbg, wen) = map.Analytics == Analytics.Customers ? ("клиенти", "customers") : ("доставчици", "suppliers");
+                var (pbg, pen) = p switch
+                {
+                    PartyDoubt.CustomersOnSuppliers => ($"сметка {map.NraAccount} при НАП е за доставчици (група 40)", $"NRA account {map.NraAccount} is for suppliers (group 40)"),
+                    PartyDoubt.SuppliersOnCustomers => ($"сметка {map.NraAccount} при НАП е за клиенти (група 41)", $"NRA account {map.NraAccount} is for customers (group 41)"),
+                    _ => ($"сметка {map.NraAccount} при НАП не е сметка за разчети (раздел 4)", $"NRA account {map.NraAccount} is not a settlement account (class 4)"),
+                };
+                Issues.Warning("SA-B-ACC-PARTY",
+                    $"Подсметките на {at} се подават като {wbg}, а {pbg}. Проверете сметката по НАП и колоната „Подсметки“ в „Съпоставяне“ › „Сметки“; ако е вярно, приемете бележката.",
+                    $"The sub-accounts of {at} are reported as {wen}, but {pen}. Check the NRA account and the 'Sub-accounts' column under 'Mapping' › 'Accounts'; if it is right, acknowledge the finding.",
+                    at, "NraAccount", map.NraAccount, key: $"SA-B-ACC-PARTY|{at}|{map.NraAccount}|{map.Analytics}");
+            }
+            if (AccountAdvice.WrongSide(type, open, close) is { } s && _doubted.Add("side|" + at))
+            {
+                var (tbg, ten) = AccountAdvice.TypeName(type);
+                var (sbg, sen) = s.Balance < 0 ? ("кредитно", "a credit") : ("дебитно", "a debit");
+                var (when, whenEn) = s.Closing ? ("в края на месеца", "closing") : ("в началото на месеца", "opening");
+                Issues.Warning("SA-B-ACC-SIDE",
+                    $"Сметка {key} е {tbg}, а салдото ѝ {when} е {sbg} ({F(Math.Abs(s.Balance))}). Ако салдото ѝ може да е и дебитно, и кредитно, видът ѝ е „активно-пасивна“ — сменете го в „Съпоставяне“ › „Сметки“; иначе проверете сметката по НАП или приемете бележката.",
+                    $"Account {key} is {ten}, but its {whenEn} balance is {sen} ({F(Math.Abs(s.Balance))}). If its balance can be either, its type is 'Bifunctional' — change it under 'Mapping' › 'Accounts'; otherwise check the NRA account or acknowledge the finding.",
+                    at, "AccountType", type, key: $"SA-B-ACC-SIDE|{at}|{type}");
+            }
         }
 
         // ------------------------------------------------------------------ invoices

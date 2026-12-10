@@ -68,22 +68,123 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <DockPanel Style="{StaticResource Toolbar}">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <ui:Button Margin="0,0,8,0" Command="{Binding PickNraCommand}" CommandParameter="{Binding SelectedItems, ElementName=AccountsGrid}" Content="{l:Tr SaAcc_Pick}" Icon="{ui:SymbolIcon BookSearch24}" ToolTip="{l:Tr SaAcc_PickTip}" />
                             <ui:Button Margin="0,0,8,0" Command="{Binding ConfirmAccountsCommand}" CommandParameter="{Binding SelectedItems, ElementName=AccountsGrid}" Content="{l:Tr SaMap_Confirm}" Icon="{ui:SymbolIcon CheckmarkCircle24}" ToolTip="{l:Tr SaMap_ConfirmTip}" />
                             <ui:Button Command="{Binding ExportCommand}" CommandParameter="Accounts" Content="{l:Tr SaMap_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
                         </StackPanel>
-                        <ui:TextBox Width="260" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaMap_SearchAccounts}" Text="{Binding AccountSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
+                        <ui:TextBox Width="220" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaMap_SearchAccounts}" Text="{Binding AccountSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
                         <CheckBox Margin="0,0,12,0" Content="{l:Tr SaMap_ToReview}" IsChecked="{Binding AccountsToReview}" />
-                        <ui:TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding AccountsSummary}" TextTrimming="CharacterEllipsis" />
+                        <CheckBox Margin="0,0,12,0" Content="{l:Tr SaAcc_ToCheck}" IsChecked="{Binding AccountsToCheck}" ToolTip="{l:Tr SaAcc_ToCheckTip}" />
+                        <Border />
                     </DockPanel>
-                    <DataGrid x:Name="AccountsGrid" Grid.Row="1" ItemsSource="{Binding AccountsView}" Style="{StaticResource Grid}">
+                    <!--  For a chart that does not follow the national one: an AI assistant, or another client's mapping. Closed at first.  -->
+                    <ui:CardExpander
+                        x:Name="AccountsMore"
+                        Grid.Row="1"
+                        Margin="0,8,0,0"
+                        Icon="{ui:SymbolIcon Toolbox24}"
+                        IsExpanded="False">
+                        <ui:CardExpander.Header>
+                            <StackPanel>
+                                <ui:TextBlock FontTypography="BodyStrong" Text="{l:Tr SaAcc_More}" />
+                                <ui:TextBlock Style="{StaticResource Caption}" Text="{l:Tr SaAcc_MoreTip}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ui:CardExpander.Header>
+                        <StackPanel>
+                            <DockPanel>
+                                <CheckBox
+                                    Margin="12,0,0,0"
+                                    Content="{l:Tr SaAi_OnlyAi}"
+                                    DockPanel.Dock="Right"
+                                    IsChecked="{Binding AccountsFromAi}"
+                                    Visibility="{Binding HasAccountAiNotes, Converter={StaticResource BoolToVisibility}}" />
+                                <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Center" FontSize="18" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="Sparkle24" />
+                                <ui:TextBlock Width="250" Margin="0,0,12,0" VerticalAlignment="Center" FontTypography="BodyStrong" Text="{l:Tr SaAi_Row}" TextWrapping="Wrap" ToolTip="{l:Tr SaAcc_AiRowTip}" />
+                                <WrapPanel VerticalAlignment="Center">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding ExportAccountsAiCommand}" Content="{l:Tr SaAi_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" ToolTip="{l:Tr SaAcc_AiExportTip}" />
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding ShowAccountsAiTemplatesCommand}" Content="{l:Tr SaAi_Templates}" Icon="{ui:SymbolIcon Sparkle24}" ToolTip="{l:Tr SaAi_TemplatesTip}" />
+                                    <ui:Button Command="{Binding ImportAccountsAiCommand}" Content="{l:Tr SaAi_Import}" Icon="{ui:SymbolIcon ArrowImport24}" ToolTip="{l:Tr SaAcc_AiImportTip}" />
+                                </WrapPanel>
+                            </DockPanel>
+                            <DockPanel Margin="0,10,0,0">
+                                <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Center" FontSize="18" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="PeopleSwap24" />
+                                <ui:TextBlock Width="250" Margin="0,0,12,0" VerticalAlignment="Center" FontTypography="BodyStrong" Text="{l:Tr SaAcc_CopyRow}" TextWrapping="Wrap" />
+                                <ui:Button HorizontalAlignment="Left" Command="{Binding CopyMappingCommand}" Content="{l:Tr SaAcc_Copy}" Icon="{ui:SymbolIcon Copy24}" ToolTip="{l:Tr SaAcc_CopyTip}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </ui:CardExpander>
+                    <ui:TextBlock Grid.Row="2" Margin="0,8,0,0" Style="{StaticResource Caption}" Text="{Binding AccountsSummary}" TextWrapping="Wrap" />
+                    <DataGrid x:Name="AccountsGrid" Grid.Row="3" FrozenColumnCount="1" ItemsSource="{Binding AccountsView}" Style="{StaticResource Grid}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Width="90" Binding="{Binding Account}" Header="{l:Tr SaMap_ColAccount}" IsReadOnly="True" />
-                            <DataGridTextColumn Width="260" Binding="{Binding Name}" Header="{l:Tr SaMap_ColName}" IsReadOnly="True" />
+                            <DataGridTextColumn Width="90" Binding="{Binding Account, Mode=OneWay}" Header="{l:Tr SaMap_ColAccount}" IsReadOnly="True" />
+                            <DataGridTextColumn Width="240" Binding="{Binding Name, Mode=OneWay}" Header="{l:Tr SaMap_ColName}" IsReadOnly="True" />
                             <DataGridComboBoxColumn Width="300" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColNra}" ItemsSource="{x:Static l:Picklists.NraAccounts}" SelectedValueBinding="{Binding NraAccount}" SelectedValuePath="Code" />
+                            <!--  Why the row has its NRA account and how sure that is, or what looks wrong; a double click looks the account up  -->
+                            <DataGridTemplateColumn x:Name="WhyColumn" Width="300" Header="{l:Tr SaAcc_ColWhy}" IsReadOnly="True" SortMemberPath="Certainty">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel VerticalAlignment="Center" ToolTip="{Binding WhyTip}">
+                                            <TextBlock Margin="0,0,6,0" DockPanel.Dock="Left" FontWeight="SemiBold" Text="{Binding CertaintyWord}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Certainty}" Value="Exact">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Certainty}" Value="Guess">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Certainty}" Value="None">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Certainty}" Value="Chosen">
+                                                                <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding HasDoubt}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding WhyText}" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <!--  The last AI import's answer: shown after an import, not stored; a double click looks the account up  -->
+                            <DataGridTemplateColumn x:Name="AccountAiColumn" Width="300" Header="{l:Tr SaAi_ColAi}" IsReadOnly="True" SortMemberPath="Ai" Visibility="Collapsed">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel VerticalAlignment="Center" ToolTip="{Binding AiNote}">
+                                            <TextBlock Margin="0,0,6,0" DockPanel.Dock="Left" FontWeight="SemiBold" Text="{Binding AiWord}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Ai}" Value="High">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Ai}" Value="Medium">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Ai}" Value="Low">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding AiNote}" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridComboBoxColumn Width="170" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColType}" ItemsSource="{x:Static l:Picklists.AccountTypes}" SelectedValueBinding="{Binding AccountType}" SelectedValuePath="Code" />
                             <DataGridComboBoxColumn Width="210" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColAnalytics}" ItemsSource="{x:Static l:Picklists.Analytics}" SelectedValueBinding="{Binding Analytics}" SelectedValuePath="Code" />
                             <DataGridTextColumn Width="80" Binding="{Binding Currency}" Header="{l:Tr SaMap_ColCurrency}" />
@@ -95,7 +196,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Width="80" Binding="{Binding Origin}" Header="{l:Tr SaMap_ColOrigin}" IsReadOnly="True" />
+                            <DataGridTextColumn Width="80" Binding="{Binding Origin, Mode=OneWay}" Header="{l:Tr SaMap_ColOrigin}" IsReadOnly="True" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

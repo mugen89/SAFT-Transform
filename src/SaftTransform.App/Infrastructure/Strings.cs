@@ -871,7 +871,113 @@ public static class Strings
         ["RegAi_SkillSaved"] = (
             "Умението е записано: {0}. Качете го веднъж в Claude (claude.ai › Customize › Skills) и го включете; трябва да са включени търсенето в интернет и изпълнението на код. После е достатъчно да прикачите файла и да напишете „Попълни данните на контрагентите“.",
             "The skill is saved: {0}. Upload it once in Claude (claude.ai › Customize › Skills) and turn it on; web search and code execution must be on. After that, attach the workbook and write 'Попълни данните на контрагентите'."),
-        ["SaMap_AccountsSummary"] = ("{0} сметки · {1} непотвърдени · {2} без сметка на НАП", "{0} accounts · {1} not confirmed · {2} without NRA account"),
+        ["SaAcc_Doubtful"] = ("Съмнителна", "Doubtful"),
+        ["SaAcc_CertaintyNone"] = ("Няма", "None"),
+        ["SaAcc_CertaintyGuess"] = ("Догадка", "Guess"),
+        ["SaAcc_CertaintyByNumber"] = ("По номер", "By number"),
+        ["SaAcc_CertaintyExact"] = ("Точно", "Exact"),
+        ["SaAcc_CertaintyChosen"] = ("Избрана", "Chosen"),
+        ["SaAcc_DoubtClass"] = ("раздел {0} ({1}) → сметка по НАП от раздел {2} ({3})", "class {0} ({1}) → an NRA account of class {2} ({3})"),
+        ["SaAcc_DoubtCustomers"] = ("подсметки „клиенти“:", "customer sub-accounts:"),
+        ["SaAcc_DoubtSuppliers"] = ("подсметки „доставчици“:", "supplier sub-accounts:"),
+        ["SaAcc_DoubtNotSettlement"] = ("сметката по НАП не е за разчети (раздел 4)", "the NRA account is not a settlement account (class 4)"),
+        ["SaAcc_DoubtCustomersOnSuppliers"] = ("сметката по НАП е за доставчици (група 40)", "the NRA account is for suppliers (group 40)"),
+        ["SaAcc_DoubtSuppliersOnCustomers"] = ("сметката по НАП е за клиенти (група 41)", "the NRA account is for customers (group 41)"),
+        ["SaAcc_DoubtCredit"] = ("кредитно салдо {1:N2} на активна сметка ({0})", "a credit balance of {1:N2} on an active account ({0})"),
+        ["SaAcc_DoubtDebit"] = ("дебитно салдо {1:N2} на пасивна сметка ({0})", "a debit balance of {1:N2} on a passive account ({0})"),
+        ["SaAcc_AiProposes"] = ("AI предлага {0}", "the AI proposes {0}"),
+        ["SaAcc_ColWhy"] = ("Защо и колко сигурно", "Why and how sure"),
+        ["SaAcc_ToCheck"] = ("Само за проверка", "Only to check"),
+        ["SaAcc_ToCheckTip"] = (
+            "Само сметките, чиято сметка по НАП е догадка по името, липсва или изглежда грешна: от друг раздел, клиенти или доставчици не на сметка за разчети, салдо от другата страна на вида.",
+            "Only the accounts whose NRA account is a guess by the name, is missing or looks wrong: another class, customers or suppliers off a settlement account, a balance on the other side of the type."),
+        ["SaAcc_Pick"] = ("Сметка по НАП…", "NRA account…"),
+        ["SaAcc_PickTip"] = (
+            "Търсене в сметкоплана на НАП по номер или по думи от името — за избраните сметки наведнъж, заедно с вида им. Двоен клик в колоната „Защо и колко сигурно“ търси за реда.",
+            "Searches the NRA chart by number or by words of the name — for all the selected accounts at once, with their type. A double click in the column 'Why and how sure' searches for that row."),
+        ["SaAcc_PickNone"] = ("Изберете сметки", "Select accounts"),
+        ["SaAcc_PickNoneText"] = (
+            "Изберете сметките в таблицата (Ctrl+щракване за няколко), после потърсете сметката им по НАП.",
+            "Select the accounts in the table (Ctrl+click for several), then look up their NRA account."),
+        ["SaAcc_PickTitle"] = ("Сметка по сметкоплана на НАП", "Account of the NRA chart"),
+        ["SaAcc_PickText"] = (
+            "Сметка по НАП за {0}. Търсете по номер („41“, „602“) или по думи от името („клиенти“, „наем“); двоен клик или Enter я прилага. Може да изберете и само вида.",
+            "The NRA account for {0}. Search by number ('41', '602') or by words of the name ('клиенти', 'наем'); a double click or Enter applies it. You may choose the type alone too."),
+        ["SaAcc_PickOne"] = ("сметка {0} „{1}“", "account {0} '{1}'"),
+        ["SaAcc_PickMany"] = ("{0} избрани сметки", "{0} selected accounts"),
+        ["SaAcc_PickNow"] = ("Сега: {0} — {1}", "Now: {0} — {1}"),
+        ["SaAcc_PickCount"] = ("{0} сметки", "{0} accounts"),
+        ["SaAcc_PickCountOne"] = ("1 сметка", "1 account"),
+        ["SaAcc_PickMore"] = ("първите {0} сметки — уточнете търсенето", "the first {0} accounts — narrow the search"),
+        ["SaAcc_PickSearch"] = ("Номер или думи от името", "Number or words of the name"),
+        ["SaAcc_PickType"] = ("Вид:", "Type:"),
+        ["SaAcc_PickApply"] = ("Приложи", "Apply"),
+        ["SaAcc_PickAll"] = ("целият сметкоплан: {0} сметки", "the whole chart: {0} accounts"),
+        ["SaAcc_TypeKeep"] = ("не се променя", "keep as it is"),
+        ["SaAcc_TypeByNra"] = ("по сметката по НАП", "by the NRA account"),
+        ["SaAcc_TypeActive"] = ("активна", "active"),
+        ["SaAcc_TypePassive"] = ("пасивна", "passive"),
+        ["SaAcc_TypeBifunctional"] = ("активно-пасивна", "bifunctional"),
+        ["SaAcc_More"] = ("Нестандартен сметкоплан: AI и копиране от друг клиент", "Non-standard chart: AI and copying from another client"),
+        ["SaAcc_MoreTip"] = (
+            "Когато номерата на сметките не следват Националния сметкоплан: AI асистент или съпоставянето на клиент със същия сметкоплан.",
+            "When the account numbers do not follow the national chart: an AI assistant, or the mapping of a client with the same chart."),
+        ["SaAcc_AiRowTip"] = (
+            "AI асистент проверява или избира сметката по НАП и вида на показаните сметки и казва колко е сигурен; Вие преглеждате предложенията и записвате.",
+            "An AI assistant checks or chooses the NRA account and the type of the accounts shown and says how sure it is; you review the proposals and save."),
+        ["SaAcc_AiExportTip"] = (
+            "Excel файл с показаните сметки (без името на клиента и без суми), сметкоплана на НАП и указанията. За да са само догадките и съмнителните, отметнете първо „Само за проверка“.",
+            "An Excel workbook with the accounts shown (without the client's name or any amounts), the NRA chart and the instructions. For the guesses and doubtful ones only, tick 'Only to check' first."),
+        ["SaAcc_AiImportTip"] = (
+            "Зарежда попълнения файл в таблицата за преглед: прилагат се редовете с висока и средна сигурност и сметка от сметкоплана на НАП, а за тези с ниска решавате Вие. Нищо не се записва, докато не натиснете „Запиши“.",
+            "Loads the filled-in workbook into the table for review: rows of high and medium certainty with an account of the NRA chart are applied, and you decide those of low certainty. Nothing is saved until you press 'Save'."),
+        ["SaAcc_AiExportNone"] = ("Няма сметки за експорт", "No accounts to export"),
+        ["SaAcc_AiExportNoneText"] = ("Таблицата не показва сметки. Изчистете търсенето или махнете отметките.", "The table shows no accounts. Clear the search or untick the filters."),
+        ["SaAcc_AiExportedText"] = (
+            "{0} сметки · {1}. Следва „2. Шаблони за AI“: копирайте указанията и ги дайте на Claude или ChatGPT заедно с файла.",
+            "{0} accounts · {1}. Next, '2. AI templates': copy the instructions and give them to Claude or ChatGPT with the workbook."),
+        ["SaAcc_AiNotFound"] = ("Сметка {0} я няма в таблицата — пропусната.", "Account {0} is not in the table — skipped."),
+        ["SaAcc_AiImportNext"] = (
+            "Прегледайте редовете (отметка „Само от AI“) и натиснете „Запиши“. Редовете с ниска сигурност не са променени: въпросът на AI е в колоната „AI: сигурност и бележка“, а двоен клик в нея търси сметката.",
+            "Review the rows ('Only from AI' ticked) and press 'Save'. Rows of low certainty were not changed: the AI's question is in the column 'AI: certainty and note', and a double click there looks the account up."),
+        ["SaAcc_GalleryTitle"] = ("Шаблони за AI — сметки", "AI templates — accounts"),
+        ["SaAcc_GallerySteps"] = (
+            "1. „Експорт за AI“ създава файла с показаните сметки.  2. Отворете Claude или ChatGPT, прикачете файла и поставете текста на шаблона (в Claude — и като умение).  3. Отговорете на въпросите на AI и изтеглете попълнения файл.  4. „Импорт от AI“: прегледайте предложенията и запишете.",
+            "1. 'Export for AI' creates the workbook with the accounts shown.  2. Open Claude or ChatGPT, attach the workbook and paste the template's text (in Claude, also as a skill).  3. Answer the AI's questions and download the filled-in workbook.  4. 'Import from AI': review the proposals and save."),
+        ["SaAcc_SkillSaved"] = (
+            "Умението е записано: {0}. Качете го веднъж в Claude (claude.ai › Customize › Skills) и го включете; трябва да е включено изпълнението на код. После е достатъчно да прикачите файла и да напишете „Съпостави сметките“.",
+            "The skill is saved: {0}. Upload it once in Claude (claude.ai › Customize › Skills) and turn it on; code execution must be on. After that, attach the workbook and write 'Съпостави сметките'."),
+        ["SaAcc_CopyRow"] = ("От клиент със същия сметкоплан:", "From a client with the same chart:"),
+        ["SaAcc_Copy"] = ("Копирай съпоставянето…", "Copy the mapping…"),
+        ["SaAcc_CopyTip"] = (
+            "Взема сметката по НАП, вида, подсметките и валутата от сметките със същия номер на друг клиент. Сметките, избрани на ръка или потвърдени, остават, освен ако не поискате друго.",
+            "Takes the NRA account, type, sub-accounts and currency from another client's accounts of the same number. Accounts chosen by hand or confirmed stay as they are unless you ask otherwise."),
+        ["SaAcc_CopyTitle"] = ("Копиране на съпоставянето от друг клиент", "Copy the mapping from another client"),
+        ["SaAcc_CopyHint"] = (
+            "Сметките се съпоставят по номер. Копираните редове не са потвърдени: прегледайте ги в таблицата и натиснете „Запиши“.",
+            "Accounts are matched by number. The copied rows are not confirmed: review them in the table and press 'Save'."),
+        ["SaAcc_CopyFrom"] = ("Копирай от клиент", "Copy from client"),
+        ["SaAcc_CopyReplace"] = ("Замени и сметките, избрани на ръка или потвърдени", "Replace the accounts chosen by hand or confirmed too"),
+        ["SaAcc_CopyAdd"] = ("Добави и сметките на другия клиент, които този няма (за следващите импорти)", "Add the other client's accounts this one does not have (for the next imports)"),
+        ["SaAcc_CopyPlan"] = (
+            "Ще се променят: {0} · ще се добавят: {1} · остават (избрани на ръка или потвърдени): {2} · вече са същите: {3}.",
+            "To change: {0} · to add: {1} · staying (chosen by hand or confirmed): {2} · the same already: {3}."),
+        ["SaAcc_CopyNames"] = (
+            "⚠ С друго име при другия клиент — проверете дали са същите сметки ({0}): {1}",
+            "⚠ Another name at the other client — check that they are the same accounts ({0}): {1}"),
+        ["SaAcc_CopyNothing"] = ("Няма какво да се копира.", "There is nothing to copy."),
+        ["SaAcc_CopyApply"] = ("Копирай", "Copy"),
+        ["SaAcc_CopyNoClients"] = ("Няма друг клиент", "No other client"),
+        ["SaAcc_CopyNoClientsText"] = (
+            "Съпоставянето се копира от друг клиент в програмата: добавете го и импортирайте отчетите му.",
+            "The mapping is copied from another client in the program: add it and import its reports."),
+        ["SaAcc_Copied"] = ("Съпоставянето е копирано", "Mapping copied"),
+        ["SaAcc_CopiedText"] = (
+            "{0} променени и {1} добавени сметки от „{2}“. Прегледайте ги и натиснете „Запиши“.",
+            "{0} accounts changed and {1} added from '{2}'. Review them and press 'Save'."),
+        ["SaMap_AccountsSummary"] = (
+            "{0} сметки · {1} непотвърдени · {2} без сметка на НАП · {3} за проверка (догадки и съмнителни)",
+            "{0} accounts · {1} not confirmed · {2} without NRA account · {3} to check (guesses and doubtful ones)"),
         ["SaMap_PartiesSummary"] = (
             "{0} контрагенти · {1} без населено място или държава · {2} без ЕИК/ДДС номер",
             "{0} parties · {1} without city or country · {2} without EIK/VAT number"),
@@ -1126,6 +1232,7 @@ public static class Strings
         ["Files_Kind_invoice-lines"] = ("Редове на фактурите (Excel)", "Invoice lines (Excel)"),
         ["Files_Kind_products-ai"] = ("Продукти за AI асистент", "Products for an AI assistant"),
         ["Files_Kind_parties-ai"] = ("Контрагенти за AI асистент", "Counterparties for an AI assistant"),
+        ["Files_Kind_accounts-ai"] = ("Сметки за AI асистент", "Accounts for an AI assistant"),
         ["Files_Kind_workbook"] = ("Excel файл", "Excel workbook"),
         ["Files_CompareNone"] = ("Няма с какво да се сравни", "Nothing to compare with"),
         ["Files_CompareNoneText"] = (

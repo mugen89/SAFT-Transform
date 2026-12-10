@@ -78,7 +78,10 @@ public static class ClientArchive
                 WorkbookKind.Parties => FileKinds.Parties,
                 WorkbookKind.Products => FileKinds.Products,
                 WorkbookKind.InvoiceLines => FileKinds.InvoiceLines,
-                _ => PartyAiWorkbook.IsAiWorkbook(path) ? FileKinds.PartiesAi : ProductAiWorkbook.IsAiWorkbook(path) ? FileKinds.ProductsAi : "workbook",
+                _ => PartyAiWorkbook.IsAiWorkbook(path) ? FileKinds.PartiesAi
+                    : AccountAiWorkbook.IsAiWorkbook(path) ? FileKinds.AccountsAi
+                    : ProductAiWorkbook.IsAiWorkbook(path) ? FileKinds.ProductsAi
+                    : "workbook",
             };
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException)

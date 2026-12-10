@@ -176,6 +176,9 @@ public static class Screenshots
         mapping.ViewModel.Load();
         mapping.ViewModel.SelectedTab = 0;
 
+        // The accounts of a chart that does not follow the national one: made-up accounts join the demo's; nothing is saved.
+        await AccountShotsAsync(w, mapping, folder, lang);
+
         // A double click on a finding: the form where it is fixed, at its row and field.
         var party = rows.FirstOrDefault(r => r.Code == "REQ" && r.Issue.Field == "City" && r.Issue.Row is null);
         if (party is not null && month.ViewModel.IssueList.Activate(party))
@@ -360,7 +363,7 @@ public static class Screenshots
         foreach (var (code, description) in new[] { ("P-101", "Прясно мляко 3% 1 л"), ("P-102", "Бира 0,5 л") })
             vm.Products.Insert(0, new ProductRow(new Core.Storage.ProductMap { ProductCode = code, Account = "702", Description = description, GoodsServices = "01" }));
         var path = Path.Combine(Path.GetTempPath(), "SaftTransform", "screenshots", Core.Storage.ProductAiWorkbook.FileName(DateTime.Today));
-        Core.Storage.ProductAiWorkbook.Export(path, vm.Products.Select(r => r.P).ToList(), vm.Accounts.ToList(), Core.Reference.ReferenceData.Current);
+        Core.Storage.ProductAiWorkbook.Export(path, vm.Products.Select(r => r.P).ToList(), vm.AccountMaps, Core.Reference.ReferenceData.Current);
         var answers = new Dictionary<string, (string Kind, string Cn, string Unit, string Certainty, string Note, string Other)>
         {
             ["P-101"] = ("01", "04012011", "H87", "Висока", "Мляко с масленост до 3%, опаковка до 2 л.", ""),
@@ -381,6 +384,87 @@ public static class Screenshots
             wb.Save();
         }
         var report = await vm.ApplyAiFilesAsync(new[] { path });
+        File.WriteAllText(Path.Combine(folder, name + "_report.txt"), report);
+        await Shot(w, typeof(SaMappingsPage), folder, name);
+    }
+
+    /// <summary>
+    /// The accounts when the chart does not follow the national one (five made-up accounts join the demo's): only those to
+    /// check, with why each has its NRA account; the tools for such a chart opened; the NRA chart's search; the accounts'
+    /// AI templates; another client's mapping to copy; the AI's answers read back (high, medium and low certainty). The
+    /// table is loaded again afterwards, without the answers: nothing is saved.
+    /// </summary>
+    private static async Task AccountShotsAsync(MainWindow w, SaMappingsPage mapping, string folder, string lang)
+    {
+        var vm = mapping.ViewModel;
+        vm.SelectedTab = 0;
+        foreach (var a in new Core.Storage.AccountMap[]
+        {
+            new() { Account = "4112", Name = "Клиенти в евро", NraAccount = "411", AccountType = "Bifunctional", Analytics = Core.Storage.Analytics.Customers, Origin = Core.Storage.AccountOrigins.Auto },
+            new() { Account = "8001", Name = "Разчети по карти", AccountType = "Bifunctional", Origin = Core.Storage.AccountOrigins.Auto },
+            new() { Account = "7095", Name = "Приходи от наеми на техника", NraAccount = "60202", AccountType = "Passive", Origin = Core.Storage.AccountOrigins.User },
+            new() { Account = "402", Name = "Доставчици по аванси", NraAccount = "411", AccountType = "Bifunctional", Analytics = Core.Storage.Analytics.Suppliers, Origin = Core.Storage.AccountOrigins.User },
+        })
+            vm.Accounts.Add(new AccountRow(a));
+        vm.UpdateSummaries();
+        vm.AccountsToCheck = true;
+        await Shot(w, typeof(SaMappingsPage), folder, $"{lang}_12a_sa_accounts_to_check");
+        mapping.AccountsMore.IsExpanded = true;
+        await Shot(w, typeof(SaMappingsPage), folder, $"{lang}_12b_sa_accounts_tools");
+        await DialogShot(NraPicker.Preview(Loc.Format("SaAcc_PickOne", "602/2", "Наем на офис"), "разход наем", "60212"), Path.Combine(folder, $"{lang}_12c_nra_search.png"));
+        await DialogShot(AiTemplatesDialog.Preview(null, Core.Ai.AiTemplates.Accounts), Path.Combine(folder, $"{lang}_12d_accounts_ai_templates.png"));
+
+        // Another client of the same chart (made up, not stored): what copying its mapping would do.
+        var others = new[] { new Core.Storage.ClientRecord { Id = -1, Name = "Демо Услуги ООД" }, new Core.Storage.ClientRecord { Id = -2, Name = "Демо Строй ЕООД" } };
+        List<Core.Storage.AccountMap> AccountsOf(long id) => id == -1
+            ? new()
+            {
+                new() { Account = "4112", Name = "Клиенти в евро", NraAccount = "411", AccountType = "Bifunctional", Analytics = Core.Storage.Analytics.Customers },
+                new() { Account = "8001", Name = "Разчети с банка по карти", NraAccount = "499", AccountType = "Bifunctional", Origin = Core.Storage.AccountOrigins.User },
+                new() { Account = "7095", Name = "Приходи от наеми на техника", NraAccount = "704", AccountType = "Passive", Origin = Core.Storage.AccountOrigins.User },
+                new() { Account = "602/2", Name = "Наем на офис", NraAccount = "60202", AccountType = "Active", Origin = Core.Storage.AccountOrigins.User },
+                new() { Account = "602/3", Name = "Транспортни услуги", NraAccount = "60203", AccountType = "Active", Origin = Core.Storage.AccountOrigins.User },
+                new() { Account = "602", Name = "Разходи за външни услуги", NraAccount = "60211", AccountType = "Active", Origin = Core.Storage.AccountOrigins.User },
+                new() { Account = "6203", Name = "Абонаменти", NraAccount = "60207", AccountType = "Active", Origin = Core.Storage.AccountOrigins.User },
+            }
+            : new() { new() { Account = "501", Name = "Каса", NraAccount = "501", AccountType = "Active" } };
+        await DialogShot(CopyMappingDialog.Preview(others, vm.AccountMaps, AccountsOf), Path.Combine(folder, $"{lang}_12e_copy_mapping.png"));
+
+        await AccountAiImportShot(w, mapping, folder, $"{lang}_12f_accounts_ai_import");
+        vm.ForgetAccountsAi();
+        vm.AccountsToCheck = false;
+        mapping.AccountsMore.IsExpanded = false;
+        vm.Load();
+        vm.SelectedTab = 0;
+    }
+
+    /// <summary>The accounts to check in the AI workbook, answered as an assistant would, and read back for review.</summary>
+    private static async Task AccountAiImportShot(MainWindow w, SaMappingsPage mapping, string folder, string name)
+    {
+        var vm = mapping.ViewModel;
+        var path = Path.Combine(Path.GetTempPath(), "SaftTransform", "screenshots", Core.Storage.AccountAiWorkbook.FileName(DateTime.Today));
+        Core.Storage.AccountAiWorkbook.Export(path, vm.AccountsView.OfType<AccountRow>().Select(r => r.A).ToList(), Core.Reference.ReferenceData.Current);
+        var answers = new Dictionary<string, (string Nra, string Type, string Certainty, string Note, string Other)>
+        {
+            ["602/1"] = ("60206", "Активна", "Висока", "Счетоводни услуги.", ""),
+            ["602/2"] = ("60202", "Активна", "Висока", "Наем на офис.", ""),
+            ["602/3"] = ("60203", "Активна", "Висока", "Транспортни услуги.", ""),
+            ["7095"] = ("704", "Пасивна", "Висока", "Приходите от наеми са в 704, не в раздел 6 (разходи).", ""),
+            ["402"] = ("402", "Активна", "Средна", "Авансите към доставчици са вземане от доставчици — 402.", "408"),
+            ["8001"] = ("", "", "Ниска", "Какви са разчетите по карти — с банката или с доставчик на карти?", "499, 498"),
+        };
+        using (var wb = new ClosedXML.Excel.XLWorkbook(path))
+        {
+            var ws = wb.Worksheet(Core.Storage.AccountAiWorkbook.AccountsSheet);
+            for (var row = 6; row <= (ws.LastRowUsed()?.RowNumber() ?? 5); row++)
+            {
+                if (!answers.TryGetValue(ws.Cell(row, 1).GetString(), out var a)) continue;
+                foreach (var (col, value) in new[] { (6, a.Nra), (7, a.Type), (8, a.Certainty), (9, a.Note), (10, a.Other) })
+                    if (value.Length > 0) ws.Cell(row, col).SetValue(value);
+            }
+            wb.Save();
+        }
+        var report = await vm.ApplyAccountsAiFilesAsync(new[] { path });
         File.WriteAllText(Path.Combine(folder, name + "_report.txt"), report);
         await Shot(w, typeof(SaMappingsPage), folder, name);
     }

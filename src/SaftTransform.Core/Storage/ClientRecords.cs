@@ -73,11 +73,26 @@ public sealed class AccountMap
     public string QuantityMeaning { get; set; } = "";
     /// <summary>The user has reviewed the line (suggestions are not confirmed).</summary>
     public bool Confirmed { get; set; }
-    /// <summary>auto / user / import.</summary>
+    /// <summary>Where the row's values come from: see <see cref="AccountOrigins"/>.</summary>
     public string Origin { get; set; } = "";
 
     [JsonIgnore]
     public bool IsSubAccount => Account.Contains('/');
+}
+
+/// <summary>Values of <see cref="AccountMap.Origin"/>.</summary>
+public static class AccountOrigins
+{
+    /// <summary>Proposed by the program on an import; replaced by a newer proposal until the user touches the row.</summary>
+    public const string Auto = "auto";
+    /// <summary>Changed by the user in the mapping's table.</summary>
+    public const string User = "user";
+    /// <summary>Read from the accounts workbook.</summary>
+    public const string Import = "import";
+    /// <summary>Copied from another client's mapping.</summary>
+    public const string Copy = "copy";
+    /// <summary>Taken from an AI assistant's answer (the accounts workbook for AI).</summary>
+    public const string Ai = "ai";
 }
 
 /// <summary>Values of <see cref="AccountMap.Analytics"/>.</summary>

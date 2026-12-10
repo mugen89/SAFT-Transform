@@ -16,6 +16,167 @@ using Wpf.Ui.Controls;
 
 namespace SaftTransform.App.ViewModels.SoftwareA;
 
+/// <summary>
+/// An account in the grid: the stored row, why it has its NRA account and how sure that is
+/// (<see cref="AccountAdvice.Why"/>), what looks wrong about it (<see cref="AccountAdvice"/>) and the last AI answer for
+/// it. A value changed here makes the row the user's choice when saved; a copy or an AI answer marks it as such.
+/// </summary>
+public sealed class AccountRow : ObservableObject
+{
+    private MappingWhy? _why;
+    private string? _doubt;
+
+    public AccountRow(AccountMap a) => A = a;
+
+    public AccountMap A { get; }
+
+    /// <summary>The origin the row gets when saved (<see cref="AccountOrigins"/>); null = as it was.</summary>
+    public string? NewOrigin { get; set; }
+
+    public string Account => A.Account;
+
+    public string Name => A.Name;
+
+    public string NraAccount
+    {
+        get => A.NraAccount;
+        set => Set(value, v => A.NraAccount = v.Trim(), A.NraAccount);
+    }
+
+    public string AccountType
+    {
+        get => A.AccountType;
+        set => Set(value, v => A.AccountType = v, A.AccountType);
+    }
+
+    public string Analytics
+    {
+        get => A.Analytics;
+        set => Set(value, v => A.Analytics = v, A.Analytics);
+    }
+
+    public string Currency
+    {
+        get => A.Currency;
+        set => Set(value, v => A.Currency = v, A.Currency);
+    }
+
+    public string QuantityMeaning
+    {
+        get => A.QuantityMeaning;
+        set => Set(value, v => A.QuantityMeaning = v, A.QuantityMeaning);
+    }
+
+    /// <summary>Confirming does not make the row the user's choice: the reason of the program's proposal stays shown.</summary>
+    public bool Confirmed
+    {
+        get => A.Confirmed;
+        set
+        {
+            if (A.Confirmed == value) return;
+            A.Confirmed = value;
+            Changed();
+        }
+    }
+
+    public string Origin => NewOrigin ?? A.Origin;
+
+    /// <summary>The account's balances in the month built for the client (debit minus credit), for the check of their side; null without a build.</summary>
+    public (decimal Open, decimal Close)? Balance { get; set; }
+
+    /// <summary>The month of <see cref="Balance"/> ("01.2026").</summary>
+    public string? BalanceMonth { get; set; }
+
+    private MappingWhy WhyInfo => _why ??= AccountAdvice.Why(A, ReferenceData.Current, NewOrigin);
+
+    public MappingCertainty Certainty => WhyInfo.Certainty;
+
+    /// <summary>The word of the certainty for the "Why" column; "Doubtful" when something looks wrong.</summary>
+    public string CertaintyWord => HasDoubt ? Loc.Get("SaAcc_Doubtful") : Loc.Get("SaAcc_Certainty" + Certainty);
+
+    /// <summary>Why the row has its NRA account; what looks wrong instead, when something does.</summary>
+    public string WhyText => HasDoubt ? Doubt : WhyInfo.Text(Loc.Instance.IsBulgarian);
+
+    /// <summary>Why, and what looks wrong, for the tooltip.</summary>
+    public string WhyTip => HasDoubt ? $"{WhyInfo.Text(Loc.Instance.IsBulgarian)}\n⚠ {Doubt}" : WhyInfo.Text(Loc.Instance.IsBulgarian);
+
+    /// <summary>What looks wrong about the mapping (<see cref="AccountAdvice"/>), "" when nothing does.</summary>
+    public string Doubt => _doubt ??= Doubts();
+
+    public bool HasDoubt => Doubt.Length > 0;
+
+    /// <summary>To check by hand: a guess, no NRA account, or something that looks wrong.</summary>
+    public bool ToCheck => Certainty is MappingCertainty.Guess or MappingCertainty.None || HasDoubt;
+
+    private string Doubts()
+    {
+        var words = new List<string>();
+        if (AccountAdvice.ClassMismatch(A, ReferenceData.Current) is { } c)
+            words.Add(Loc.Format("SaAcc_DoubtClass", c.Account, Loc.Pick(AccountAdvice.ClassName(c.Account).Bg, AccountAdvice.ClassName(c.Account).En),
+                c.Nra, Loc.Pick(AccountAdvice.ClassName(c.Nra).Bg, AccountAdvice.ClassName(c.Nra).En)));
+        if (AccountAdvice.PartyMismatch(A) is { } p)
+            words.Add(Loc.Get(A.Analytics == Core.Storage.Analytics.Customers ? "SaAcc_DoubtCustomers" : "SaAcc_DoubtSuppliers") + " " + Loc.Get("SaAcc_Doubt" + p));
+        if (Balance is { } b && AccountAdvice.WrongSide(AccountAdvice.TypeOf(A), b.Open, b.Close) is { } side)
+            words.Add(Loc.Format(side.Balance < 0 ? "SaAcc_DoubtCredit" : "SaAcc_DoubtDebit", BalanceMonth ?? "", Math.Abs(side.Balance)));
+        return string.Join(" · ", words);
+    }
+
+    /// <summary>The proposal of the last AI import for this account (applied or not); not stored.</summary>
+    public AiAccountRow? AiProposal { get; private set; }
+
+    public bool HasAi => AiProposal is not null;
+
+    public AiCertainty Ai => AiProposal?.Certainty ?? AiCertainty.None;
+
+    public string AiWord => AiProposal is null ? "" : Ai switch
+    {
+        AiCertainty.High => Loc.Get("SaAi_High"),
+        AiCertainty.Medium => Loc.Get("SaAi_Medium"),
+        AiCertainty.Low => Loc.Get("SaAi_Low"),
+        _ => Loc.Get("SaAi_NotRated"),
+    };
+
+    /// <summary>Not applied, the user decides; the AI's account when it was not applied; its note or question and its other accounts.</summary>
+    public string AiNote => AiProposal is not { } a ? "" : string.Join(" · ", new[]
+    {
+        a.Apply ? "" : Loc.Get("SaAi_NotApplied"),
+        !a.Apply && a.NraAccount.Length > 0 && a.NraAccount != A.NraAccount ? Loc.Format("SaAcc_AiProposes", a.NraAccount) : "",
+        a.Note,
+        a.Alternatives.Length > 0 ? Loc.Format("SaAi_Others", a.Alternatives) : "",
+    }.Where(t => t.Length > 0));
+
+    public void SetAi(AiAccountRow? proposal)
+    {
+        AiProposal = proposal;
+        Changed();
+    }
+
+    /// <summary>Puts values in from outside the grid (the NRA account search, a copy, an AI answer) as the given origin.</summary>
+    public void Take(string origin, Action<AccountMap> change)
+    {
+        change(A);
+        NewOrigin = origin;
+        Changed();
+    }
+
+    /// <summary>Tells the grid that every cell of the row may have changed.</summary>
+    public void Changed()
+    {
+        _why = null;
+        _doubt = null;
+        OnPropertyChanged(string.Empty);
+    }
+
+    private void Set(string? value, Action<string> set, string old)
+    {
+        value ??= "";
+        if (value == old) return;
+        set(value);
+        NewOrigin = AccountOrigins.User;
+        Changed();
+    }
+}
+
 /// <summary>A party in the grid: the stored record, how it appears in the reports and the SAF-T ID it gets.</summary>
 public sealed class PartyRow
 {
@@ -255,6 +416,8 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         {
             if (!_saving) Load();
         };
+        // The balances of the month built: the check of their side follows a new build.
+        SaState.Current.BuildChanged += (_, _) => UpdateBalances();
         Loc.Instance.LanguageChanged += (_, _) => Load();
         Load();
     }
@@ -269,13 +432,16 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     public IReadOnlyList<CodeName> GoodsServices => Picklists.GoodsServices;
     public IReadOnlyList<CodeName> VatCodes => Picklists.VatCodes;
 
-    public ObservableCollection<AccountMap> Accounts { get; } = new();
+    public ObservableCollection<AccountRow> Accounts { get; } = new();
     public ObservableCollection<PartyRow> Parties { get; } = new();
     public ObservableCollection<ProductRow> Products { get; } = new();
     public ObservableCollection<VatColumnRow> VatColumns { get; } = new();
     public ObservableCollection<Resolution> Decisions { get; } = new();
 
     public ICollectionView AccountsView { get; }
+
+    /// <summary>The accounts as stored (with the changes not saved yet).</summary>
+    public List<AccountMap> AccountMaps => Accounts.Select(r => r.A).ToList();
     public ICollectionView PartiesView { get; }
     public ICollectionView ProductsView { get; }
 
@@ -288,6 +454,9 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     [ObservableProperty] private string _accountSearch = "";
     [ObservableProperty] private bool _accountsToReview;
     [ObservableProperty] private string? _accountsSummary;
+
+    /// <summary>Only the accounts to check by hand: a guess, no NRA account, or something that looks wrong (<see cref="AccountRow.ToCheck"/>).</summary>
+    [ObservableProperty] private bool _accountsToCheck;
     [ObservableProperty] private string _partySearch = "";
     [ObservableProperty] private bool _partiesIncomplete;
     [ObservableProperty] private string? _partiesSummary;
@@ -305,8 +474,20 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     /// <summary>Only the products of the last AI import are shown.</summary>
     [ObservableProperty] private bool _productsFromAi;
 
+    /// <summary>The answers of the last AI import for the accounts, by account: shown until another client is chosen.</summary>
+    private readonly Dictionary<string, AiAccountRow> _aiAccounts = new(StringComparer.Ordinal);
+    private long? _aiAccountsClient;
+
+    /// <summary>An AI import of the accounts was made for this client: its column and filter are shown.</summary>
+    [ObservableProperty] private bool _hasAccountAiNotes;
+
+    /// <summary>Only the accounts of the last AI import are shown.</summary>
+    [ObservableProperty] private bool _accountsFromAi;
+
     partial void OnAccountSearchChanged(string value) => AccountsView.Refresh();
     partial void OnAccountsToReviewChanged(bool value) => AccountsView.Refresh();
+    partial void OnAccountsToCheckChanged(bool value) => AccountsView.Refresh();
+    partial void OnAccountsFromAiChanged(bool value) => AccountsView.Refresh();
     partial void OnPartySearchChanged(string value) => PartiesView.Refresh();
     partial void OnPartiesIncompleteChanged(bool value) => PartiesView.Refresh();
     partial void OnProductSearchChanged(string value) => RefreshProducts();
@@ -318,8 +499,10 @@ public sealed partial class SaMappingsViewModel : ObservableObject
 
     private bool AccountFilter(object o)
     {
-        var a = (AccountMap)o;
+        var a = (AccountRow)o;
+        if (AccountsFromAi && !a.HasAi) return false;
         if (AccountsToReview && a.Confirmed && a.NraAccount.Length > 0) return false;
+        if (AccountsToCheck && !a.ToCheck) return false;
         var q = AccountSearch.Trim();
         return q.Length == 0 || a.Account.StartsWith(q, StringComparison.OrdinalIgnoreCase) || a.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                a.NraAccount.StartsWith(q, StringComparison.OrdinalIgnoreCase);
@@ -382,7 +565,9 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         if (client is null)
         {
             _ai.Clear();
+            _aiAccounts.Clear();
             HasAiNotes = ProductsFromAi = false;
+            HasAccountAiNotes = AccountsFromAi = false;
             return;
         }
         if (!ClientState.Current.TryOpen(out var error))
@@ -391,11 +576,21 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             return;
         }
         var data = ClientState.Current.Db.Load(client.Id);
+        if (_aiAccountsClient != client.Id)
+        {
+            _aiAccounts.Clear();
+            _aiAccountsClient = null;
+        }
         foreach (var a in data.Accounts)
         {
-            Accounts.Add(a);
+            var row = new AccountRow(a);
+            if (_aiAccounts.TryGetValue(a.Account, out var answer)) row.SetAi(answer);
+            Accounts.Add(row);
             _accountSnapshot[a.Account] = Snap(a);
         }
+        SetBalances();
+        HasAccountAiNotes = _aiAccounts.Count > 0;
+        if (!HasAccountAiNotes) AccountsFromAi = false;
         var keys = data.PartyKeys.ToLookup(k => k.PartyId);
         foreach (var p in data.Parties.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
         {
@@ -432,9 +627,41 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     /// <summary>The ledger columns that carry amounts with a tax meaning (totals are left out).</summary>
     private static IEnumerable<VatColumn> VatColumnsFor(bool sales) => Core.Sources.SoftwareA.VatColumns.Defaults(sales).Where(c => c.Role != VatColumnRole.Vat);
 
-    private void UpdateSummaries()
+    /// <summary>
+    /// The balances of the month built for the client on each account's row (debit minus credit), for the check of their
+    /// side; none without a build for the client.
+    /// </summary>
+    private void SetBalances()
     {
-        AccountsSummary = Loc.Format("SaMap_AccountsSummary", Accounts.Count, Accounts.Count(a => !a.Confirmed), Accounts.Count(a => a.NraAccount.Length == 0));
+        var build = SaState.Current.Build;
+        var client = ClientState.Current.Client;
+        var accounts = build is not null && client is not null && SaState.Current.ClientId == client.Id
+            ? build.Assembled.File.MasterFiles.GeneralLedgerAccounts.Where(g => !string.IsNullOrEmpty(g.TaxpayerAccountID))
+                .GroupBy(g => g.TaxpayerAccountID!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal)
+            : null;
+        var month = build is null ? null : $"{build.Assembled.Month:00}.{build.Assembled.Year}";
+        foreach (var row in Accounts)
+        {
+            row.Balance = accounts?.GetValueOrDefault(row.Account) is { } g
+                ? ((g.OpeningDebitBalance ?? 0m) - (g.OpeningCreditBalance ?? 0m), (g.ClosingDebitBalance ?? 0m) - (g.ClosingCreditBalance ?? 0m))
+                : null;
+            row.BalanceMonth = month;
+            row.Changed();
+        }
+    }
+
+    /// <summary>A new build: the balances of the rows follow it (unsaved changes are kept).</summary>
+    private void UpdateBalances()
+    {
+        SetBalances();
+        if (AccountsToCheck) AccountsView.Refresh();
+        UpdateSummaries();
+    }
+
+    internal void UpdateSummaries()
+    {
+        AccountsSummary = Loc.Format("SaMap_AccountsSummary", Accounts.Count, Accounts.Count(a => !a.Confirmed), Accounts.Count(a => a.NraAccount.Length == 0),
+            Accounts.Count(a => a.ToCheck));
         PartiesSummary = Loc.Format("SaMap_PartiesSummary", Parties.Count, Parties.Count(p => p.Incomplete), Parties.Count(p => ClientMaps.SaftId(p.P) is null));
         var products = Products.Where(p => p.ProductCode.Trim().Length > 0).ToList();
         ProductsSummary = Loc.Format("SaMap_ProductsSummary", products.Count, products.Count(p => p.ToFill));
@@ -454,10 +681,10 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         try
         {
             _saving = true;
-            // Accounts: a changed row is the user's choice.
-            var accounts = Accounts.Where(a => !_accountSnapshot.TryGetValue(a.Account, out var old) || old != Snap(a)).ToList();
-            foreach (var a in accounts) a.Origin = "user";
-            db.SaveAccounts(client.Id, accounts);
+            // Accounts: a changed row takes its new origin (the user's choice, a copy, an AI's answer); confirming keeps the old one.
+            var accounts = Accounts.Where(r => !_accountSnapshot.TryGetValue(r.Account, out var old) || old != Snap(r.A)).ToList();
+            foreach (var r in accounts.Where(r => r.NewOrigin is not null)) r.A.Origin = r.NewOrigin!;
+            db.SaveAccounts(client.Id, accounts.Select(r => r.A).ToList());
 
             // Parties.
             var parties = Parties.Select(r => r.P).Where(p => !_partySnapshot.TryGetValue(p.Id, out var old) || old != Snap(p)).ToList();
@@ -526,11 +753,218 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     [RelayCommand]
     private void ConfirmAccounts(IList? selected)
     {
-        var rows = selected?.OfType<AccountMap>().ToList() ?? new List<AccountMap>();
-        if (rows.Count == 0) rows = AccountsView.Cast<AccountMap>().ToList();
+        var rows = selected?.OfType<AccountRow>().ToList() ?? new List<AccountRow>();
+        if (rows.Count == 0) rows = AccountsView.OfType<AccountRow>().ToList();
         foreach (var a in rows.Where(a => a.NraAccount.Length > 0)) a.Confirmed = true;
         AccountsView.Refresh();
         HasChanges = true;
+        UpdateSummaries();
+    }
+
+    /// <summary>
+    /// Looks up an NRA account (by the start of its code or by words of its name, <see cref="NraSearch"/>) for the
+    /// selected accounts, and a type if one is chosen: they go into each of them, as the user's choice.
+    /// </summary>
+    [RelayCommand]
+    private async Task PickNraAsync(IList? selected)
+    {
+        var rows = selected?.OfType<AccountRow>().ToList() ?? new List<AccountRow>();
+        if (rows.Count == 0)
+        {
+            Notifier.Info(Loc.Get("SaAcc_PickNone"), Loc.Get("SaAcc_PickNoneText"));
+            return;
+        }
+        // The search starts from the row's name (one row) or from the NRA account they share.
+        var shared = rows.Select(r => r.NraAccount.Trim()).Distinct().ToList();
+        var query = rows.Count == 1 ? NraSearch.QueryOf(rows[0].Name) : shared.Count == 1 ? shared[0] : "";
+        var target = rows.Count == 1 ? Loc.Format("SaAcc_PickOne", rows[0].Account, rows[0].Name) : Loc.Format("SaAcc_PickMany", rows.Count);
+        var pick = await Views.SoftwareA.NraPicker.ShowAsync(target, query, shared.Count == 1 ? shared[0] : null);
+        if (pick is not { } chosen) return;
+        foreach (var r in rows)
+            r.Take(AccountOrigins.User, a =>
+            {
+                if (chosen.Code is { Length: > 0 } code) a.NraAccount = code;
+                if (chosen.Type is { Length: > 0 } type) a.AccountType = type == Views.SoftwareA.NraPicker.ByNra ? MappingSuggester.AccountType(a.NraAccount, null) : type;
+            });
+        AccountsView.Refresh();
+        HasChanges = true;
+        UpdateSummaries();
+    }
+
+    // ------------------------------------------------------------------ accounts: AI and other clients
+
+    /// <summary>
+    /// The accounts workbook for an AI assistant: the accounts the table shows, the NRA chart and the rules; no client
+    /// name. The accounts must be saved first, so that the answers can be matched to them even after the program is closed.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportAccountsAiAsync()
+    {
+        var client = ClientState.Current.Client;
+        if (client is null || !Guard()) return;
+        var rows = AccountsView.OfType<AccountRow>().ToList();
+        if (rows.Count == 0)
+        {
+            Notifier.Info(Loc.Get("SaAcc_AiExportNone"), Loc.Get("SaAcc_AiExportNoneText"));
+            return;
+        }
+        var path = Shell.SaveFile(Shell.ExcelFilter, AccountAiWorkbook.FileName(DateTime.Now), Loc.Get("SaAi_Export"), client.Options.LastFolder);
+        if (path is null) return;
+        try
+        {
+            var accounts = rows.Select(r => r.A).ToList();
+            var key = FileStamps.EnsureFileKey(ClientState.Current.Db, client);
+            await Task.Run(() => AccountAiWorkbook.Export(path, accounts, ReferenceData.Current, key));
+            Notifier.Success(Loc.Get("SaAi_Exported"), Loc.Format("SaAcc_AiExportedText", rows.Count, Path.GetFileName(path)));
+            await ClientArchive.KeepWorkbooksAsync(client, new[] { path });
+            Shell.ShowInFolder(path);
+        }
+        catch (Exception ex)
+        {
+            await Shell.ShowErrorAsync(Loc.Get("Common_Error"), ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message);
+        }
+    }
+
+    /// <summary>The prompts for the assistant on the accounts: the built-in ones and the user's own.</summary>
+    [RelayCommand]
+    private async Task ShowAccountsAiTemplatesAsync() => await Views.SoftwareA.AiTemplatesDialog.ShowAsync(Core.Ai.AiTemplates.Accounts);
+
+    [RelayCommand]
+    private async Task ImportAccountsAiAsync()
+    {
+        var client = ClientState.Current.Client;
+        if (client is null) return;
+        var path = Shell.PickFile(Shell.ExcelFilter, Loc.Get("SaAi_ImportTitle"), client.Options.LastFolder);
+        if (path is null) return;
+        await ShowReportAsync(Loc.Get("SaAi_ImportResult"), await ApplyAccountsAiFilesAsync(new[] { path }));
+    }
+
+    /// <summary>
+    /// Puts the AI's answers on the accounts into the table for review: the rows of high and medium certainty with an
+    /// account of the NRA chart are applied (and are no longer confirmed), the others only shown with the AI's question;
+    /// nothing is stored until the user saves. Returns the report.
+    /// </summary>
+    internal async Task<string> ApplyAccountsAiFilesAsync(IReadOnlyList<string> paths)
+    {
+        var text = new StringBuilder();
+        var changedAny = false;
+        foreach (var path in paths)
+        {
+            // Made for another client: its answers are about that client's accounts.
+            if (ClientState.Current.Client is { } owner && !await FileGuard.AiFileAsync(path, owner))
+            {
+                text.AppendLine($"{Path.GetFileName(path)}: {Loc.Get("Guard_NotImported")}");
+                continue;
+            }
+            AiAccountsResult result;
+            try
+            {
+                result = await Task.Run(() => AccountAiWorkbook.Read(path, ReferenceData.Current));
+                if (ClientState.Current.Client is { } keeper) await ClientArchive.KeepWorkbooksAsync(keeper, new[] { path });
+            }
+            catch (Exception ex)
+            {
+                text.AppendLine($"{Path.GetFileName(path)}: {(ex is IOException ? Loc.Format("Common_FileLocked", ex.Message) : ex.Message)}");
+                continue;
+            }
+            var rows = Accounts.GroupBy(r => r.Account.Trim(), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            int applied = 0, changed = 0, undecided = 0, unanswered = 0;
+            var notFound = new List<string>();
+            foreach (var answer in result.Rows)
+            {
+                if (!rows.TryGetValue(answer.Account.Trim(), out var row))
+                {
+                    notFound.Add(answer.Account);
+                    continue;
+                }
+                var changedRow = AccountAiWorkbook.Apply(row.A, answer);
+                // A row the assistant has not come to yet (and nobody changed): counted apart and left unmarked.
+                if (!changedRow && !answer.Answered)
+                {
+                    unanswered++;
+                    continue;
+                }
+                if (changedRow)
+                {
+                    changed++;
+                    row.A.Confirmed = false;
+                    row.NewOrigin = AccountOrigins.Ai;
+                }
+                if (answer.Apply) applied++;
+                else undecided++;
+                _aiAccounts[row.Account] = answer;
+                row.SetAi(answer);
+            }
+            changedAny |= changed > 0;
+            text.AppendLine(Loc.Format("SaAi_ImportCounts", Path.GetFileName(path), result.Rows.Count, applied, changed, undecided, unanswered, notFound.Count));
+            foreach (var i in result.Issues.OrderBy(i => i.Severity).Take(60))
+                text.AppendLine($"   {(i.Severity == Severity.Error ? "✖" : i.Severity == Severity.Warning ? "⚠" : "ℹ")} {i.Location}  {i.Message(Loc.Instance.IsBulgarian)}");
+            if (result.Issues.Count > 60) text.AppendLine($"   … (+{result.Issues.Count - 60})");
+            foreach (var account in notFound.Take(20)) text.AppendLine("   ⚠ " + Loc.Format("SaAcc_AiNotFound", account));
+            if (notFound.Count > 20) text.AppendLine($"   … (+{notFound.Count - 20})");
+        }
+        _aiAccountsClient = ClientState.Current.Client?.Id;
+        if (changedAny) HasChanges = true;
+        HasAccountAiNotes = _aiAccounts.Count > 0;
+        SelectedTab = 0;
+        if (HasAccountAiNotes)
+        {
+            AccountSearch = "";
+            AccountsToReview = AccountsToCheck = false;
+            AccountsFromAi = true;
+        }
+        AccountsView.Refresh();
+        UpdateSummaries();
+        text.AppendLine().AppendLine(Loc.Get("SaAcc_AiImportNext"));
+        return text.ToString();
+    }
+
+    /// <summary>Drops the answers of the last AI import on the accounts (the screenshots go on without them).</summary>
+    internal void ForgetAccountsAi()
+    {
+        _aiAccounts.Clear();
+        _aiAccountsClient = null;
+        foreach (var row in Accounts) row.SetAi(null);
+        AccountsFromAi = false;
+        HasAccountAiNotes = false;
+    }
+
+    /// <summary>
+    /// Copies another client's mapping onto this client's accounts of the same number (<see cref="MappingCopy"/>): into
+    /// the table, for review; nothing is stored until the user saves.
+    /// </summary>
+    [RelayCommand]
+    private async Task CopyMappingAsync()
+    {
+        var client = ClientState.Current.Client;
+        if (client is null) return;
+        var others = ClientState.Current.Clients.Where(c => c.Id != client.Id).ToList();
+        if (others.Count == 0)
+        {
+            Notifier.Info(Loc.Get("SaAcc_CopyNoClients"), Loc.Get("SaAcc_CopyNoClientsText"));
+            return;
+        }
+        var db = ClientState.Current.Db;
+        var result = await Views.SoftwareA.CopyMappingDialog.ShowAsync(others, AccountMaps, db.Accounts);
+        if (result is not { } copy) return;
+        ApplyCopy(copy.Plan);
+        Notifier.Info(Loc.Get("SaAcc_Copied"), Loc.Format("SaAcc_CopiedText", copy.Plan.Changes.Count, copy.Plan.Added.Count, copy.From.Name));
+    }
+
+    /// <summary>Puts a copy's values into the table (the rows as copies, not confirmed) and shows what it changed.</summary>
+    internal void ApplyCopy(MappingCopyPlan plan)
+    {
+        var rows = Accounts.ToDictionary(r => r.A);
+        foreach (var (target, from) in plan.Changes)
+            if (rows.TryGetValue(target, out var row)) row.Take(AccountOrigins.Copy, a => MappingCopy.Take(a, from));
+        foreach (var added in plan.Added) Accounts.Add(new AccountRow(added) { NewOrigin = AccountOrigins.Copy });
+        SetBalances();
+        AccountSearch = "";
+        AccountsFromAi = AccountsToCheck = false;
+        AccountsToReview = true;
+        AccountsView.Refresh();
+        if (plan.Changes.Count + plan.Added.Count > 0) HasChanges = true;
+        UpdateSummaries();
     }
 
     // ------------------------------------------------------------------ parties
@@ -598,7 +1032,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         var month = build is not null && SaState.Current.ClientId == ClientState.Current.Client?.Id ? build.Assembled : null;
         var added = month is null
             ? new List<ProductMap>()
-            : ProductNeeds.ForMonth(month.MissingProducts.Keys, month.UnknownProducts, Products.Select(r => r.P).ToList(), Accounts);
+            : ProductNeeds.ForMonth(month.MissingProducts.Keys, month.UnknownProducts, Products.Select(r => r.P).ToList(), AccountMaps);
         var filled = Products.Count(r =>
         {
             if (!ProductNeeds.FillDefaults(r.P)) return false;
@@ -665,15 +1099,19 @@ public sealed partial class SaMappingsViewModel : ObservableObject
     /// The accounts tab showing an account of a finding (or its base account, for a sub-account the client's chart does
     /// not have); null when the chart has neither. No account: the accounts without an NRA account, from the first.
     /// </summary>
-    public AccountMap? RevealAccount(string? account, bool all)
+    public AccountRow? RevealAccount(string? account, bool all)
     {
         SelectedTab = 0;
         AccountSearch = "";
+        AccountsFromAi = false;
         if (all || string.IsNullOrWhiteSpace(account))
         {
-            AccountsToReview = true;
-            var shown = AccountsView.Cast<AccountMap>().ToList();
-            return shown.FirstOrDefault(a => a.NraAccount.Length == 0) ?? shown.FirstOrDefault();
+            // The accounts that look wrong first: they may be confirmed, and "to review" would hide them.
+            var doubted = Accounts.FirstOrDefault(a => a.HasDoubt);
+            AccountsToReview = doubted is null;
+            AccountsToCheck = doubted is not null;
+            var shown = AccountsView.OfType<AccountRow>().ToList();
+            return doubted ?? shown.FirstOrDefault(a => a.NraAccount.Length == 0) ?? shown.FirstOrDefault();
         }
         var key = account.Trim();
         var slash = key.IndexOf('/');
@@ -683,7 +1121,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             AccountSearch = slash > 0 ? key[..slash] : key;
             return null;
         }
-        if (!AccountsView.Contains(row)) AccountsToReview = false;
+        if (!AccountsView.Contains(row)) AccountsToReview = AccountsToCheck = false;
         return row;
     }
 
@@ -730,14 +1168,14 @@ public sealed partial class SaMappingsViewModel : ObservableObject
                     ? l
                     : (Account: account?.Trim() ?? "", Description: "");
                 row = Added(ProductNeeds.ForMonth(Array.Empty<string>(), new Dictionary<string, (string Account, string Description)>(StringComparer.OrdinalIgnoreCase) { [key] = line },
-                    Products.Select(r => r.P).ToList(), Accounts));
+                    Products.Select(r => r.P).ToList(), AccountMaps));
             }
         }
         else
         {
             var key = account!.Trim();
             row = Products.FirstOrDefault(p => p.Account.Trim() == key)
-                  ?? Added(ProductNeeds.ForMonth(new[] { key }, null, Products.Select(r => r.P).ToList(), Accounts))
+                  ?? Added(ProductNeeds.ForMonth(new[] { key }, null, Products.Select(r => r.P).ToList(), AccountMaps))
                   ?? Products.FirstOrDefault(p => string.Equals(p.ProductCode.Trim(), key, StringComparison.OrdinalIgnoreCase));
         }
         if (row is not null && !ProductsView.Contains(row))
@@ -813,8 +1251,9 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             InitialDirectory = client.Options.LastFolder is { } f && Directory.Exists(f) ? f : null,
         };
         if (d.ShowDialog(System.Windows.Application.Current.MainWindow) != true) return;
-        var ai = d.FileNames.Where(ProductAiWorkbook.IsAiWorkbook).ToList();
-        var others = d.FileNames.Except(ai).ToList();
+        var accountsAi = d.FileNames.Where(AccountAiWorkbook.IsAiWorkbook).ToList();
+        var ai = d.FileNames.Except(accountsAi).Where(ProductAiWorkbook.IsAiWorkbook).ToList();
+        var others = d.FileNames.Except(ai).Except(accountsAi).ToList();
         if (others.Count > 0)
         {
             var report = await ImportWorkbooksAsync(client, others);
@@ -822,6 +1261,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
             if (report is not null) await ShowReportAsync(Loc.Get("SaMap_ImportResult"), report);
         }
         if (ai.Count > 0) await ImportAiFilesAsync(ai);
+        if (accountsAi.Count > 0) await ShowReportAsync(Loc.Get("SaAi_ImportResult"), await ApplyAccountsAiFilesAsync(accountsAi));
     }
 
     // ------------------------------------------------------------------ AI
@@ -851,7 +1291,7 @@ public sealed partial class SaMappingsViewModel : ObservableObject
         try
         {
             var products = rows.Select(r => r.P).ToList();
-            var accounts = Accounts.ToList();
+            var accounts = AccountMaps;
             var key = FileStamps.EnsureFileKey(ClientState.Current.Db, client);
             await Task.Run(() => ProductAiWorkbook.Export(path, products, accounts, ReferenceData.Current, key));
             Notifier.Success(Loc.Get("SaAi_Exported"), Loc.Format(check ? "SaAi_ExportedCheckText" : "SaAi_ExportedText", rows.Count, Path.GetFileName(path)));

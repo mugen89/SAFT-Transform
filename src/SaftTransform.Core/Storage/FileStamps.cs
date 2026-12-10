@@ -15,7 +15,7 @@ namespace SaftTransform.Core.Storage;
 /// </summary>
 public sealed record FileStamp
 {
-    /// <summary>accounts, parties, products, invoice-lines, products-ai, parties-ai.</summary>
+    /// <summary>accounts, parties, products, invoice-lines, products-ai, parties-ai, accounts-ai.</summary>
     public string Kind { get; init; } = "";
     public string? Eik { get; init; }
     public string? ClientKey { get; init; }
@@ -113,6 +113,7 @@ public static class FileKinds
     public const string InvoiceLines = "invoice-lines";
     public const string ProductsAi = "products-ai";
     public const string PartiesAi = "parties-ai";
+    public const string AccountsAi = "accounts-ai";
 }
 
 public enum FileOwnership

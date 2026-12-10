@@ -137,8 +137,14 @@ public static class FixTargets
 
     // ------------------------------------------------------------------ accounts and products
 
+    /// <summary>The findings on a mapping that looks wrong (<see cref="AccountAdvice"/>): each names the row it is about.</summary>
+    public static readonly IReadOnlySet<string> DoubtCodes = new HashSet<string>(StringComparer.Ordinal) { "SA-B-ACC-CLASS", "SA-B-ACC-PARTY", "SA-B-ACC-SIDE" };
+
     private static FixTarget AccountOf(Issue issue, string? at, MonthBuildResult month)
     {
+        // A mapping that looks wrong names its row (the account) and the field to check.
+        if (DoubtCodes.Contains(issue.Code) && issue.Sheet is { Length: > 0 } row)
+            return new FixTarget(FixPlace.Account) { Account = row, Field = issue.Field ?? "NraAccount" };
         if (issue.Code.StartsWith("SA-B-", StringComparison.Ordinal)) return new FixTarget(FixPlace.Account) { All = true, Field = "NraAccount" };
         return new FixTarget(FixPlace.Account) { Account = AccountAt(issue, at, month), Field = "NraAccount" };
     }

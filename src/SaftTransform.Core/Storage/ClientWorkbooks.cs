@@ -831,6 +831,10 @@ public static class ClientWorkbooks
             throw new InvalidDataException(
                 $"„{Path.GetFileName(path)}“ е файлът „Контрагенти за AI“: внесете го в „Регистър на контрагенти“ › „За попълване“ с бутона „4. Импорт от AI“, за да прегледате предложенията преди запис. / " +
                 $"'{Path.GetFileName(path)}' is the 'Контрагенти за AI' workbook: import it in Counterparty register › To fill in with '4. Import from AI', to review the proposals before saving.");
+        if (found is null && AccountAiWorkbook.IsAiWorkbook(path))
+            throw new InvalidDataException(
+                $"„{Path.GetFileName(path)}“ е файлът „Сметки за AI“: внесете го в „Съпоставяне“ › „Сметки“ › „Нестандартен сметкоплан“ с бутона „3. Импорт от AI“, за да прегледате предложенията преди запис. / " +
+                $"'{Path.GetFileName(path)}' is the 'Сметки за AI' workbook: import it in Mapping › Accounts › 'Non-standard chart' with '3. Import from AI', to review the proposals before saving.");
         var kind = found ?? throw new InvalidDataException(
             $"„{Path.GetFileName(path)}“ не е файл за сметки, контрагенти, продукти или редове на фактури, експортиран от програмата. / '{Path.GetFileName(path)}' is not an accounts, parties, products or invoice lines workbook exported by the program.");
         var result = kind switch

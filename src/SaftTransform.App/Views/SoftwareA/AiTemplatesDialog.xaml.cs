@@ -46,18 +46,26 @@ public partial class AiTemplatesDialog : UserControl
         InitializeComponent();
         _folder = folder;
         _category = AiTemplates.CategoryOf(category);
-        Steps.Text = Loc.Get(_category == AiTemplates.Parties ? "RegAi_GallerySteps" : "SaAi_GallerySteps");
+        Steps.Text = Loc.Get(Key("GallerySteps"));
         var area = SystemParameters.WorkArea;
         Width = Math.Min(Width, area.Width - 80);
         Height = Math.Min(Height, area.Height - 200);
         List.ItemsSource = _items;
-        // The templates of this gallery's category only: the products' and the parties' are told apart.
+        // The templates of this gallery's category only: the products', the parties' and the accounts' are told apart.
         foreach (var t in AiTemplates.Load(folder).Where(t => AiTemplates.CategoryOf(t.Category) == _category)) _items.Add(new Item(t));
         Folder.Text = Loc.Format("SaAi_Folder", folder);
         Folder.ToolTip = folder;
         _deleteTimer.Tick += (_, _) => ResetDelete();
         List.SelectedItem = _items.FirstOrDefault(i => i.Template.Id == select) ?? _items.FirstOrDefault();
     }
+
+    /// <summary>The string of this gallery's category: "RegAi_…" for the parties, "SaAcc_…" for the accounts, else "SaAi_…".</summary>
+    private string Key(string name) => (_category switch
+    {
+        AiTemplates.Parties => "RegAi_",
+        AiTemplates.Accounts => "SaAcc_",
+        _ => "SaAi_",
+    }) + name;
 
     /// <summary>The folder of the user's templates: next to the client database.</summary>
     private static string UserFolder() =>
@@ -71,14 +79,14 @@ public partial class AiTemplatesDialog : UserControl
         return dialog;
     }
 
-    /// <summary>The gallery of the templates of <paramref name="category"/> (<see cref="AiTemplates.Products"/> or <see cref="AiTemplates.Parties"/>).</summary>
+    /// <summary>The gallery of the templates of <paramref name="category"/> (<see cref="AiTemplates.Products"/>, <see cref="AiTemplates.Parties"/> or <see cref="AiTemplates.Accounts"/>).</summary>
     public static async Task ShowAsync(string category = AiTemplates.Products)
     {
         var dialog = new AiTemplatesDialog(UserFolder(), null, category);
         var area = SystemParameters.WorkArea;
         var box = new MessageBox
         {
-            Title = Loc.Get(dialog._category == AiTemplates.Parties ? "RegAi_GalleryTitle" : "SaAi_GalleryTitle"),
+            Title = Loc.Get(dialog.Key("GalleryTitle")),
             Content = dialog,
             CloseButtonText = Loc.Get("Common_Close"),
             IsPrimaryButtonEnabled = false,
@@ -196,7 +204,7 @@ public partial class AiTemplatesDialog : UserControl
         try
         {
             AiTemplates.WriteSkillZip(t, path);
-            Status.Text = Loc.Format(_category == AiTemplates.Parties ? "RegAi_SkillSaved" : "SaAi_SkillSaved", Path.GetFileName(path));
+            Status.Text = Loc.Format(Key("SkillSaved"), Path.GetFileName(path));
             Shell.ShowInFolder(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

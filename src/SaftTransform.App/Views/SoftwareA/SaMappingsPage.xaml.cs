@@ -28,12 +28,25 @@ public partial class SaMappingsPage : Page
             if ((ProductsGrid.CurrentColumn == CnNameColumn || ProductsGrid.CurrentColumn == AiColumn) && ProductsGrid.CurrentItem is ProductRow row)
                 ViewModel.PickCnCommand.Execute(new List<object> { row });
         };
-        // The AI column is shown once there are proposals of an AI import (DataGrid columns take no bindings).
+        // A double click on why an account has its NRA account (or on the AI's answer) looks the account up for that row.
+        AccountsGrid.MouseDoubleClick += (_, _) =>
+        {
+            if ((AccountsGrid.CurrentColumn == WhyColumn || AccountsGrid.CurrentColumn == AccountAiColumn) && AccountsGrid.CurrentItem is AccountRow row)
+                ViewModel.PickNraCommand.Execute(new List<object> { row });
+        };
+        // The AI columns are shown once there are proposals of an AI import (DataGrid columns take no bindings).
         AiColumn.Visibility = ViewModel.HasAiNotes ? Visibility.Visible : Visibility.Collapsed;
+        AccountAiColumn.Visibility = ViewModel.HasAccountAiNotes ? Visibility.Visible : Visibility.Collapsed;
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SaMappingsViewModel.HasAiNotes))
                 AiColumn.Visibility = ViewModel.HasAiNotes ? Visibility.Visible : Visibility.Collapsed;
+            if (e.PropertyName == nameof(SaMappingsViewModel.HasAccountAiNotes))
+            {
+                AccountAiColumn.Visibility = ViewModel.HasAccountAiNotes ? Visibility.Visible : Visibility.Collapsed;
+                // The answers of an AI import are shown where they were asked for.
+                if (ViewModel.HasAccountAiNotes) AccountsMore.IsExpanded = true;
+            }
         };
         // The check boxes in the grids change their row at once (no edit mode).
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>
@@ -45,7 +58,7 @@ public partial class SaMappingsPage : Page
     public SaMappingsViewModel ViewModel { get; }
 
     /// <summary>Puts the cursor in a row of the accounts, parties or products tab (the tab is already chosen).</summary>
-    public void ShowAccount(AccountMap row, string? field) => FocusHelper.ShowRow(AccountsGrid, row, field ?? "NraAccount");
+    public void ShowAccount(AccountRow row, string? field) => FocusHelper.ShowRow(AccountsGrid, row, field ?? "NraAccount");
 
     public void ShowParty(PartyRow row, string? field) => FocusHelper.ShowRow(PartiesGrid, row, field);
 
