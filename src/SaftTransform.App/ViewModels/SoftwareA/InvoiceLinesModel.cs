@@ -3,9 +3,11 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using System.Windows.Data;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SaftTransform.App.Infrastructure;
+using SaftTransform.Core.Excel;
 using SaftTransform.Core.Reference;
 using SaftTransform.Core.Sources.SoftwareA;
 using SaftTransform.Core.Storage;
@@ -124,13 +126,15 @@ public sealed partial class InvoiceLineRow : ObservableObject
 
     private static string Text(decimal? v, string format) => v?.ToString(format, CultureInfo.CurrentCulture) ?? "";
 
-    /// <summary>A number typed with "," or "." for the decimals (spaces ignored); empty is no number.</summary>
+    /// <summary>
+    /// A number as typed or pasted from Excel: "," or "." for the decimals, the thousands apart or not ("1 234,50",
+    /// "1.234,50", "1,234.50"); empty is no number.
+    /// </summary>
     public static bool Parse(string? text, out decimal? value)
     {
         value = null;
-        var t = (text ?? "").Replace(" ", "").Replace(" ", "").Replace(" ", "").Replace(',', '.');
-        if (t.Length == 0) return true;
-        if (!decimal.TryParse(t, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d)) return false;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!CellParser.TryParseNumber(text, out var d)) return false;
         value = d;
         return true;
     }
@@ -217,8 +221,17 @@ public sealed partial class InvoiceLinesModel : ObservableObject
     {
         if (_loading || e.PropertyName != nameof(InvoiceLineRow.Status)) return;
         HasChanges = Rows.Any(r => r.Changed);
-        UpdateSummary();
+        // The counts once for many changes: a column pasted from Excel changes every line, and each count reads them all.
+        if (_summaryDue) return;
+        _summaryDue = true;
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _summaryDue = false;
+            UpdateSummary();
+        });
     }
+
+    private bool _summaryDue;
 
     private void UpdateSummary()
     {

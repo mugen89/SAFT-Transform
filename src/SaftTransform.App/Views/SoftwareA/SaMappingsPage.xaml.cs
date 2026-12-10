@@ -17,10 +17,15 @@ public partial class SaMappingsPage : Page
         DataContext = ViewModel;
         PageHost.OwnScrolling(this);
         foreach (var grid in new[] { AccountsGrid, PartiesGrid, ProductsGrid, VatGrid })
+        {
             grid.CellEditEnding += (_, e) =>
             {
                 if (e.EditAction == DataGridEditAction.Commit) ViewModel.MarkChanged();
             };
+            // Like a spreadsheet: cells copied and pasted with Excel, cleared, filled down, undone; a paste past the last
+            // product adds products.
+            GridSheet.Enable(grid, ViewModel.MarkChanged);
+        }
         ViewModel.ShowProductRequested = ShowProduct;
         // A double click on a CN code's name (or on the AI's proposal) looks the code up for that product.
         ProductsGrid.MouseDoubleClick += (_, _) =>

@@ -77,6 +77,46 @@
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
+
+            <!--  A cell of a grid filled in like a spreadsheet (GridSheet): the selected cells tinted, the current one framed.
+                  WPF-UI's cell shows neither (it marks whole rows), so the template is its own; the sizes are WPF-UI's.  -->
+            <Style x:Key="SheetCell" TargetType="DataGridCell">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Padding" Value="6,0" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="DataGridCell">
+                            <Grid SnapsToDevicePixels="True">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CurrentStates">
+                                        <VisualState x:Name="Regular" />
+                                        <VisualState x:Name="Current">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="CurrentFrame" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Rectangle x:Name="Selection" Fill="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.18" Visibility="Collapsed" />
+                                <Border Padding="{TemplateBinding Padding}" Background="Transparent">
+                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                </Border>
+                                <Border x:Name="CurrentFrame" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="2" IsHitTestVisible="False" Opacity="0" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Selection" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

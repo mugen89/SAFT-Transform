@@ -215,7 +215,7 @@
                             <DockPanel DockPanel.Dock="Top">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                     <ui:Button Margin="0,0,8,0" Click="AddBank_Click" Content="{l:Tr Cli_AddRow}" Icon="{ui:SymbolIcon Add24}" />
-                                    <ui:Button Command="{Binding RemoveBankAccountsCommand}" CommandParameter="{Binding SelectedItems, ElementName=BankGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
+                                    <ui:Button Command="{Binding RemoveBankAccountsCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=BankGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
                                 </StackPanel>
                                 <ui:TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{l:Tr Cli_BankHint}" TextWrapping="Wrap" />
                             </DockPanel>
@@ -260,7 +260,7 @@
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                 <ui:Button Margin="0,0,8,0" Click="AddUltimate_Click" Content="{l:Tr Cli_AddRow}" Icon="{ui:SymbolIcon Add24}" />
-                                                <ui:Button Command="{Binding RemoveUltimateOwnersCommand}" CommandParameter="{Binding SelectedItems, ElementName=UltimateGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
+                                                <ui:Button Command="{Binding RemoveUltimateOwnersCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=UltimateGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
                                             </StackPanel>
                                             <StackPanel>
                                                 <ui:TextBlock Style="{StaticResource CardTitle}" Text="{l:Tr Cli_UltimateTitle}" />
@@ -285,7 +285,7 @@
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                 <ui:Button Margin="0,0,8,0" Click="AddBeneficial_Click" Content="{l:Tr Cli_AddRow}" Icon="{ui:SymbolIcon Add24}" />
-                                                <ui:Button Command="{Binding RemoveBeneficialOwnersCommand}" CommandParameter="{Binding SelectedItems, ElementName=BeneficialGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
+                                                <ui:Button Command="{Binding RemoveBeneficialOwnersCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=BeneficialGrid}" Content="{l:Tr Cli_RemoveRows}" Icon="{ui:SymbolIcon Delete24}" />
                                             </StackPanel>
                                             <StackPanel>
                                                 <ui:TextBlock Style="{StaticResource CardTitle}" Text="{l:Tr Cli_BeneficialTitle}" />

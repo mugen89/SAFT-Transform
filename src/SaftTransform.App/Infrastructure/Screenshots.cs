@@ -98,6 +98,7 @@ public static class Screenshots
             await Shot(w, typeof(TemplatesPage), folder, "dark_templates");
             await GuideShot(w, folder, "dark_guide");
             await Shot(w, typeof(SaMonthPage), folder, "dark_sa_month");
+            await SheetCheck.LinesShotAsync(w, folder, "dark_sa_month_lines_cells");
             await Shot(w, typeof(SaMappingsPage), folder, "dark_sa_mapping");
             await Shot(w, typeof(CounterpartiesPage), folder, "dark_register");
             Themes.Apply(originalTheme, w, w.WindowBackdropType);
@@ -210,6 +211,9 @@ public static class Screenshots
             month.ViewModel.SelectedTab = SaMonthViewModel.TabFindings;
         }
 
+        // The grids filled in like a spreadsheet, tried in the pages (grid_check.txt); everything is taken back.
+        if (lang == "en") await SheetCheck.RunAsync(w, folder);
+
         // The counterparty register: the client's parties without an address, all its parties with where their numbers
         // came from, then the register shared by all clients.
         var register = (CounterpartiesPage)w.Pages.GetService(typeof(CounterpartiesPage))!;
@@ -288,7 +292,7 @@ public static class Screenshots
         return cert.Export(X509ContentType.Pfx, "demo");
     }
 
-    private static async Task Shot(MainWindow w, Type page, string folder, string name)
+    internal static async Task Shot(MainWindow w, Type page, string folder, string name)
     {
         Navigator.Go(page);
         for (var i = 0; i < 3; i++) await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);

@@ -48,23 +48,38 @@ public static class FocusHelper
         return null;
     }
 
-    /// <summary>Selects the row, scrolls to it and, for a field that can be edited, opens its cell for editing.</summary>
+    /// <summary>
+    /// Selects the row (in a grid of cells, the field's cell or the row's first), scrolls to it and, for a field that can
+    /// be edited, opens its cell for editing.
+    /// </summary>
     public static void ShowRow(DataGrid grid, object item, string? field, bool edit = true)
     {
         WhenReady(grid, () =>
         {
             if (!grid.Items.Contains(item)) return;
             grid.CommitEdit(DataGridEditingUnit.Row, true);
-            if (grid.SelectionMode == DataGridSelectionMode.Extended) grid.SelectedItems.Clear();
-            grid.SelectedItem = item;
             var column = ColumnFor(grid, field);
-            grid.ScrollIntoView(item, column);
+            var target = column;
+            if (grid.SelectionUnit == DataGridSelectionUnit.FullRow)
+            {
+                if (grid.SelectionMode == DataGridSelectionMode.Extended) grid.SelectedItems.Clear();
+                grid.SelectedItem = item;
+            }
+            else
+            {
+                // A sheet (GridSheet): one cell selected, so that a paste or a key goes to it alone.
+                target ??= grid.Columns.Where(c => c.Visibility == Visibility.Visible).OrderBy(c => c.DisplayIndex).FirstOrDefault();
+                if (grid.SelectedItems.Count > 0) grid.UnselectAll();
+                grid.UnselectAllCells();
+                if (target is not null) grid.SelectedCells.Add(new DataGridCellInfo(item, target));
+            }
+            grid.ScrollIntoView(item, target);
             grid.UpdateLayout();
-            if (column is not null) grid.CurrentCell = new DataGridCellInfo(item, column);
+            if (target is not null) grid.CurrentCell = new DataGridCellInfo(item, target);
             grid.Focus();
             if (grid.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow row)
             {
-                if (column?.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
+                if (target?.GetCellContent(row)?.Parent is DataGridCell cell) cell.Focus();
                 else row.Focus();
             }
             if (edit && column is not null && !column.IsReadOnly && !grid.IsReadOnly) grid.BeginEdit();

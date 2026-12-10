@@ -165,7 +165,7 @@
                             VirtualizingPanel.VirtualizationMode="Recycling"
                             Visibility="{Binding HasLines, Converter={StaticResource BoolToVisibility}}">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Width="34" CanUserResize="False" SortMemberPath="Status">
+                                <DataGridTemplateColumn Width="34" CanUserResize="False" ClipboardContentBinding="{Binding StatusTip}" SortMemberPath="Status">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <ui:SymbolIcon x:Name="Mark" Margin="0,2,0,0" FontSize="16" Filled="True" Foreground="{DynamicResource SystemFillColorCautionBrush}" Symbol="Warning24" ToolTip="{Binding StatusTip}" Visibility="Collapsed" />

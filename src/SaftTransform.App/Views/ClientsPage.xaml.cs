@@ -19,6 +19,8 @@ public partial class ClientsPage : Page
             {
                 if (e.EditAction == DataGridEditAction.Commit) ViewModel.MarkChanged();
             };
+            // Like a spreadsheet; a paste of more rows than there are adds them (bank accounts, owners from Excel).
+            GridSheet.Enable(grid, ViewModel.MarkChanged, addRows: true);
         }
     }
 

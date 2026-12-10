@@ -14,6 +14,9 @@ public partial class SaMonthPage : Page
         ViewModel = new SaMonthViewModel();
         DataContext = ViewModel;
         PageHost.OwnScrolling(this);
+        // The lines are filled in like a spreadsheet (copied and pasted with Excel, cleared, filled down, undone); the
+        // lines tell the month of their changes themselves.
+        GridSheet.Enable(LinesGrid);
     }
 
     public SaMonthViewModel ViewModel { get; }

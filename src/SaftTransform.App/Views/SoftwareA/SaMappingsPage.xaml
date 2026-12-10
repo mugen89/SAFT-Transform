@@ -28,6 +28,8 @@
         <Style x:Key="Check" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="MinWidth" Value="0" />
+            <!--  The cell keeps the keyboard (Space ticks the selected boxes, the arrows move on)  -->
+            <Setter Property="Focusable" Value="False" />
         </Style>
     </Page.Resources>
 
@@ -74,8 +76,8 @@
                     </Grid.RowDefinitions>
                     <DockPanel Style="{StaticResource Toolbar}">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ui:Button Margin="0,0,8,0" Command="{Binding PickNraCommand}" CommandParameter="{Binding SelectedItems, ElementName=AccountsGrid}" Content="{l:Tr SaAcc_Pick}" Icon="{ui:SymbolIcon BookSearch24}" ToolTip="{l:Tr SaAcc_PickTip}" />
-                            <ui:Button Margin="0,0,8,0" Command="{Binding ConfirmAccountsCommand}" CommandParameter="{Binding SelectedItems, ElementName=AccountsGrid}" Content="{l:Tr SaMap_Confirm}" Icon="{ui:SymbolIcon CheckmarkCircle24}" ToolTip="{l:Tr SaMap_ConfirmTip}" />
+                            <ui:Button Margin="0,0,8,0" Command="{Binding PickNraCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=AccountsGrid}" Content="{l:Tr SaAcc_Pick}" Icon="{ui:SymbolIcon BookSearch24}" ToolTip="{l:Tr SaAcc_PickTip}" />
+                            <ui:Button Margin="0,0,8,0" Command="{Binding ConfirmAccountsCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=AccountsGrid}" Content="{l:Tr SaMap_Confirm}" Icon="{ui:SymbolIcon CheckmarkCircle24}" ToolTip="{l:Tr SaMap_ConfirmTip}" />
                             <ui:Button Command="{Binding ExportCommand}" CommandParameter="Accounts" Content="{l:Tr SaMap_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
                         </StackPanel>
                         <ui:TextBox Width="220" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaMap_SearchAccounts}" Text="{Binding AccountSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
@@ -126,7 +128,7 @@
                             <DataGridTextColumn Width="240" Binding="{Binding Name, Mode=OneWay}" Header="{l:Tr SaMap_ColName}" IsReadOnly="True" />
                             <DataGridComboBoxColumn Width="300" DisplayMemberPath="Display" Header="{l:Tr SaMap_ColNra}" ItemsSource="{x:Static l:Picklists.NraAccounts}" SelectedValueBinding="{Binding NraAccount}" SelectedValuePath="Code" />
                             <!--  Why the row has its NRA account and how sure that is, or what looks wrong; a double click looks the account up  -->
-                            <DataGridTemplateColumn x:Name="WhyColumn" Width="300" Header="{l:Tr SaAcc_ColWhy}" IsReadOnly="True" SortMemberPath="Certainty">
+                            <DataGridTemplateColumn x:Name="WhyColumn" Width="300" ClipboardContentBinding="{Binding WhyLine}" Header="{l:Tr SaAcc_ColWhy}" IsReadOnly="True" SortMemberPath="Certainty">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel VerticalAlignment="Center" ToolTip="{Binding WhyTip}">
@@ -211,8 +213,8 @@
                     </Grid.RowDefinitions>
                     <DockPanel Style="{StaticResource Toolbar}">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ui:Button Margin="0,0,8,0" Command="{Binding MergePartiesCommand}" CommandParameter="{Binding SelectedItems, ElementName=PartiesGrid}" Content="{l:Tr SaMap_Merge}" Icon="{ui:SymbolIcon Merge24}" ToolTip="{l:Tr SaMap_MergeTwoText}" />
-                            <ui:Button Margin="0,0,8,0" Command="{Binding DeletePartiesCommand}" CommandParameter="{Binding SelectedItems, ElementName=PartiesGrid}" Content="{l:Tr SaMap_Delete}" Icon="{ui:SymbolIcon Delete24}" />
+                            <ui:Button Margin="0,0,8,0" Command="{Binding MergePartiesCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=PartiesGrid}" Content="{l:Tr SaMap_Merge}" Icon="{ui:SymbolIcon Merge24}" ToolTip="{l:Tr SaMap_MergeTwoText}" />
+                            <ui:Button Margin="0,0,8,0" Command="{Binding DeletePartiesCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=PartiesGrid}" Content="{l:Tr SaMap_Delete}" Icon="{ui:SymbolIcon Delete24}" />
                             <ui:Button Command="{Binding ExportCommand}" CommandParameter="Parties" Content="{l:Tr SaMap_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
                         </StackPanel>
                         <ui:TextBox Width="260" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaMap_SearchParties}" Text="{Binding PartySearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
@@ -265,8 +267,8 @@
                     <DockPanel Style="{StaticResource Toolbar}">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding PullProductsCommand}" Content="{l:Tr SaMap_PullProducts}" Icon="{ui:SymbolIcon BoxMultiple24}" ToolTip="{l:Tr SaMap_PullProductsTip}" />
-                            <ui:Button Margin="0,0,8,0" Command="{Binding PickCnCommand}" CommandParameter="{Binding SelectedItems, ElementName=ProductsGrid}" Content="{l:Tr SaMap_PickCn}" Icon="{ui:SymbolIcon BookSearch24}" ToolTip="{l:Tr SaMap_PickCnTip}" />
-                            <ui:Button Margin="0,0,8,0" Command="{Binding DeleteProductsCommand}" CommandParameter="{Binding SelectedItems, ElementName=ProductsGrid}" Content="{l:Tr SaMap_Delete}" Icon="{ui:SymbolIcon Delete24}" />
+                            <ui:Button Margin="0,0,8,0" Command="{Binding PickCnCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=ProductsGrid}" Content="{l:Tr SaMap_PickCn}" Icon="{ui:SymbolIcon BookSearch24}" ToolTip="{l:Tr SaMap_PickCnTip}" />
+                            <ui:Button Margin="0,0,8,0" Command="{Binding DeleteProductsCommand}" CommandParameter="{Binding (l:GridSheet.SelectedRows), ElementName=ProductsGrid}" Content="{l:Tr SaMap_Delete}" Icon="{ui:SymbolIcon Delete24}" />
                             <ui:Button Command="{Binding ExportCommand}" CommandParameter="Products" Content="{l:Tr SaMap_Export}" Icon="{ui:SymbolIcon ArrowExportLtr24}" />
                         </StackPanel>
                         <ui:TextBox Width="200" Margin="0,0,12,0" ClearButtonEnabled="True" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:Tr SaMap_SearchProducts}" Text="{Binding ProductSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}" />

@@ -16,10 +16,14 @@ public partial class CounterpartiesPage : Page
         DataContext = ViewModel;
         PageHost.OwnScrolling(this);
         foreach (var grid in new[] { FillGrid, PartiesGrid, EntriesGrid })
+        {
             grid.CellEditEnding += (_, e) =>
             {
                 if (e.EditAction == DataGridEditAction.Commit) ViewModel.MarkChanged();
             };
+            // Like a spreadsheet: cells copied and pasted with Excel, cleared, filled down, undone.
+            GridSheet.Enable(grid, ViewModel.MarkChanged);
+        }
         // The AI column is shown after an AI import (a grid's columns are not in the visual tree: no binding).
         AiColumn.Visibility = ViewModel.HasAiNotes ? Visibility.Visible : Visibility.Collapsed;
         ViewModel.PropertyChanged += (_, e) =>

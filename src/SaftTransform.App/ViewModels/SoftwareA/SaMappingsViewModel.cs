@@ -21,7 +21,7 @@ namespace SaftTransform.App.ViewModels.SoftwareA;
 /// (<see cref="AccountAdvice.Why"/>), what looks wrong about it (<see cref="AccountAdvice"/>) and the last AI answer for
 /// it. A value changed here makes the row the user's choice when saved; a copy or an AI answer marks it as such.
 /// </summary>
-public sealed class AccountRow : ObservableObject
+public sealed class AccountRow : ObservableObject, ISheetRow
 {
     private MappingWhy? _why;
     private string? _doubt;
@@ -97,6 +97,9 @@ public sealed class AccountRow : ObservableObject
     /// <summary>Why the row has its NRA account; what looks wrong instead, when something does.</summary>
     public string WhyText => HasDoubt ? Doubt : WhyInfo.Text(Loc.Instance.IsBulgarian);
 
+    /// <summary>The why column as one text: what a copy of its cell gives.</summary>
+    public string WhyLine => WhyText.Length == 0 ? CertaintyWord : $"{CertaintyWord} — {WhyText}";
+
     /// <summary>Why, and what looks wrong, for the tooltip.</summary>
     public string WhyTip => HasDoubt ? $"{WhyInfo.Text(Loc.Instance.IsBulgarian)}\n⚠ {Doubt}" : WhyInfo.Text(Loc.Instance.IsBulgarian);
 
@@ -156,6 +159,15 @@ public sealed class AccountRow : ObservableObject
     {
         change(A);
         NewOrigin = origin;
+        Changed();
+    }
+
+    // An undo in the grid gives the row back who chose its mapping (a cell changed makes it the user's choice).
+    object? ISheetRow.State => NewOrigin;
+
+    void ISheetRow.Restore(object? state)
+    {
+        NewOrigin = state as string;
         Changed();
     }
 

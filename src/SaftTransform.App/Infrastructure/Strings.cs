@@ -22,6 +22,27 @@ public static class Strings
             "Файлът не може да бъде отворен или записан. Ако е отворен в Excel или друга програма, затворете го и опитайте отново.\n\n{0}",
             "The file cannot be opened or written. If it is open in Excel or another program, close it and try again.\n\n{0}"),
 
+        // Grids filled in like a spreadsheet (GridSheet): the menu of a right click and what a paste could not take.
+        ["Sheet_Copy"] = ("Копирай", "Copy"),
+        ["Sheet_CopyHeaders"] = ("Копирай с имената на колоните", "Copy with the column names"),
+        ["Sheet_Paste"] = ("Постави", "Paste"),
+        ["Sheet_Clear"] = ("Изчисти", "Clear"),
+        ["Sheet_FillDown"] = ("Попълни надолу", "Fill down"),
+        ["Sheet_Undo"] = ("Отмени", "Undo"),
+        ["Sheet_Redo"] = ("Възстанови", "Redo"),
+        ["Sheet_PasteTitle"] = ("Поставяне", "Paste"),
+        ["Sheet_Pasted"] = ("Променени клетки: {0}.", "Cells changed: {0}."),
+        ["Sheet_RowsAdded"] = ("Добавени редове: {0}.", "Rows added: {0}."),
+        ["Sheet_Refused"] = (
+            "Не са взети {0} стойности — не са в списъка на колоната или не могат да се прочетат: {1}.",
+            "{0} values not taken — not in the column's list or not readable: {1}."),
+        ["Sheet_RowsLeft"] = ("Редове след последния в таблицата: {0} — не са поставени.", "Rows past the table's last one: {0} — not pasted."),
+        ["Sheet_ColumnsLeft"] = ("Колони след последната: {0} — не са поставени.", "Columns past the last one: {0} — not pasted."),
+        ["Sheet_Misaligned"] = (
+            "„{1}“ се различава в {0} реда — поставените редове може да са подредени различно.",
+            "\"{1}\" differs in {0} rows — the pasted rows may be in a different order."),
+        ["Sheet_UndoHint"] = ("Ctrl+Z отменя поставянето.", "Ctrl+Z undoes the paste."),
+
         ["Sev_Error"] = ("Грешка", "Error"),
         ["Sev_Warning"] = ("Предупреждение", "Warning"),
         ["Sev_Info"] = ("Информация", "Info"),
@@ -1154,8 +1175,8 @@ public static class Strings
         ["SaLines_OnlyMissing"] = ("Само без количество или цена", "Only without quantity or price"),
         ["SaLines_Summary"] = ("{0} реда · {1} без количество · {2} без цена · {3} променени", "{0} lines · {1} without quantity · {2} without price · {3} changed"),
         ["SaLines_Hint"] = (
-            "Попълнете количеството — единичната цена се изчислява от стойността и може да се промени. Десетичен знак „,“ или „.“. Записаните редове на документ заменят тези от отчетите при следващото създаване на файла.",
-            "Fill in the quantity — the unit price is worked out from the amount and can be changed. Decimals with ',' or '.'. The saved lines of a document replace those from the reports when the file is next built."),
+            "Попълнете количеството — единичната цена се изчислява от стойността и може да се промени. Десетичен знак „,“ или „.“. Записаните редове на документ заменят тези от отчетите при следващото създаване на файла. Клетките се копират и поставят от и към Excel (Ctrl+C, Ctrl+V); десният бутон показва още.",
+            "Fill in the quantity — the unit price is worked out from the amount and can be changed. Decimals with ',' or '.'. The saved lines of a document replace those from the reports when the file is next built. Cells copy to and paste from Excel (Ctrl+C, Ctrl+V); right-click for more."),
         ["SaLines_Save"] = ("Запиши редовете", "Save the lines"),
         ["SaLines_SaveTip"] = ("Записва редовете на променените документи и създава месеца отново", "Saves the lines of the changed documents and builds the month again"),
         ["SaLines_Saved"] = ("Редовете са записани", "Lines saved"),
